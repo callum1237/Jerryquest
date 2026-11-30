@@ -8681,7 +8681,11 @@ function tick() {
     arcHolder.position.set(player.pos.x, 0, player.pos.z); arcHolder.rotation.y = player.root.rotation.y;
     arcHolder.visible = !player.dead && !uiLock();
     arcFlash = Math.max(0, arcFlash - dt * 4);
-    arcMat.opacity = 0.12 + arcFlash * 0.3;
+    // v85: the facing wedge only shows in a fight (a monster close by) or as a flash when you swing; otherwise it's clutter
+    if (now > (player.arcNearAt || 0)) { player.arcNearAt = now + 0.3; player.arcNear = enemies.some((e) => e.hp > 0 && e.state !== 'dead' && e.inside === where && e.root.visible && Math.hypot(e.pos.x - player.pos.x, e.pos.z - player.pos.z) < 12); }
+    player.arcK = (player.arcK || 0) + ((player.arcNear ? 1 : 0) - (player.arcK || 0)) * Math.min(1, dt * 4);
+    arcMat.opacity = 0.1 * player.arcK + arcFlash * 0.3;
+    arcHolder.visible = arcHolder.visible && arcMat.opacity > 0.01;
   }
 
   // a monster's health bar only shows once it is hurt and still in the thick of it

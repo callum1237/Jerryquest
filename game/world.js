@@ -97,11 +97,35 @@ export function instanced(template, matrices, opts = {}) {
   return group;
 }
 
+// v85: storybook houses aren't ruler-straight: each building gets its own gentle lean, a soft sway up its height
+// and a slight belly in the middle. Baked into a copy of the geometry so outlines and shadows match.
+const wonkCache = new Map();
+function wonky(root, seed) {
+  root.traverse((m) => {
+    if (!m.isMesh || m.isSkinnedMesh) return;
+    const key = m.geometry.uuid + '|' + Math.round(seed * 10) % 7;
+    let g = wonkCache.get(key);
+    if (!g) {
+      g = m.geometry.clone(); g.computeBoundingBox();
+      const b = g.boundingBox, h = Math.max(1e-3, b.max.y - b.min.y), cx = (b.min.x + b.max.x) / 2, cz = (b.min.z + b.max.z) / 2, sd = (Math.round(seed * 10) % 7) * 0.9;
+      const p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        const t = (p.getY(i) - b.min.y) / h, bel = 1 + 0.06 * Math.sin(t * Math.PI);
+        let px = cx + (p.getX(i) - cx) * bel, pz = cz + (p.getZ(i) - cz) * bel;
+        px += Math.sin(t * 2.3 + sd) * 0.085 * h * t * t; pz += Math.cos(t * 1.9 + sd * 1.3) * 0.06 * h * t * t;
+        p.setXYZ(i, px, p.getY(i), pz);
+      }
+      g.computeBoundingBox(); g.computeBoundingSphere(); wonkCache.set(key, g);
+    }
+    m.geometry = g;
+  });
+}
 export function place(name, x, z, s, ry = 0, { collide = true, y = 0, shrink = 0.75 } = {}) {
   const src = lib[name];
   if (!src) { console.warn('missing', name); return null; }
   const o = src.clone(true);
   o.position.set(x, y, z); o.rotation.y = ry; o.scale.setScalar(s);
+  if (name.startsWith('building_')) wonky(o, x * 0.37 + z * 0.61);
   stylize(o);
   scene.add(o);
   if (collide) {
@@ -159,7 +183,7 @@ export function natural(name, { pal = PAL.valley, h = 0, w = 0, fit = null, sway
 }
 // v81: hand-painted ground. World-space noise adds soft brushy light and dark patches, sunny
 // yellow dapples and fine blade streaks over the ground's own colours (so every land keeps its palette).
-export function paintGround(mats, { k = 1 } = {}) {
+export function paintGround(mats, { k = 1, cobble = false, lush = false } = {}) {
   for (const key of ['std', 'toon']) {
     const m = mats[key], prev = m.onBeforeCompile;
     m.onBeforeCompile = (sh, r) => {
@@ -179,10 +203,27 @@ export function paintGround(mats, { k = 1 } = {}) {
           vec3 c = diffuseColor.rgb * (1. + sh * ${k.toFixed(2)});
           float sun = smoothstep(.55, .7, mid) * smoothstep(.4, .62, big);
           c = mix(c, c * vec3(1.2, 1.15, .72), sun * .7 * ${k.toFixed(2)});
+          ${lush ? `// v85: painterly grass: cool blue-green hollows, warm yellow-green rises, little dabs of brighter blades
+          float hue = gf(p * 0.07 + 11.);
+          c = mix(c, c * vec3(0.8, 0.98, 1.16), smoothstep(.55, .3, hue) * .7);
+          c = mix(c, c * vec3(1.16, 1.1, .74), smoothstep(.5, .72, hue) * .65);
+          float dab = smoothstep(.78, .9, gn(p * 1.7 + vec2(gn(p * .5) * 2.)));
+          c *= 1. + dab * .14;` : ''}
+          ${cobble ? `// v85: storybook cobbles: rounded stones with soft mortar, thinning out into dirt away from the village
+          { vec2 g = p * 0.85, ci = floor(g), cf = fract(g); float f1 = 9., f2 = 9.; vec2 id = vec2(0.);
+            for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+              vec2 o = vec2(float(i), float(j)), r = o + vec2(gh(ci + o), gh(ci + o + 17.)) * .8 + .1 - cf; float dd = dot(r, r);
+              if (dd < f1) { f2 = f1; f1 = dd; id = ci + o; } else if (dd < f2) f2 = dd; }
+            float edge = sqrt(f2) - sqrt(f1);
+            float town = 1. - smoothstep(55., 95., length(p));
+            float keep = max(town, step(.72, gh(id + 3.1)) * .9);
+            float stone = smoothstep(.05, .16, edge) * keep;
+            vec3 sc = mix(vec3(.82, .76, .68), vec3(.95, .88, .74), gh(id)) * (0.9 + 0.1 * smoothstep(.5, 0., sqrt(f1)));
+            c = mix(c * (1. - keep * .18), c * sc * 1.12, stone); }` : ''}
           diffuseColor.rgb = c; }`);
     };
     const pk = m.customProgramCacheKey ? m.customProgramCacheKey.bind(m) : () => '';
-    m.customProgramCacheKey = () => pk() + 'paint' + k;
+    m.customProgramCacheKey = () => pk() + 'paint' + k + (cobble ? 'c' : '') + (lush ? 'l' : '');
   }
   return mats;
 }
@@ -283,7 +324,7 @@ export function buildWorld(library) {
   gGeo.computeVertexNormals();
   const ground = new THREE.Mesh(gGeo);
   ground.receiveShadow = true;
-  registerMesh(ground, paintGround(toon('#ffffff', { vertexColors: true })));
+  registerMesh(ground, paintGround(toon('#ffffff', { vertexColors: true }), { lush: true, k: 1.2 }));
   scene.add(ground);
 
   // lake
@@ -330,16 +371,19 @@ export function buildWorld(library) {
   instanced(lib.waterlily_A, lilies, { cast: false });
 
   // sandy paths
-  const pathMats = paintGround(toon('#e9c98f', { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), { k: 0.8 });
-  const addPath = (geo, x, z, ry = 0) => {
+  const pathMats = paintGround(toon('#e9c98f', { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), { k: 0.8, cobble: true });
+  // v85: each path sits on a slightly wider band of darker earth, so its edge reads as a soft worn verge, not a cut-out
+  const vergeMats = paintGround(toon('#b89a62', { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), { k: 0.8 });
+  const addPath = (geo, x, z, ry = 0, verge = null) => {
     const m = new THREE.Mesh(geo);
     m.rotation.set(-Math.PI / 2, 0, ry); m.position.set(x, 0.03, z); m.receiveShadow = true;
     registerMesh(m, pathMats); scene.add(m);
+    if (verge) { const v = new THREE.Mesh(verge); v.rotation.copy(m.rotation); v.position.set(x, 0.02, z); v.receiveShadow = true; registerMesh(v, vergeMats); scene.add(v); }
   };
-  addPath(new THREE.CircleGeometry(9.5, 40), 0, 0);
+  addPath(new THREE.CircleGeometry(9.5, 40), 0, 0, 0, new THREE.CircleGeometry(10.3, 40));
   const spoke = (tx, tz, w = 2.6, fx = 0, fz = 0) => {
     const dx = tx - fx, dz = tz - fz, len = Math.hypot(dx, dz);
-    addPath(new THREE.PlaneGeometry(w, len), fx + dx / 2, fz + dz / 2, Math.atan2(dx, dz));
+    addPath(new THREE.PlaneGeometry(w, len), fx + dx / 2, fz + dz / 2, Math.atan2(dx, dz), new THREE.PlaneGeometry(w + 0.9, len + 0.6));
   };
   for (const [tx, tz, fx, fz] of ROADS) spoke(tx, tz, 2.8, fx, fz);
   spoke(4, -50); spoke(-22 * VS, 26 * VS); spoke(-28 * VS, -4 * VS); spoke(22 * VS, 10 * VS, 2.2); spoke(10 * VS, 14 * VS, 2);
