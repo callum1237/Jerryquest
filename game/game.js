@@ -673,7 +673,8 @@ const perkSum = (m) => { let t = 0; if (S.perks) for (const id of Object.values(
 const perksDue = () => PERK_AT.map((L, i) => i).filter((i) => heroLvl() >= PERK_AT[i] && !(S.perks || {})[PERK_AT[i]]);
 // the three choices offered for a tier: fixed per hero (rerolled when the trainer swaps it), never one you already have
 function perkChoices(i) {
-  const pool = Object.keys(perkTier(i)).filter((id) => !perkOn(id) || (S.perks || {})[PERK_AT[i]] === id);
+  const ban = (S.perkBan || {})[PERK_AT[i]];
+  const pool = Object.keys(perkTier(i)).filter((id) => id !== ban && (!perkOn(id) || (S.perks || {})[PERK_AT[i]] === id));
   let h = ((S.perkSeed || 1) * 2654435761 + i * 40503) >>> 0;
   const out = [];
   while (out.length < 3 && pool.length) { h = (h * 1103515245 + 12345) >>> 0; out.push(pool.splice(h % pool.length, 1)[0]); }
@@ -4156,7 +4157,7 @@ function statEffect() {
 function perksHtml() {
   const due = perksDue(), got = PERK_AT.filter((L) => (S.perks || {})[L]);
   const next = PERK_AT.find((L) => heroLvl() < L);
-  return `<h4 class="sub">Perks <small>pick one at levels 25, 50, 75 and 100</small></h4>
+  return `<h4 class="sub">Perks <small>pick one at level 25, 50, 75, 100, then every 25 levels</small></h4>
     ${due.length ? `<button class="primary perkready" data-perkpick="1" type="button">★ Choose your level ${PERK_AT[due[0]]} perk</button>` : ''}
     ${got.length ? `<div class="perklist">${got.map((L) => { const id = S.perks[L], P = perkInfo(id); return P ? `<div class="perkrow"><img src="${ICONS[PERK_ICON[id]] || ICONS.star}" alt=""><b>${P[0]}</b><small>Lv ${L} · ${P[1]}</small></div>` : ''; }).join('')}</div>` : due.length ? '' : `<p class="hint">Your first perk comes at level 25.</p>`}
     ${next && !due.length && got.length ? `<p class="hint">Next perk at level ${next}.</p>` : ''}`;
@@ -4170,7 +4171,7 @@ function openPerkPick(after) {
     <div class="perkcards">${ch.map((id) => { const P = perkInfo(id); return `<button class="perkcard" data-perk="${id}" type="button"><img src="${ICONS[PERK_ICON[id]] || ICONS.star}" alt=""><b>${P[0]}</b><span>${P[1]}</span></button>`; }).join('')}</div>
     <div class="row"><button id="perklater" type="button">Decide later</button></div>`;
   d.querySelectorAll('[data-perk]').forEach((b) => { b.onclick = () => {
-    S.perks = { ...(S.perks || {}), [L]: b.dataset.perk }; closeDialog(); sfx('levelup'); buildGearBar();
+    const hpWas = maxHp(); S.perks = { ...(S.perks || {}), [L]: b.dataset.perk }; if (S.perkBan) delete S.perkBan[L]; if (maxHp() > hpWas) S.hp += maxHp() - hpWas; closeDialog(); sfx('levelup'); buildGearBar();
     burst(player.pos.clone().setY(1.6), '#ffd84a', 50, 6, 1.4);
     toast(`New perk: ${perkInfo(b.dataset.perk)[0]}!`, ICONS[PERK_ICON[b.dataset.perk]] || ICONS.star, true);
     refreshUI(); save(); if (!$('sheet').hidden) renderSheet();
@@ -4191,7 +4192,7 @@ function openAlloc(npc) {
     <div class="allocrow">${Object.entries(STATS).map(([k, [nm, ic]]) => `<span><img src="${ICONS[ic]}" alt="">${nm} <b>+${A[k] || 0}</b></span>`).join('')}</div>
     <div class="row"><button id="areset" class="primary" type="button" ${!spent || S.coins < cost ? 'disabled' : ''}>Reset my ${spent} points (${fmt(cost)} coins)</button></div>
     ${due.length ? `<div class="row"><button id="apick" class="primary" type="button">★ Choose my level ${PERK_AT[due[0]]} perk</button></div>` : ''}
-    ${got.length ? `<h4 class="sub">Swap a perk</h4><div class="perklist">${got.map((L) => { const id = S.perks[L], P = perkInfo(id) || ['?', '']; return `<div class="perkrow"><img src="${ICONS[PERK_ICON[id]] || ICONS.star}" alt=""><b>${P[0]}</b><small>Lv ${L}</small><button data-swap="${L}" type="button" ${S.coins < perkSwapCost(L) ? 'disabled' : ''}>Swap (${fmt(perkSwapCost(L))})</button></div>`; }).join('')}</div><p class="hint">Swapping gives you three fresh choices for that level.</p>` : '<p class="hint">Perks come at levels 25, 50, 75 and 100.</p>'}
+    ${got.length ? `<h4 class="sub">Swap a perk</h4><div class="perklist">${got.map((L) => { const id = S.perks[L], P = perkInfo(id) || ['?', '']; return `<div class="perkrow"><img src="${ICONS[PERK_ICON[id]] || ICONS.star}" alt=""><b>${P[0]}</b><small>Lv ${L}</small><button data-swap="${L}" type="button" ${S.coins < perkSwapCost(L) ? 'disabled' : ''}>Swap (${fmt(perkSwapCost(L))})</button></div>`; }).join('')}</div><p class="hint">Swapping gives you three fresh choices for that level.</p>` : '<p class="hint">Perks come at level 25, 50, 75 and 100, then every 25 levels.</p>'}
     <div class="row"><button id="abye" type="button">Bye</button></div>`;
   $('areset').onclick = () => {
     if (S.coins < cost || !spent) return;
@@ -4203,7 +4204,7 @@ function openAlloc(npc) {
   if ($('apick')) $('apick').onclick = () => openPerkPick(() => openAlloc(npc));
   d.querySelectorAll('[data-swap]').forEach((b) => { b.onclick = () => {
     const L = +b.dataset.swap; if (S.coins < perkSwapCost(L)) return;
-    S.coins -= perkSwapCost(L); delete S.perks[L]; S.perkSeed = (S.perkSeed || 1) + 1; S.hp = Math.min(S.hp, maxHp()); buildGearBar();
+    S.coins -= perkSwapCost(L); S.perkBan = { ...(S.perkBan || {}), [L]: S.perks[L] }; delete S.perks[L]; S.perkSeed = (S.perkSeed || 1) + 1; S.hp = Math.min(S.hp, maxHp()); buildGearBar();
     refreshUI(); save(); openPerkPick(() => openAlloc(npc));
   }; });
   $('abye').onclick = closeDialog;
@@ -6026,7 +6027,7 @@ function chargedAttack(k) {
   player.nextHit = now + Math.max(0.35, w.cd * 0.6); comboStep = 0;
   showGear(null); sfx('slam');
   player.busyUntil = now + 0.22;
-  const fwd = fwdOf(player), pp = player.pos, dmg = () => Math.max(1, Math.round(heroDamage() * mult));
+  const fwd = fwdOf(player), pp = player.pos, dmg = () => Math.max(1, Math.round(heroDamage(true) * mult)); // v86: a full charge never whiffs
   floatText(pp.clone().setY(4.2), CHARGED[kind].name + '!', 'gain');
   if (kind === 'bow') {
     // Piercing Shot: a big heavy arrow that goes through everything in a long line. Fully drawn, three of them.
@@ -6310,8 +6311,8 @@ function shoot(from, dir, kind, range, owner, onHit, opt = {}) {
 // a finished shot: take it out of the world and free its own materials (arrows share theirs, so they're kept)
 function dropShot(pr) { scene.remove(pr.mesh); if (pr.kind !== 'bolt') pr.mesh.traverse((o) => { if (o.isMesh && o.material && o.material.dispose) o.material.dispose(); }); }
 // Your damage: the weapon's base damage, multiplied by your Attack, with a little luck either way.
-function heroDamage() {
-  if (rng() < 0.1) return 0;
+function heroDamage(noMiss = false) {
+  if (!noMiss && rng() < 0.1) return 0;
   return Math.max(1, Math.round(W().dmg * dmgMult() * pathDmg() * (heroLvl() < 5 ? 1.35 : 1) * (0.8 + rng() * 0.4)));
 }
 let hitStopUntil = 0;
@@ -10744,7 +10745,7 @@ function renderBag(el) {
   }
   el.innerHTML = `<h3>Inventory <small>${fmt(S.coins)} coins${S.bank ? ` · ${fmt(S.bank)} banked` : ''}</small></h3><div class="bagtabs">${Object.entries(tabs).map(([k, n]) => `<button data-btab="${k}" aria-pressed="${bagTab === k}">${n}</button>`).join('')}</div><div class="bagbody">${body}</div>${sheetHotbar()}`;
   previewMount();
-  el.querySelectorAll('[data-btab]').forEach((b) => { b.onclick = () => { bagTab = b.dataset.btab; renderSheet(); }; });
+  el.querySelectorAll('[data-btab]').forEach((b) => { b.onclick = () => { bagTab = b.dataset.btab; renderSheet(); const sh = $('sheet'); if (sh) sh.scrollTop = 0; el.querySelectorAll('.bagbody, .bagsplit, #dlist').forEach((x) => { x.scrollTop = 0; }); }; });
   el.querySelectorAll('[data-dslot]').forEach((b) => { b.onclick = () => { dollSlot = b.dataset.dslot; bagTab = 'gear'; dollJustPicked = true; renderSheet(); }; });
   el.querySelectorAll('[data-item]').forEach((b) => { b.onclick = () => { bagPick = bagPick === b.dataset.item ? null : b.dataset.item; renderSheet(); }; });
   el.querySelectorAll('[data-eat]').forEach((b) => { b.onclick = () => { eat(b.dataset.eat); renderSheet(); }; });

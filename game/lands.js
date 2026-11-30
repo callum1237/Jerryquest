@@ -602,7 +602,7 @@ export function buildSands() {
   const away = (x, z, pad) => !nearPath(x, z) && Math.hypot(x - V.x, z - V.z) > 15 && Object.values(Z).every((q) => Math.hypot(x - q.x, z - q.z) > q.r + 3) && Math.hypot(x - L.pond.x, z - L.pond.z) > L.pond.r + 2 && free(x, z, pad);
 
   // Oasis Rest: striped tents round a well, and a little palm-ringed pool
-  for (const [dx, dz, c, tr] of [[-11, -3, '#e86a4a', '#f5e2b0'], [11, -4, '#4a8ad8', '#f5e2b0'], [-11, 9, '#e8b03a', '#fff1d6'], [-2, 13, '#a85ad8', '#f5e2b0']]) tent(V.x + dx, V.z + dz, Math.atan2(-dx, -dz), c, tr);
+  for (const [dx, dz, c, tr] of [[-11, -3, '#e86a4a', '#f5e2b0'], [11, -4, '#4a8ad8', '#f5e2b0'], [-11, 9, '#e8b03a', '#fff1d6'], [11, 10, '#a85ad8', '#f5e2b0']]) tent(V.x + dx, V.z + dz, Math.atan2(-dx, -dz), c, tr);
   place('building_well_blue', V.x, V.z - 1, S_BUILD);
   for (const [n, dx, dz] of [['barrel', 6, 3], ['sack', -6, 4]]) place(n, V.x + dx, V.z + dz, S_PROP, rng() * 6, { shrink: 0.6 });
   pier(DX, DZ + 52, 10, 0);
