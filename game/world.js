@@ -184,6 +184,7 @@ export function natural(name, { pal = PAL.valley, h = 0, w = 0, fit = null, sway
 // v81: hand-painted ground. World-space noise adds soft brushy light and dark patches, sunny
 // yellow dapples and fine blade streaks over the ground's own colours (so every land keeps its palette).
 export function paintGround(mats, { k = 1, cobble = false, lush = false } = {}) {
+  const cr = Array.isArray(cobble) ? cobble : [0, 0, 55]; // cobbles round this spot [x, z, radius], dirt further out
   for (const key of ['std', 'toon']) {
     const m = mats[key], prev = m.onBeforeCompile;
     m.onBeforeCompile = (sh, r) => {
@@ -215,7 +216,7 @@ export function paintGround(mats, { k = 1, cobble = false, lush = false } = {}) 
               vec2 o = vec2(float(i), float(j)), r = o + vec2(gh(ci + o), gh(ci + o + 17.)) * .8 + .1 - cf; float dd = dot(r, r);
               if (dd < f1) { f2 = f1; f1 = dd; id = ci + o; } else if (dd < f2) f2 = dd; }
             float edge = sqrt(f2) - sqrt(f1);
-            float town = 1. - smoothstep(55., 95., length(p));
+            float town = 1. - smoothstep(${cr[2].toFixed(1)}, ${(cr[2] + 40).toFixed(1)}, length(p - vec2(${cr[0].toFixed(1)}, ${cr[1].toFixed(1)})));
             float keep = max(town, step(.72, gh(id + 3.1)) * .9);
             float stone = smoothstep(.05, .16, edge) * keep;
             vec3 sc = mix(vec3(.82, .76, .68), vec3(.95, .88, .74), gh(id)) * (0.9 + 0.1 * smoothstep(.5, 0., sqrt(f1)));
@@ -223,7 +224,7 @@ export function paintGround(mats, { k = 1, cobble = false, lush = false } = {}) 
           diffuseColor.rgb = c; }`);
     };
     const pk = m.customProgramCacheKey ? m.customProgramCacheKey.bind(m) : () => '';
-    m.customProgramCacheKey = () => pk() + 'paint' + k + (cobble ? 'c' : '') + (lush ? 'l' : '');
+    m.customProgramCacheKey = () => pk() + 'paint' + k + (cobble ? 'c' + cr.join('_') : '') + (lush ? 'l' : '');
   }
   return mats;
 }
