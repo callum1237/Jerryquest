@@ -210,6 +210,19 @@ const gearValue = (g) => Math.floor(g.unique ? [100, 200, 400, 1500, 6000, 40000
 const gearIcon = (g) => (g.slot === 'weapon' ? wIcon(g) : ICONS[g.slot]);
 let gearKeyOf = null; // gear object -> its key, so stats can include smith upgrades
 const gearStats = (g) => { if (!gearKeyOf) gearKeyOf = new Map(Object.entries(GEAR).map(([k, v]) => [v, k])); const k = gearKeyOf.get(g), p = k ? plusOf(k) : 0; return gearStatsRaw(g, p ? (WEAPONS[k] ? upDmg(k, p) : upDef(k, p)) : null); };
+// v85: how a spare piece of gear compares with what you're wearing in that slot (green = better, red = worse)
+function gearCompare(k) {
+  const g = GEAR[k], cur = S.equip[g.slot]; if (!g || !cur || cur === k || !GEAR[cur]) return '';
+  const c = GEAR[cur], d = (a, b, unit = '', inv = false) => { const v = Math.round((a - b) * 10) / 10; if (!v) return '<i class="cmpeq">same</i>'; const good = inv ? v < 0 : v > 0; return `<i class="${good ? 'cmpup' : 'cmpdn'}">${v > 0 ? '+' : ''}${v}${unit}</i>`; };
+  if (g.slot === 'weapon') {
+    const a = plusOf(k) ? upDmg(k, plusOf(k)) : g.dmg, b = plusOf(cur) ? upDmg(cur, plusOf(cur)) : c.dmg;
+    const kindNote = wKind(g) !== wKind(c) ? ` <small>(a ${KIND_NAME[wKind(g)].toLowerCase()}${g.type === 'magic' ? ', uses Magic' : ', uses Attack'})</small>` : '';
+    return `<div class="gcmp">Compared with your ${esc(c.name)}: damage ${d(a, b)}, damage per second ${d(a / g.cd, b / c.cd)}${g.type === c.type ? `, ${g.type === 'melee' ? 'reach' : 'range'} ${d(g.reach, c.reach)}` : ''}${kindNote}</div>`;
+  }
+  if (g.slot === 'gadget') return `<div class="gcmp">Now: ${esc(c.desc || c.name)}. This: ${esc(g.desc || g.name)}.</div>`;
+  const a = upDef(k, plusOf(k)), b = upDef(cur, plusOf(cur));
+  return `<div class="gcmp">Compared with your ${esc(c.name)}: defense ${d(a, b)}</div>`;
+}
 const gearStatsRaw = (g, up) => (g.slot === 'weapon'
   ? `${up ?? g.dmg} dmg · ${g.type === 'melee' ? 'reach' : 'range'} ${g.reach} · ${g.cd}s · ${KIND_NAME[wKind(g)]}: ${CHARGED[wKind(g)].name}${g.sun ? ' · +15% by day' : ''}`
   : g.slot === 'gadget' ? g.desc : `+${up ?? g.def} defense`);
@@ -545,6 +558,12 @@ function parseSave(d) {
       }
       S = { ...f, ...d, xp: { ...f.xp, ...d.xp }, hero: { ...f.hero, ...d.hero, alloc: { ...f.hero.alloc, ...(d.hero || {}).alloc } }, quests: { ...f.quests, ...d.quests }, look: { ...f.look, ...d.look }, equip: { ...f.equip, ...d.equip }, owned: [...new Set([...f.owned, ...(d.owned || [])])] };
       for (const k of Object.keys(S.xp)) if (!SKILL_NAME[k]) delete S.xp[k];
+      // v85: rested bonus. Time away fills a pool of bonus XP (about a quarter of a level per 8 hours, up to 1.5 levels)
+      // that doubles the XP from monsters until it's used up.
+      if (d.seenAt && S.started) {
+        const hrs = (Date.now() - d.seenAt) / 3.6e6, L = heroLvl(), span = (HXT[L + 1] || HXT[L]) - HXT[L];
+        if (hrs >= 1 && span > 0) { const add = Math.round(span * 0.25 * Math.min(hrs, 48) / 8); S.rested = Math.min(Math.round(span * 1.5), (S.rested || 0) + add); S.restedNew = add; }
+      }
       // v80: stats were reworked (Magic, 3 points a level, new levels), so everyone gets their points back once
       if (!d.v80) { S.v80 = 1; if (Object.values(S.hero.alloc).some((v) => v > 0)) { S.hero.alloc = { atk: 0, def: 0, hp: 0, mag: 0 }; S.v80Refund = 1; } }
       S.owned = S.owned.filter((k) => GEAR[k]);
@@ -559,6 +578,7 @@ function save() {
   if (!S.started || !player) return;
   S.pos = where === 'out' || LANDS[where] ? [player.root.position.x, player.root.position.z] : [INTERIORS[where].exitTo.x, INTERIORS[where].exitTo.z];
   S.land = LANDS[where] ? where : 'out';
+  S.seenAt = Date.now();
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { /* storage unavailable */ }
   if (net.on) { slotBox.slots[slotBox.cur] = S; cloudSave(slotBox, { name: heroName(), level: heroLvl(), worth: netWorth().total }); }
 }
@@ -3778,7 +3798,7 @@ function farMult(w, x, z) {
 // v80.1: the least a boss hit can do is 5% of your max health (before your Defense or Magic), so armour still matters
 const BOSS_FLOOR = 0.05;
 function bossDmg(e, k = 1) {
-  const g = gapIn(e);
+  const g = gapIn(e) * enrageMult(e);
   if (!e.T.boss) return Math.max(1, Math.round(e.T.maxHit * k * g));
   return Math.max(Math.round(e.T.maxHit * k * g), Math.round(maxHp() * BOSS_FLOOR * k * g * (isMagicFoe(e) ? magDiv() : defDiv())));
 }
@@ -4102,6 +4122,7 @@ function perkNudge() {
 }
 // v80: one-time note after the level and stat rework
 function v80Note() {
+  if (S.restedNew) { toast(`Well rested! Your next ${fmt(S.rested)} XP from monsters is doubled.`, ICONS.star, true); delete S.restedNew; }
   if (S.v80Refund) { delete S.v80Refund; toast('Big update: levels and stats are reworked, with a new Magic stat and 3 points a level. All your stat points are refunded, so spend them again on your Hero card (Tab).', ICONS.star, true); save(); }
   if (perksDue().length) later(4, () => toast(`You can choose a perk! Open your Hero card (Tab).`, ICONS.star, true));
 }
@@ -4396,7 +4417,10 @@ function bossUi() {
   setShown(bar, !!b);
   if (b) {
     const phased = !!PHASE_LINES[b.type];
-    setText($('bossname'), phased ? `${b.T.name} · phase ${b.phase || 1} of 3` : b.T.name);
+    const left = b.fightAt ? ENRAGE_T - (now - b.fightAt) : ENRAGE_T;
+    const rage = b.T.world ? '' : b.enraged ? ' · ENRAGED' : left < 60 ? ` · enrage in ${Math.ceil(left)}s` : '';
+    setText($('bossname'), (phased ? `${b.T.name} · phase ${b.phase || 1} of 3` : b.T.name) + rage);
+    if (bar.classList.contains('enraged') !== !!b.enraged) bar.classList.toggle('enraged', !!b.enraged);
     if (b.T.lv) lvTagSet($('bosslv'), b.T.lv);
     if (bar.classList.contains('phased') !== phased) bar.classList.toggle('phased', phased);
     setW($('bossfill'), (b.hp / b.T.hp) * 100);
@@ -6542,8 +6566,9 @@ function chipsTick() {
   if (together && !togetherWas && !S.seenTogether) { S.seenTogether = true; toast('Fighting beside your party: +10% damage and +10% XP from kills.', ICONS.star, true); }
   togetherWas = together;
   const left = streakT() - (now - streakAt), rampage = streak >= 3 && left > 0;
-  if (!chipsEl) { chipsEl = document.createElement('div'); chipsEl.id = 'chips'; chipsEl.innerHTML = '<span class="chip rampage" hidden><b></b><i></i></span><span class="chip together" hidden><b>Together +10%</b></span><span class="chip rampage helping" hidden><b></b><i></i></span><span class="chip treasure" hidden><b></b></span><span class="chip lucky" hidden><b></b></span>'; document.body.appendChild(chipsEl); }
-  const [r, t, hp, tr, lk] = chipsEl.children;
+  if (!chipsEl) { chipsEl = document.createElement('div'); chipsEl.id = 'chips'; chipsEl.innerHTML = '<span class="chip rampage" hidden><b></b><i></i></span><span class="chip together" hidden><b>Together +10%</b></span><span class="chip rampage helping" hidden><b></b><i></i></span><span class="chip treasure" hidden><b></b></span><span class="chip lucky" hidden><b></b></span><span class="chip rested" hidden><b></b></span>'; document.body.appendChild(chipsEl); }
+  const [r, t, hp, tr, lk, rs] = chipsEl.children;
+  setShown(rs, S.rested > 0); if (S.rested > 0) setText(rs.firstChild, `Rested · double XP for ${fmt(S.rested)}`);
   const ll = luckyText(); setShown(lk, !!ll); if (ll) setText(lk.firstChild, ll);
   const tl = tmapTick(); setShown(tr, !!tl); if (tl) setText(tr.firstChild, tl);
   setShown(t, together);
@@ -6631,7 +6656,9 @@ function hurtEnemy(e, dmg, src = null, power = 1) {
       }
     } else {
     const sb = (e.T.boss || e.temp ? 0 : streakKill()) + (luckyNow() ? 0.5 : 0); // v71: a Rampage (quick kills in a row) adds up to +50% XP and coins
-    giveHeroXp(Math.round(e.T.xp * (1 + sb + (together ? 0.1 : 0) + (e.T.boss ? 0 : petBonus('xp')))), e.pos.clone().setY(4)); partyShareXp(e.T.xp, e.pos);
+    { let xp = Math.round(e.T.xp * (1 + sb + (together ? 0.1 : 0) + (e.T.boss ? 0 : petBonus('xp'))));
+      if (S.rested > 0) { const r = Math.min(S.rested, e.T.xp); S.rested -= r; xp += r; if (S.rested <= 0) { S.rested = 0; toast('Your rested bonus is used up. Rest again by taking a break!', ICONS.star); } }
+      giveHeroXp(xp, e.pos.clone().setY(4)); } partyShareXp(e.T.xp, e.pos);
     const coins = Math.round((e.T.coins ? e.T.coins[0] + Math.floor(rng() * (e.T.coins[1] - e.T.coins[0])) : 3 + Math.floor(rng() * 9)) * (1 + sb + (e.T.boss ? 0 : petBonus('coins')) + perkSum({ nose: 0.2, fortune: 0.35, lucky: 0.2, golden: 0.5 })));
     S.coins += coins; if (e.T.boss || rng() < 0.6) addItem('bones'); later(0.25, () => sfx('coin')); // v65: bones 60% from ordinary monsters (was every kill)
     rollLoot(e);
@@ -7928,10 +7955,29 @@ function mobSpecial(e) {
   }
   return true;
 }
+// v85: boss enrage. A fight that drags on (about 3 minutes) makes the boss furious: it hits 50% harder and
+// swings faster. A hero at the right level finishes well before; an under-levelled one has to race it.
+const ENRAGE_T = 180, ENRAGE_WARN = 150;
+function enrageTick(e) {
+  if (e.state === 'chase' || e.state === 'slam' || now < (e.dizzyUntil || 0)) {
+    if (!e.fightAt) e.fightAt = now;
+    const t = now - e.fightAt;
+    if (!e.enrageWarned && t > ENRAGE_WARN) { e.enrageWarned = true; if (e.inside === where && Math.hypot(e.pos.x - player.pos.x, e.pos.z - player.pos.z) < 40) toast(`${e.T.name} is losing patience! Finish it in 30 seconds or it will enrage.`, ICONS.star, true); }
+    if (!e.enraged && t > ENRAGE_T) {
+      e.enraged = true;
+      if (e.inside === where && Math.hypot(e.pos.x - player.pos.x, e.pos.z - player.pos.z) < 40) {
+        const el = $('banner'); el.textContent = `${e.T.name} is ENRAGED!`; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+        bossSay(e, 'ENOUGH! You will NOT outlast me!'); sfx('slam');
+      }
+    }
+  } else if ((e.state === 'idle' || e.state === 'return' || e.state === 'walk') && e.fightAt) { e.fightAt = 0; e.enraged = false; e.enrageWarned = false; }
+}
+const enrageMult = (e) => (e && e.enraged ? 1.5 : 1);
 function enemyTick(e, dt) {
   const ep = e.pos;
   knockTick(e, dt);
   if (e.state === 'dead' || e.state === 'rising' || e.state === 'gone') return;
+  if (e.T.boss && !e.T.world && player) enrageTick(e);
   if (e.poison && now > e.poison.at && e.hp > 0) {
     const P = e.poison; P.at = now + 1; poisonHit = true; hurtEnemy(e, P.dmg, e.pos, 0); poisonHit = false;
     burst(e.pos.clone().setY(1.6), '#8aff6a', 8, 2, 0.7); if (--P.left <= 0) e.poison = null;
@@ -7966,7 +8012,7 @@ function enemyTick(e, dt) {
       const sp = 4.2 * (e.T.fast || 1); ep.x += (dx / toP) * sp * dt; ep.z += (dz / toP) * sp * dt;
       if (e.name !== '1H_Melee_Attack_Chop' && e.name !== 'Spellcast_Shoot' && e.name !== 'Hit_A') e.play('Running_A', { fade: 0.15 });
     } else if (now > e.nextHit) {
-      e.nextHit = now + (big ? 1.2 / (e.T.fast || 1) : 1.9) + rng() * (big && e.T.fast ? 0.4 : 0.6);
+      e.nextHit = now + (big ? 1.2 / (e.T.fast || 1) / (e.enraged ? 1.3 : 1) : 1.9) + rng() * (big && e.T.fast ? 0.4 : 0.6);
       const dmg = big ? bossDmg(e, 0.65 + rng() * 0.45) : rng() < 0.3 ? 0 : Math.round((1 + Math.floor(rng() * e.T.maxHit)) * gapIn(e));
       if (BOSS_AI[e.type] && aim(() => BOSS_AI[e.type](e, toP))) return;
       if (e.T.dragon) { aim(() => dragonAttack(e, toP)); return; }
@@ -10681,7 +10727,7 @@ function renderBag(el) {
     }
     if (bagPick && GEAR[bagPick] && S.owned.includes(bagPick)) {
       const k = bagPick, g = GEAR[k], [rc, rn] = gearRarity(g);
-      info = `<div class="iteminfo ${rc}"><img src="${gearIcon(g)}" alt=""><div><b>${g.name}${plusOf(k) ? ` +${plusOf(k)}` : ''}</b><small><i class="rar">${rn}</i> · ${SLOT_NAMES[g.slot]} · spare, not equipped</small></div><div class="row"><button class="primary" data-equip="${k}">Equip</button><button data-pin="${k}" aria-pressed="${(S.hotbar || []).includes(k)}">Hotbar</button>${Object.values(STARTER).includes(k) || k === 'sh_badge' ? '' : delBtns(k, 1)}</div></div>`;
+      info = `<div class="iteminfo ${rc}"><img src="${gearIcon(g)}" alt=""><div><b>${g.name}${plusOf(k) ? ` +${plusOf(k)}` : ''}</b><small><i class="rar">${rn}</i> · ${SLOT_NAMES[g.slot]} · spare, not equipped</small></div>${gearCompare(k)}<div class="row"><button class="primary" data-equip="${k}">Equip</button><button data-pin="${k}" aria-pressed="${(S.hotbar || []).includes(k)}">Hotbar</button>${Object.values(STARTER).includes(k) || k === 'sh_badge' ? '' : delBtns(k, 1)}</div></div>`;
     } else if (bagPick && S.inv[bagPick]) {
       const k = bagPick, [rc, rn] = itemRarity(k), f = FOOD[k];
       info = `<div class="iteminfo ${rc}"><img src="${ICONS[k]}" alt=""><div><b>${ITEMS[k]}</b><small><i class="rar">${rn}</i> · ${S.inv[k]} in your bag${SELL[k] ? ` · sells for ${fmt(SELL[k])} each` : ''}${f ? ` · heals ${f.heal}` : ''}</small></div><div class="row">${f ? `<button class="primary" data-eat="${k}">Eat</button>` : ''}<button data-pin="${k}" aria-pressed="${(S.hotbar || []).includes(k)}">Hotbar</button>${delBtns(k, S.inv[k])}</div></div>`;
