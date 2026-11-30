@@ -3052,6 +3052,18 @@ function dressOutfit(a, c, model, armour = null) {
     put(`upperarm${sd}`, padGeo, trim, sp.clone().add(new THREE.Vector3(out * 0.15 * S1, -0.02 * S1, 0)), new THREE.Euler(0, 0, -out * 0.75), new THREE.Vector3(R0 * 0.75, R0 * 0.6, R0 * 0.85));
     put(`upperarm${sd}`, spikeGeo, trim, sp.clone().add(new THREE.Vector3(out * 0.22 * S1, 0.4 * S1, 0)), new THREE.Euler(0, 0, -out * 0.55), new THREE.Vector3(0.055 * S1, 0.08 * S1, 0.055 * S1));
   }
+  // v85: robes. A long flared skirt from the belt to the shins with a trim hem, and wide bell sleeves at the wrists.
+  if (st === 'robe' && rest.hips) {
+    const hp = wp('hips'), body = toon(c.body, glow ? { emissive: new THREE.Color(c.body).multiplyScalar(glow * 0.5) } : {}), L = 0.64 * S1;
+    const sk = put('hips', robeGeo, body, hp.clone().add(new THREE.Vector3(0, 0.1 * S1 - L / 2, 0)), new THREE.Euler(0, 0, 0), new THREE.Vector3(1, L, 1));
+    put('hips', hemGeo, trim, hp.clone().add(new THREE.Vector3(0, 0.1 * S1 - L + 0.02 * S1, 0)), new THREE.Euler(Math.PI / 2, 0, 0), new THREE.Vector3(0.6, 0.6, 0.7));
+    for (const sd of ['l', 'r']) {
+      if (!rest[`lowerarm${sd}`] || !rest[`wrist${sd}`]) continue;
+      const a0 = wp(`lowerarm${sd}`), a1 = wp(`wrist${sd}`), mid = a0.clone().lerp(a1, 0.62), dir = a1.clone().sub(a0).normalize();
+      const qq = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir), e = new THREE.Euler().setFromQuaternion(qq);
+      put(`lowerarm${sd}`, sleeveGeo, body, mid, e, new THREE.Vector3(1, a0.distanceTo(a1) * 0.85, 1));
+    }
+  }
   if (st === 'holy' && live.head && a.headInfo) {
     const H = a.headInfo, ring = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.045, 8, 32)); registerMesh(ring, toon(c.trim, { emissive: new THREE.Color(c.trim).multiplyScalar(0.6) }));
     ring.rotation.x = Math.PI / 2 + 0.12; ring.position.y = H.box.max.y - 0.12; live.head.add(ring); a.outfitParts.push(ring);
@@ -3083,6 +3095,8 @@ const ARMOUR_LOOK = {
   ar_sun: { col: '#ffd27a', trim: '#c87a1a', pad: 0.45, belt: true, layers: 3, gorget: true, gem: '#ff6a2a', spike: true, glow: '#6a3a00' },
 };
 const restRigs = new Map();
+// v85 robe pieces: an open flared skirt (top at y = +0.5, hem at -0.5), its hem band, and a bell sleeve
+const robeGeo = new THREE.CylinderGeometry(0.42, 0.66, 1, 28, 3, true), hemGeo = new THREE.TorusGeometry(1.08, 0.06, 6, 32), sleeveGeo = new THREE.CylinderGeometry(0.12, 0.24, 1, 16, 1, true);
 const padGeo = new THREE.SphereGeometry(1, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), ringGeo = new THREE.TorusGeometry(1, 0.16, 8, 28), gemGeo = new THREE.OctahedronGeometry(1, 0), spikeGeo = new THREE.ConeGeometry(1, 2.4, 8);
 // an outfit is a full look of its own: armour pieces and the shield stay hidden under it (their stats still count)
 const outfitOn = () => { const oc = cosState().eq.outfit; return !!(oc && COS.outfit[oc]); };
@@ -10088,6 +10102,14 @@ const COS = {
     templar: { name: 'Sunlit Templar', r: 3, body: '#fff3da', trim: '#f2b632', glow: 0.1, style: 'holy', how: 'drop' },
     seraph: { name: 'Seraph Raiment', r: 5, body: '#ffffff', trim: '#8fd4ff', glow: 0.3, style: 'holy', shimmer: true, how: 'drop' },
     skeleton: { name: 'Dark Skeleton', r: 5, body: '#5a5470', trim: '#a050ff', skin: 'skeleton', how: 'drop' },
+    // v85: robes (Callum: closer to a wizard-school storybook look)
+    apprentice: { name: 'Apprentice robe', r: 0, body: '#3a5ab8', trim: '#ffd25a', style: 'robe', how: 'start' },
+    hedge: { name: 'Hedge wizard', r: 0, body: '#5a7a3a', trim: '#e8d8a0', style: 'robe', how: 'drop' },
+    sorcerer: { name: 'Sorcerer violet', r: 1, body: '#5a3a9a', trim: '#d8d8f0', style: 'robe', how: 'drop' },
+    emberrobe: { name: 'Ember robe', r: 2, body: '#b8382a', trim: '#ffb43a', style: 'robe', how: 'drop' },
+    tiderobe: { name: 'Tidecaller robe', r: 2, body: '#1f7a8a', trim: '#bff4ff', style: 'robe', how: 'drop' },
+    astral: { name: 'Astral robe', r: 4, body: '#1e2266', trim: '#ffe27a', glow: 0.2, style: 'robe', how: 'drop' },
+    archmage: { name: 'Archmage raiment', r: 5, body: '#3a1a6a', trim: '#ffd84a', glow: 0.3, shimmer: true, style: 'robe', how: 'drop' },
     // v67.9: two more skeleton skins
     boneskel: { name: 'Skeleton', r: 3, body: '#e8e2d0', trim: '#7a6a52', skin: 'skeleton', bone: '#ece6d4', boneMix: 0.25, cloak: '#6a5a44', cloakGlow: '#1a140c', eye: '#bff6ff', eyeGlow: '#4ad8ff', how: 'drop' },
     // v67.9 (Callum: "more outfits, keep some simple but cool")
@@ -10197,7 +10219,7 @@ function cosDrop(e, at, boss) {
     save(); return;
   }
 }
-const cosLabel = (c) => (c.how === 'drop' ? 'Drops from monsters (better lands, rarer looks)' : c.how);
+const cosLabel = (c) => (c.how === 'drop' ? 'Drops from monsters (better lands, rarer looks)' : c.how === 'start' ? 'Every hero starts with this' : c.how);
 const COS_SLOTS = { hat: 'Hat', outfit: 'Outfit', cape: 'Cape', aura: 'Aura', trail: 'Trail', pet: 'Pet' };
 const COS_BOSS = { boss_pyrrhax: ['outfit:molten', 'aura:inferno'], boss_gagron: ['cape:ember', 'trail:ember'], boss_crusher: ['hat:horns'], boss_gloom: ['hat:wizard'], boss_rattle: ['hat:tricorn'], boss_frost: ['hat:tiara', 'aura:frost'], boss_grumble: ['trail:frost'], boss_mire: ['trail:bubbles'], boss_sogg: ['cape:midnight'], boss_gobbler: ['hat:frog'], boss_pomp: ['hat:tophat'], boss_colossus: ['hat:goggles', 'aura:sun'] };
 const beaten = (t) => !!((S.beat || {})[t] || (S.letters || {})[t]);
@@ -10222,7 +10244,7 @@ function cosEarned() {
   if (S.started && netWorth() >= 100000) out.add('aura:rose');
   return out;
 }
-const cosState = () => (S.cos = S.cos || { got: {}, eq: {} });
+const cosState = () => { S.cos = S.cos || { got: {}, eq: {} }; if (!S.cos.got['outfit:apprentice']) S.cos.got['outfit:apprentice'] = 1; return S.cos; }; // v85: everyone starts with an apprentice robe
 let cosAt = 0;
 function cosTick() {
   if (!player || now < cosAt) return;

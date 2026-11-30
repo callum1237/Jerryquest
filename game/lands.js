@@ -217,7 +217,7 @@ function landGround(L, cols3, rise, colourAt) {
   }
   gGeo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); gGeo.computeVertexNormals();
   const ground = new THREE.Mesh(gGeo); ground.position.set(L.x, 0, L.z); ground.receiveShadow = true;
-  registerMesh(ground, paintGround(toon('#ffffff', { vertexColors: true }))); scene.add(ground);
+  registerMesh(ground, paintGround(toon('#ffffff', { vertexColors: true }), { k: 1.15, lush: L.id === 'marsh' })); scene.add(ground);
 }
 function landSea(L, col, sand) {
   const C = coastOf(L);
@@ -229,8 +229,12 @@ function landSea(L, col, sand) {
   colliders.push({ x: L.x, z: L.z + C + 22, r: 3 });
 }
 function landKit(L, pathCol) {
-  const pathM = toon(pathCol, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  // v85: cobbled paths near the land's village, worn dirt with scattered stones further out, on a soft darker verge
+  const V0 = L.village || { x: L.x, z: L.z };
+  const pathM = paintGround(toon(pathCol, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), { k: 0.8, cobble: [V0.x, V0.z, 30] });
+  const vergeM = paintGround(toon(`#${new THREE.Color(pathCol).multiplyScalar(0.78).getHexString()}`, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), { k: 0.8 });
   const path = (x1, z1, x2, z2, w = 3.2) => { const dx = x2 - x1, dz = z2 - z1, len = Math.hypot(dx, dz); const m = new THREE.Mesh(new THREE.PlaneGeometry(w, len)); m.rotation.set(-Math.PI / 2, 0, Math.atan2(dx, dz)); m.position.set((x1 + x2) / 2, 0.03, (z1 + z2) / 2); registerMesh(m, pathM); m.receiveShadow = true; scene.add(m);
+    const vg = new THREE.Mesh(new THREE.PlaneGeometry(w + 0.9, len + 0.6)); vg.rotation.copy(m.rotation); vg.position.set(m.position.x, 0.02, m.position.z); registerMesh(vg, vergeM); vg.receiveShadow = true; scene.add(vg);
     const cap = new THREE.Mesh(new THREE.CircleGeometry(w / 2, 16)); cap.rotation.x = -Math.PI / 2; cap.position.set(x2, 0.03, z2); registerMesh(cap, pathM); scene.add(cap); };
   const disc = (x, z, r, col = pathCol, y = 0.035) => { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 40)); m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); registerMesh(m, toon(col, { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })); m.receiveShadow = true; scene.add(m); return m; };
   const roads = landRoads(L), landTowns = TOWNS.filter((T) => T.land === L.id);
@@ -586,7 +590,7 @@ export function buildSands() {
   const sea = new THREE.Mesh(new THREE.PlaneGeometry(68, 70)); sea.rotation.x = -Math.PI / 2; sea.position.set(DX, -0.05, DZ + 92);
   registerMesh(sea, toon('#4fa8c8')); scene.add(sea);
 
-  const pathM = toon('#d8b070', { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const pathM = paintGround(toon('#d8b070', { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), { k: 0.8, cobble: [L.village.x, L.village.z, 30] });
   const path = (x1, z1, x2, z2, w = 3) => { const dx = x2 - x1, dz = z2 - z1, len = Math.hypot(dx, dz); const m = new THREE.Mesh(new THREE.PlaneGeometry(w, len)); m.rotation.set(-Math.PI / 2, 0, Math.atan2(dx, dz)); m.position.set((x1 + x2) / 2, 0.03, (z1 + z2) / 2); registerMesh(m, pathM); m.receiveShadow = true; scene.add(m); };
   const disc = (x, z, r, col = '#d8b070', y = 0.035) => { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 32)); m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); registerMesh(m, toon(col, { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })); m.receiveShadow = true; scene.add(m); return m; };
   const V = L.village, Z = L.zones, roads = landRoads(L);
