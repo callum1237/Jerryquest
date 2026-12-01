@@ -1655,7 +1655,7 @@ function sbHold(h, slot, hand, side) {
   if (h['held' + side]) { hand.remove(h['held' + side]); h['held' + side] = null; }
   if (!kids.length) return;
   const held = new THREE.Group();
-  for (const c of kids) { const k = c.clone(true); k.traverse((o) => { if (o.isMesh) o.visible = !o.userData.isSil; }); held.add(k); }
+  for (const c of kids) { const k = c.clone(true); k.traverse((o) => { if (o.isMesh) o.visible = o.visible && !o.userData.isSil; }); held.add(k); } // v95.1: hidden parts stay hidden (the Dark Blade hides the stock sword it is built on)
   const ws = new THREE.Vector3(), hs = new THREE.Vector3();
   slot.updateWorldMatrix(true, false); hand.updateWorldMatrix(true, false); slot.getWorldScale(ws); hand.getWorldScale(hs);
   held.scale.setScalar((side === "R" ? 0.62 : 0.55) * ws.y / hs.y);
