@@ -1841,15 +1841,37 @@ function capeTex(design, col, trim) {
   for (let x = 0; x < W; x++) { const k = Math.sin(x / W * Math.PI * 6) * 0.5 + Math.sin(x / W * Math.PI * 13 + 1) * 0.2; g.fillStyle = k > 0 ? `rgba(255,255,255,${k * 0.07})` : `rgba(10,0,20,${-k * 0.16})`; g.fillRect(x, 0, 1, H); }
   // shade under the shoulders
   { const sg = g.createLinearGradient(0, 0, 0, 120); sg.addColorStop(0, 'rgba(10,0,20,0.35)'); sg.addColorStop(1, 'rgba(10,0,20,0)'); g.fillStyle = sg; g.fillRect(0, 0, W, 120); }
-  // a woven border down both edges and above the hem, with stitching
-  const bd = mixHex(trim, '#000000', 0.25);
-  g.fillStyle = trim; g.fillRect(0, 0, 22, H); g.fillRect(W - 22, 0, 22, H); g.fillRect(0, H - 70, W, 34);
-  g.fillStyle = bd; g.fillRect(22, 0, 4, H); g.fillRect(W - 26, 0, 4, H); g.fillRect(0, H - 74, W, 4); g.fillRect(0, H - 36, W, 4);
-  g.fillStyle = mixHex(trim, '#ffffff', 0.45); for (let y = 6; y < H; y += 26) { g.fillRect(9, y, 4, 12); g.fillRect(W - 13, y, 4, 12); } for (let x = 8; x < W; x += 30) { g.beginPath(); g.moveTo(x, H - 53); g.lineTo(x + 8, H - 62); g.lineTo(x + 16, H - 53); g.lineTo(x + 8, H - 44); g.closePath(); g.fill(); }
+  // v96 (Callum didn't like the thick borders): a fine edging instead: the cloth darkens softly towards its edges,
+  // a thin line of muted gold runs a little in from each side, and the hem ends in soft scallops with a delicate
+  // band of tiny motifs above them (the scallops are cut out of the cloth itself)
+  const gold = mixHex(trim, col, 0.3), goldD = mixHex(gold, '#000000', 0.35), SC = 16, scH = 26;
+  for (const [x0, dir] of [[0, 1], [W, -1]]) { const eg = g.createLinearGradient(x0, 0, x0 + dir * 46, 0); eg.addColorStop(0, 'rgba(10,0,20,0.45)'); eg.addColorStop(1, 'rgba(10,0,20,0)'); g.fillStyle = eg; g.fillRect(dir > 0 ? 0 : W - 46, 0, 46, H); }
+  { const hg = g.createLinearGradient(0, H - 150, 0, H); hg.addColorStop(0, 'rgba(10,0,20,0)'); hg.addColorStop(1, 'rgba(10,0,20,0.35)'); g.fillStyle = hg; g.fillRect(0, H - 150, W, 150); }
+  g.strokeStyle = goldD; g.lineWidth = 5; g.beginPath(); g.moveTo(14, 0); g.lineTo(14, H - scH - 46); g.lineTo(W - 14, H - scH - 46); g.lineTo(W - 14, 0); g.stroke();
+  g.strokeStyle = gold; g.lineWidth = 2.5; g.stroke();
+  g.strokeStyle = goldD; g.lineWidth = 1.5; g.beginPath(); g.moveTo(0, H - scH - 20); g.lineTo(W, H - scH - 20); g.stroke();
+  // little motifs between the two lines: a diamond, then a dot
+  for (let x = 30, i = 0; x < W - 20; x += 22, i++) { g.fillStyle = i % 2 ? goldD : gold; if (i % 2) { g.beginPath(); g.arc(x, H - scH - 33, 2.2, 0, Math.PI * 2); g.fill(); } else { g.beginPath(); g.moveTo(x, H - scH - 40); g.lineTo(x + 5, H - scH - 33); g.lineTo(x, H - scH - 26); g.lineTo(x - 5, H - scH - 33); g.closePath(); g.fill(); } }
+  // scalloped hem: a thin gold piping along each scallop
+  const sw = W / SC;
+  g.strokeStyle = gold; g.lineWidth = 3; g.beginPath(); for (let i = 0; i < SC; i++) { g.moveTo(i * sw, H - scH - 4); g.quadraticCurveTo((i + 0.5) * sw, H + 6, (i + 1) * sw, H - scH - 4); } g.stroke();
+  const ac = document.createElement('canvas'); ac.width = W / 4; ac.height = H / 4; const ax = ac.getContext('2d'); ax.scale(0.25, 0.25);
+  ax.fillStyle = '#000'; ax.fillRect(0, 0, W, H); ax.fillStyle = '#fff'; ax.beginPath(); ax.moveTo(0, 0); ax.lineTo(W, 0); ax.lineTo(W, H - scH - 4);
+  for (let i = SC - 1; i >= 0; i--) ax.quadraticCurveTo((i + 0.5) * sw, H + 4, i * sw, H - scH - 4);
+  ax.closePath(); ax.fill();
+  const alpha = new THREE.CanvasTexture(ac);
   const map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4;
   const glows = design === 'stars' || design === 'zodiac' || design === 'astral' || design === 'flame' || design === 'prism';
   const emis = glows ? new THREE.CanvasTexture(ev) : null; if (emis) emis.colorSpace = THREE.SRGBColorSpace;
-  const r = { map, emis }; capeTexCache.set(key, r); return r;
+  const r = { map, emis, alpha }; capeTexCache.set(key, r); return r;
+}
+// v96: trims read as old gold or rich thread rather than bright neon: very vivid, light trims lose some
+// saturation and brightness and take a touch of the garment's own colour
+const _stH = {};
+function softTrim(c, base) {
+  const t = new THREE.Color(c); t.getHSL(_stH);
+  if (_stH.s > 0.55 && _stH.l > 0.45) t.setHSL(_stH.h, _stH.s * 0.72, _stH.l * 0.86);
+  return mixHex('#' + t.getHexString(), base || c, 0.1);
 }
 const clothTexCache = new Map();
 // v94: cloth gets its outfit's own embroidery (stars, flames, leaves, frost, dragon scales, damask, runes, waves, petals),
@@ -1970,12 +1992,13 @@ function sbDress(a) {
   // v90: robes, tunics and sleeves are painted cloth: soft folds, a woven pattern and an embroidered hem in the trim colour
   // (v94: plus the outfit's own embroidery; sleeves and mantles use the same cloth without the robe's front panel)
   const fem = sp.sex === 'f', rich = sp.rich || 0, armour = sp.style === 'armour', robe = sp.style === 'robe';
-  const clothT = clothTex(sp.top, sp.trim, sp.style, sp.pat, rich), sleeveT = robe ? clothTex(sp.top, sp.trim, 'sleeve', sp.pat, rich) : clothT;
+  const tr0 = softTrim(sp.trim, sp.top);
+  const clothT = clothTex(sp.top, tr0, sp.style, sp.pat, rich), sleeveT = robe ? clothTex(sp.top, tr0, 'sleeve', sp.pat, rich) : clothT;
   const clothM = (t) => toon('#ffffff', { side: THREE.DoubleSide, map: t, ...(t.userData.emis ? { emissive: new THREE.Color(mixHex(sp.trim, '#ffffff', 0.3)), emissiveMap: t.userData.emis, emissiveIntensity: 0.5 + glow } : glow ? { emissive: new THREE.Color(sp.top).multiplyScalar(glow * 0.4) } : {}) });
   const top = clothM(clothT), sleeveM = sleeveT === clothT ? top : clothM(sleeveT);
   // (few colours on purpose: the pieces on each bone that share a colour are merged into one draw at the end, so buckles,
   // buttons, rivets and rims reuse the trim, and the belt and pouch share the tunic's under-layer colour)
-  const trim = mat(sp.trim, glow ? 0.1 + glow * 0.5 : 0), metal = trim, under = mat(sp.under || mixHex(sp.leg, sp.boot, 0.45), 0, { side: THREE.DoubleSide });
+  const trim = mat(tr0, glow ? 0.1 + glow * 0.5 : 0), metal = trim, under = mat(sp.under || mixHex(sp.leg, sp.boot, 0.45), 0, { side: THREE.DoubleSide });
   const sx = fem ? 0.95 : 1; // her shoulders sit a little narrower
   // pieces on the pelvis are shaped for each build already, so they ignore the hips' own widening (SB_SHAPE)
   const [, hx, hz] = SB_SHAPE[fem ? 'f' : 'm'][0];
@@ -2072,17 +2095,16 @@ function sbDress(a) {
     // the cape is its own piece (not merged) so it can sway: it lifts behind you when you run
     const cg = new THREE.Group(), ct = capeTex(sp.capeDesign || 'plain', sp.cape, sp.capeTrim || sp.trim);
     // the outside of the cape (the back face, seen from behind) is painted; the inside is a plain darker lining
-    const cm = toon('#ffffff', { side: THREE.BackSide, map: ct.map, ...(ct.emis ? { emissive: new THREE.Color('#ffffff'), emissiveMap: ct.emis, emissiveIntensity: 0.55 + (sp.capeGlow || 0) } : {}) });
-    const lm = toon(mixHex(sp.cape, '#140a20', 0.4), { side: THREE.FrontSide });
+    const cm = toon('#ffffff', { side: THREE.BackSide, map: ct.map, alphaMap: ct.alpha, alphaTest: 0.5, ...(ct.emis ? { emissive: new THREE.Color('#ffffff'), emissiveMap: ct.emis, emissiveIntensity: 0.55 + (sp.capeGlow || 0) } : {}) });
+    const lm = toon(mixHex(sp.cape, '#140a20', 0.4), { side: THREE.FrontSide, alphaMap: ct.alpha, alphaTest: 0.5 });
     const body = new THREE.Mesh(sbCapeGeo); registerMesh(body, cm); body.castShadow = true; cg.add(body);
     const lining = new THREE.Mesh(sbCapeGeo); registerMesh(lining, lm); cg.add(lining);
-    const hem = new THREE.Mesh(sbCapeHemGeo); registerMesh(hem, toon(sp.capeTrim || sp.trim, { side: THREE.DoubleSide })); cg.add(hem);
     if (sp.capeDesign === 'astral' && ct.emis) cg.userData.drift = ct.emis;
     const bone = rest.spine_03, live3 = live.spine_03;
     if (bone && live3) {
       M.compose(V(0, 1.44, -0.13), q.setFromEuler(E(0.06, 0, 0)), one); W2L.copy(bone.matrixWorld).invert().multiply(M); W2L.decompose(cg.position, cg.quaternion, cg.scale);
       live3.add(cg); h.cape = cg; cg.userData.q0 = cg.quaternion.clone();
-      for (const m of [body, lining, hem]) markStencil(m);
+      for (const m of [body, lining]) markStencil(m);
       // a clasp at each shoulder
       put('spine_03', sbGem, mat(sp.capeTrim || sp.trim, 0.3), V(0.13, 1.43, 0.02), E(0, 0, Math.PI / 4), V(0.022, 0.022, 0.014));
       put('spine_03', sbGem, mat(sp.capeTrim || sp.trim, 0.3), V(-0.13, 1.43, 0.02), E(0, 0, Math.PI / 4), V(0.022, 0.022, 0.014));
