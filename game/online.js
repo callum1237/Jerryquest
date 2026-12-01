@@ -22,7 +22,14 @@ const within = (ms, p, what) => Promise.race([p, new Promise((_, no) => setTimeo
 
 async function client() {
   if (sb) return sb;
-  const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/+esm');
+  // v86.2: the Supabase library ships with the game (vendor/supabase.js, MIT) instead of coming from a CDN at start-up,
+  // so a slow or blocked CDN (it hung in Safari) can never stop you reaching the server. The CDN is only a fallback.
+  let createClient = null;
+  try {
+    if (!window.supabase) await new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = './vendor/supabase.js?v=2.118.0'; sc.onload = ok; sc.onerror = () => no(new Error('local supabase failed')); document.head.appendChild(sc); });
+    createClient = window.supabase && window.supabase.createClient;
+  } catch (e) { console.warn('online:', e.message); }
+  if (!createClient) ({ createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/+esm'));
   // v86.1: no cross-tab navigator lock. Safari with many tabs (or a laptop waking from sleep) could leave that lock
   // held forever, so getSession() never answered and the game sat on 'building the world'.
   sb = createClient(ONLINE.url, ONLINE.key, { auth: { persistSession: true, autoRefreshToken: true, lock: (name, wait, fn) => fn() } });
@@ -38,7 +45,7 @@ export async function resume() {
   if (!net.enabled) return null;
   // can this page reach the server at all? (the Claude preview can't, so it just plays offline)
   try {
-    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 5000);
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 9000);
     await fetch(`${ONLINE.url}/auth/v1/health`, { mode: 'no-cors', signal: ctl.signal });
     clearTimeout(t);
   } catch (e) { console.warn('online: server unreachable, playing offline', e.message); net.enabled = false; return null; }
