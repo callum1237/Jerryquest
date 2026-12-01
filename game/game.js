@@ -7,7 +7,7 @@ import { terrainH, buildWorld, buildFlowers, buildMeadow, place, tentAt, S_PROP,
 import { LANDS, landPt, VALLEY_DOCK, buildLands, makeSnow, makeEmbers, MAGMA_FX, landRoads, coastOf, SANDS_FX, palmNode, roundNode } from './lands.js';
 import { ICONS } from './icons.js';
 import { HUMAN_ALIAS, HUMAN_LOOPS, makeHumanHair } from './human.js';
-import { buildInteriors, INTERIORS, lavaPools } from './interiors.js';
+import { buildInteriors, INTERIORS, lavaPools, CAVE } from './interiors.js';
 import { unlockAudio, playMusic, sfx, setVolumes, fxMute } from './audio.js';
 import { net, resume, signIn, signOut, loadCloud, cloudSave, flushSave, refreshBoard, setTown, connect, updateProfile, sendPos, sendChat, cleanChat, sendNet, isAdmin, adminSend, adminInbox, adminFindPlayer } from './online.js';
 
@@ -2870,7 +2870,8 @@ function hairGroup(style, len = 'short', hairMats = HERO_HAIR) {
     lock(Math.PI, -0.2 - n * 0.12, 0.2, 0.1, 0, 0, 0.8, 1.0).position.set(HC.x, HC.y - 0.1 - n * 0.17, HC.z - HR.z * 1.1);
   }
   if (!['none', 'mohawk', 'long', 'bob', 'hime', 'twin', 'wavy', 'sidepony', 'braid'].includes(style)) backHair(LEN);
-  hairShade(g);
+  hairShade(g); // painted shading first (a colour per vertex), then join the pieces
+  mergeHair(g);
   hairCache.set(key, g);
   return g;
 }
@@ -2894,6 +2895,33 @@ function hairShade(g) {
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
     m.geometry = geo;
   });
+}
+// v89 speed: a hairstyle was built from up to 70 little spheres and cones, each drawn on its own (twice, with its ink
+// outline). They never move against each other, so they're joined into one mesh per material: same look, a few draws.
+function mergeHair(g) {
+  g.updateMatrixWorld(true);
+  const bins = new Map();
+  g.traverse((o) => { if (o.isMesh && o.userData.mats && !o.userData.isInk) { const k = o.userData.mats; if (!bins.has(k)) bins.set(k, []); bins.get(k).push(o); } });
+  const inv = new THREE.Matrix4().copy(g.matrixWorld).invert(), m4 = new THREE.Matrix4();
+  for (const [mats, list] of bins) {
+    if (list.length < 2) continue;
+    const geos = list.map((o) => {
+      let geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+      for (const n of Object.keys(geo.attributes)) if (n !== 'position' && n !== 'normal' && n !== 'color') geo.deleteAttribute(n);
+      if (!geo.attributes.normal) geo.computeVertexNormals();
+      geo = floatGeo(geo); m4.multiplyMatrices(inv, o.matrixWorld);
+      if (m4.determinant() < 0) { const p = geo.attributes.position.array, q = geo.attributes.normal.array; for (let i = 0; i < p.length; i += 9) for (let j = 0; j < 3; j++) { const a = p[i + 3 + j]; p[i + 3 + j] = p[i + 6 + j]; p[i + 6 + j] = a; const b = q[i + 3 + j]; q[i + 3 + j] = q[i + 6 + j]; q[i + 6 + j] = b; const c = geo.attributes.color && geo.attributes.color.array; if (c) { const t = c[i + 3 + j]; c[i + 3 + j] = c[i + 6 + j]; c[i + 6 + j] = t; } } }
+      return geo.applyMatrix4(m4);
+    });
+    const merged = mergeGeometries(geos, false);
+    if (!merged) continue;
+    merged.computeBoundingSphere();
+    const m = new THREE.Mesh(merged); m.castShadow = list.some((o) => o.castShadow); registerMesh(m, mats);
+    for (const o of list) o.removeFromParent();
+    g.add(m);
+  }
+  // drop the empty holders the locks hung from
+  for (const c of [...g.children]) if (!c.isMesh && !c.children.length) c.removeFromParent();
 }
 const lockGeos = {}, shellGeos = {}, curlGeo = new THREE.SphereGeometry(0.15, 10, 8);
 // centre and radii of the code-built head in head-bone space (matches buildFace)
@@ -3376,7 +3404,7 @@ function addInk(root) {
   for (const o of list) {
     o.userData.hasInk = true;
     const h = o.isSkinnedMesh ? new THREE.SkinnedMesh(o.geometry, inkMat) : new THREE.Mesh(o.geometry, inkMat);
-    h.userData.isInk = true; h.frustumCulled = false; h.layers.set(1); h.castShadow = false;
+    h.userData.isInk = true; h.frustumCulled = !!o.isSkinnedMesh === false && o.frustumCulled; h.layers.set(1); h.castShadow = false; // v89: still outlines draw only when on screen (skinned ones can't be culled safely)
     o.add(h); if (o.isSkinnedMesh) h.bind(o.skeleton, o.bindMatrix);
   }
 }
@@ -5910,6 +5938,24 @@ function pouchTick() {
     if (near || gone) { scene.remove(P.m); const gi = lightSpots.indexOf(P.glow); if (gi >= 0) lightSpots.splice(gi, 1); pouches.splice(i, 1); }
   }
 }
+// v89: Gagron's hoard. Once a day the reformed dragon shares a little of his treasure with the hero who freed him.
+function openGagron(npc) {
+  talking = npc;
+  const today = new Date().toDateString(), ready = S.gagronDay !== today, d = $('dialog');
+  d.innerHTML = `<h3>${npc.name}</h3><p></p><div class="row">${ready ? '<button id="g-hoard" class="primary" type="button">Share your hoard?</button>' : ''}<button id="talkbye" type="button">Goodbye</button></div>`;
+  d.querySelector('p').textContent = ready ? 'You again! Fine, FINE. For freeing me, you may have a little something from my hoard. A LITTLE.' : `${npc.lines[Math.floor(rng() * npc.lines.length)]} (Come back tomorrow for more of my hoard.)`;
+  if (ready) $('g-hoard').onclick = () => {
+    S.gagronDay = today;
+    const coins = 150 + heroLvl() * 15; S.coins += coins;
+    const roll = rng(), item = roll < 0.1 ? 'dragon_scale' : roll < 0.45 ? 'ruby' : 'magma_shard'; addItem(item);
+    toast(`Gagron gave you ${fmt(coins)} coins and a ${ITEMS[item] || item}!`, ICONS.coins, true); sfx('coin');
+    burst(npc.actor.root.position.clone().setY(2), '#ffb04a', 30, 5, 1.2); npc.actor.play('Cheer', { once: true, onFinish: () => npc.actor.play('Idle') });
+    refreshUI(); save(); closeDialog();
+  };
+  $('talkbye').onclick = closeDialog;
+  showDialog(d, { talky: true });
+  npc.actor.face(player.pos.x, player.pos.z);
+}
 function openTalk(npc) {
   talking = npc;
   const d = $('dialog');
@@ -5957,6 +6003,7 @@ function openDialog(npc, plain = false) {
   if (npc.sail) { openSail(npc); return; }
   if (npc.clerk) { openMayor(npc); return; }
   if (npc.board) { openBoard(npc); return; }
+  if (npc.id === 'gagron_pal') { openGagron(npc); return; }
   if (npc.lines) { openTalk(npc); return; }
   if (npc.king) { openKing(npc); return; }
   if (npc.bank) { openBank(npc); return; }
@@ -11739,8 +11786,9 @@ function makeGagronFriend() {
   if (gagronFriend || !S.gagronFree) return;
   const a = new Actor(G.dragon, { scale: 0.62 });
   a.alias = { Idle: 'Flying_Idle', Cheer: 'Yes', Interact: 'Yes' };
-  const x = 12, z = 7;
-  a.root.position.set(x, 0, z); a.face(0, 8); a.play('Idle');
+  // v89 (Callum: he cluttered the spawn): Gagron now guards his old cave mouth and shares his hoard once a day
+  const x = CAVE.x + 5, z = CAVE.z + 7.5;
+  a.root.position.set(x, 0, z); a.face(x - 3, z + 8); a.play('Idle');
   addInk(a.root);
   const m = markerSprite(); m.position.set(x, 3.4, z); scene.add(m);
   colliders.push({ x, z, r: 1.2 });
