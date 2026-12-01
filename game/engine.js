@@ -116,6 +116,22 @@ export function blendPresets(na, nb, k) {
   const n = env.cur;
   n.motes = mixN(a.motes, b.motes, k); n.fire = mixN(a.fire, b.fire, k); n.night = mixN(a.night || 0, b.night || 0, k);
   for (let i = 0; i < 3; i++) n.sunDir[i] = mixN(a.sunDir[i], b.sunDir[i], k);
+  // v90 /og: the classic soft look has gentler sun, more sky fill and a hazier, warmer air
+  if (OG.on) { sun.intensity *= 0.82; hemi.intensity *= 1.18; scene.fog.color.lerp(_cb.set('#f4e6d2'), 0.35); }
+}
+// v90 admin /og: the whole world swaps to the classic soft "storybook watercolour" look and back.
+// It only changes light, shading, outlines and colour grade; models and the map stay as they are.
+export const OG = { on: false };
+const GRAD_NOW = [0.36, 0.64, 0.86, 1.0], GRAD_OG = [0.6, 0.78, 0.92, 1.0];
+export function setOG(on) {
+  OG.on = !!on;
+  const st = OG.on ? GRAD_OG : GRAD_NOW;
+  for (let i = 0; i < 4; i++) gradient.image.data[i] = Math.round(st[i] * 255);
+  gradient.minFilter = gradient.magFilter = OG.on ? THREE.LinearFilter : THREE.NearestFilter;
+  gradient.needsUpdate = true;
+  postMat.uniforms.og.value = OG.on ? 1 : 0;
+  postMat.uniforms.ink.value.set(OG.on ? '#8a6a52' : '#5a3626');
+  applyPreset(env.preset);
 }
 applyPreset('day');
 
@@ -357,11 +373,11 @@ const postMat = new THREE.ShaderMaterial({
   uniforms: {
     tColor: { value: null }, tNormal: { value: null }, tNDepth: { value: null }, tGlow: { value: null }, glow: { value: 0.55 },
     res: { value: new THREE.Vector2() }, near: { value: camera.near }, far: { value: camera.far },
-    thick: { value: 1.25 * pr }, ink: { value: new THREE.Color('#5a3626') },
+    thick: { value: 1.25 * pr }, ink: { value: new THREE.Color('#5a3626') }, og: { value: 0 },
   },
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`,
   fragmentShader: `
-    uniform sampler2D tColor, tNormal, tNDepth, tGlow; uniform vec2 res; uniform float near, far, thick, glow; uniform vec3 ink;
+    uniform sampler2D tColor, tNormal, tNDepth, tGlow; uniform vec2 res; uniform float near, far, thick, glow, og; uniform vec3 ink;
     varying vec2 vUv;
     float lin(float d){ float z = d*2.-1.; return 2.*near*far/(far+near-z*(far-near)); }
     vec3 N(vec2 uv){ return texture2D(tNormal, uv).rgb*2.-1.; }
@@ -389,6 +405,15 @@ const postMat = new THREE.ShaderMaterial({
       col += smoothstep(0.55, 1.0, l) * 0.07 * vec3(1.0, 0.9, 0.62);
       col = mix(col, col * vec3(0.9, 0.93, 1.1), (1. - smoothstep(0.12, 0.5, l)) * 0.55);
       col += texture2D(tGlow, vUv).rgb * glow; // soft storybook glow
+      if (og > 0.5) {
+        // classic soft look: gentle colours, milky lifted shadows, a warm paper wash and a dreamy glow
+        float lo = dot(col, vec3(.299,.587,.114));
+        col = mix(vec3(lo), col, 0.86);
+        col = col * 0.9 + vec3(0.075, 0.068, 0.05);
+        col = mix(col, col * vec3(1.04, 1.0, 0.9), 0.6);
+        col += texture2D(tGlow, vUv).rgb * 0.35;
+        edge *= 0.55;
+      }
       col = clamp(col, 0., 1.);
       col = mix(col, ink, edge * 0.62);
       vec2 q = vUv - .5;
