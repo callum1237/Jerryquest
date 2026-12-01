@@ -9567,11 +9567,11 @@ function introCam(dt) {
 }
 function musicTick() {
   if (now < musicAt) return; musicAt = now + 0.5;
-  if (!S.started || creator.open) { playMusic('village'); return; }
+  if (!S.started || creator.open) { playMusic('title'); return; }
   const boss = player && enemies.some((e) => e.T.boss && e.inside === where && e.hp > 0 && (e.state === 'chase' || e.state === 'slam') && Math.hypot(e.pos.x - player.pos.x, e.pos.z - player.pos.z) < 32);
   if (boss) playMusic('boss');
   else if (where === 'cave') playMusic('cave');
-  else if (LANDS[where]) playMusic(where === 'magma' ? 'cave' : where === 'marsh' || where === 'sands' ? where : 'frost');
+  else if (LANDS[where]) playMusic(where === 'magma' || where === 'marsh' || where === 'sands' ? where : 'frost');
   else if (where !== 'out' || (player && Math.hypot(player.pos.x, player.pos.z) < 50) || (player && Math.hypot(player.pos.x - 4, player.pos.z + 64) < 28)) playMusic('village');
   else playMusic('field');
 }

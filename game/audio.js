@@ -1,13 +1,15 @@
-// Music and sound effects, all made live with Web Audio: no sound files, nothing to license.
-// The tunes are original, written for JerryQuest: a bouncy village theme, an adventure theme for
-// the wilds, a spooky cave theme and a fast boss theme.
+// Music and sound effects with Web Audio. Sound effects and the title-screen tune are made live in code.
+// v89: each place has an original orchestral track (game/music/*.mp3, rendered from our own scores with
+// the free FluidR3 GM soundfont; sources in the project files music/source). The old chiptune 'village'
+// tune stays on the title, loading and creator screens.
 
-let ctx = null, master = null, musicBus = null, sfxBus = null, noiseBuf = null;
+let ctx = null, master = null, musicBus = null, sfxBus = null, fileBus = null, noiseBuf = null;
 const vol = { music: 0.55, sfx: 0.8 };
 export function setVolumes(m, s) {
   vol.music = m; vol.sfx = s;
   if (musicBus) musicBus.gain.setTargetAtTime(m * 0.32, ctx.currentTime, 0.05);
   if (sfxBus) sfxBus.gain.setTargetAtTime(s * 0.7, ctx.currentTime, 0.05);
+  if (fileBus) fileBus.gain.setTargetAtTime(m * 0.6, ctx.currentTime, 0.05);
 }
 export function audioReady() { return !!ctx && ctx.state === 'running'; }
 // Browsers only allow sound after the player presses something.
@@ -21,10 +23,13 @@ export function unlockAudio() {
     master.connect(comp); comp.connect(ctx.destination);
     musicBus = ctx.createGain(); musicBus.connect(master);
     sfxBus = ctx.createGain(); sfxBus.connect(master);
+    fileBus = ctx.createGain(); fileBus.connect(master);
     setVolumes(vol.music, vol.sfx);
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     setInterval(schedule, 40);
+    loadTrack('village');
+    if (want) { const w = want; want = null; playMusic(w); }
   }
   if (ctx.state === 'suspended') ctx.resume();
 }
@@ -151,17 +156,72 @@ const SONGS = {
   },
 };
 let song = null, next = null, step = 0, nextTime = 0, fadeT = 0;
+// ---------- orchestral tracks (files) ----------
+// Loop lengths in seconds: each file is one pass plus a short reverb tail, and the next pass starts
+// exactly one loop length later so the tail rings over it with no gap.
+const FILES = { village: 75.6, field: 72.8571, frost: 72.8571, marsh: 81.6, sands: 88.6957, cave: 107.3684, magma: 85.0, boss: 53.6842 };
+const bufs = new Map(); // name -> Promise<AudioBuffer>, only the last few kept (decoded audio is big)
+function loadTrack(name) {
+  if (bufs.has(name)) { const p = bufs.get(name); bufs.delete(name); bufs.set(name, p); return p; }
+  const p = fetch(`music/${name}.mp3`).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+    .then((ab) => new Promise((res, rej) => ctx.decodeAudioData(ab, res, rej)));
+  p.catch(() => bufs.delete(name));
+  bufs.set(name, p);
+  while (bufs.size > 3) bufs.delete(bufs.keys().next().value);
+  return p;
+}
+let want = null, ft = null; // ft: the file track playing now
+function fileStart(name) {
+  if (ft && ft.name === name) return;
+  fileStop();
+  const t = { name, L: FILES[name], g: ctx.createGain(), buf: null, next: 0, srcs: [] };
+  t.g.gain.value = 0.0001; t.g.connect(fileBus); ft = t;
+  loadTrack(name).then((buf) => {
+    if (ft !== t) return;
+    t.buf = buf; t.next = ctx.currentTime + 0.05;
+    t.g.gain.setTargetAtTime(1, ctx.currentTime, 0.3);
+    fileTick();
+  }).catch(() => { if (ft === t) { ft = null; t.g.disconnect(); chipPlay(SONGS[name] ? name : 'cave'); } });
+}
+function fileTick() {
+  const t = ft; if (!t || !t.buf) return;
+  while (t.next < ctx.currentTime + 1) {
+    const s = ctx.createBufferSource(); s.buffer = t.buf; s.connect(t.g); s.start(t.next);
+    t.srcs.push(s); s.onended = () => { const i = t.srcs.indexOf(s); if (i >= 0) t.srcs.splice(i, 1); };
+    t.next += t.L;
+  }
+}
+function fileStop() {
+  const t = ft; if (!t) return; ft = null;
+  t.g.gain.cancelScheduledValues(ctx.currentTime);
+  t.g.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.3);
+  setTimeout(() => { t.srcs.forEach((s) => { try { s.stop(); } catch (e) { /* already stopped */ } }); t.g.disconnect(); }, 2000);
+}
+function chipStop() {
+  if (!song && !next) return;
+  song = null; next = null;
+  musicBus.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.15);
+}
+// 'title' is the old chiptune village tune; every place name plays its orchestral file.
 export function playMusic(name) {
+  if (want === name) return;
+  want = name;
+  if (!ctx) return;
+  if (FILES[name]) { chipStop(); fileStart(name); }
+  else { fileStop(); chipPlay(name === 'title' ? 'village' : name); }
+}
+function chipPlay(name) {
   if (next === name || (!next && song === name)) return;
   next = name;
   if (!ctx) return;
-  if (!song) { song = name; next = null; step = 0; nextTime = ctx.currentTime + 0.1; return; }
+  if (!song) { song = name; next = null; step = 0; nextTime = ctx.currentTime + 0.1; musicBus.gain.setTargetAtTime(vol.music * 0.32, ctx.currentTime, 0.05); return; }
   // fade the old tune out quickly, then start the new one on the beat
   musicBus.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.15);
   fadeT = ctx.currentTime + 0.55;
 }
 function schedule() {
   if (!ctx || ctx.state !== 'running') return;
+  fileTick();
   if (next && (!song || ctx.currentTime >= fadeT)) {
     song = next; next = null; step = 0; nextTime = ctx.currentTime + 0.05;
     musicBus.gain.setTargetAtTime(vol.music * 0.32, ctx.currentTime, 0.05);
