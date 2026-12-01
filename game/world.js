@@ -1,8 +1,8 @@
 // Static world: ground, lake, paths, village buildings, forest, mountains, clouds, campfire.
 import { THREE, scene, gradient, stylize, registerMesh, toon, rng, foliageMat, puffNormals } from './engine.js';
 
-export const S_BUILD = 5.9, S_NATURE = 4.5, S_PROP = 2.6; // v84: houses a bit bigger to suit the taller heroes
-export const LAKE = { x: 37, z: -7, r: 12 };
+export const S_BUILD = 6.6, S_NATURE = 4.5, S_PROP = 2.6; // v84: houses a bit bigger to suit the taller heroes
+export const LAKE = { x: 39, z: -9, r: 16 }; // v88: bigger lake (was r 12 at 37,-7)
 export const CAMP = { x: -22, z: 31 };
 // the Old Quarry: a big open pit out east past the dragon's cave, with copper, iron, silver and gold
 export const MINE = { x: 96, z: -48, r: 19 };
@@ -393,17 +393,22 @@ export function buildWorld(library) {
   // village
   place('building_well_blue', 0, 0, S_BUILD);
   const ring = [
-    ['building_tavern_blue', -4, -17, 7.6], ['building_home_A_blue', -15, -9, S_BUILD], ['building_home_B_blue', -16, 8, S_BUILD],
-    ['building_home_A_red', 11, -15, S_BUILD], ['building_home_B_yellow', 14, 6, S_BUILD], ['building_market_yellow', 7, 15.5, S_BUILD * 1.5],
-    ['building_blacksmith_red', 9, -24, S_BUILD], ['building_church_yellow', -14, -28, 7], ['building_windmill_green', -30, -12, 7.2],
-    ['building_lumbermill_green', -27, 14, S_BUILD], ['building_tower_A_red', 22, -26, 7],
+    ['building_tavern_blue', -4, -17, 8.6], ['building_home_A_blue', -15, -9, S_BUILD], ['building_home_B_blue', -16, 8, S_BUILD],
+    ['building_home_A_red', 11, -15, S_BUILD], ['building_home_B_yellow', 14, 6, S_BUILD], ['building_market_yellow', 7, 15.5, S_BUILD * 1.45],
+    ['building_blacksmith_red', 9, -24, S_BUILD], ['building_church_yellow', -14, -28, 8.2], ['building_windmill_green', -30, -12, 8.4],
+    ['building_lumbermill_green', -27, 14, S_BUILD], ['building_tower_A_red', 22, -26, 8.2],
   ];
   for (const [n, x0, z0, s] of ring) { const x = x0 * VS, z = z0 * VS; place(n, x, z, s, faceCenter(x, z)); }
   shopSign(7 * VS, 15.5 * VS);
   buildQuarry();
-  place('building_castle_blue', 4, -66, 14, 0); // big enough to feel like a king lives there
-  wheatField(20 * VS, 14 * VS, 9, 7, 0.6);
-  for (let i = 0; i < 5; i++) place(i === 2 ? 'fence_wood_straight_gate' : 'fence_wood_straight', 16 * VS + i * 3.4, 22 * VS, S_PROP + 1.4, 0, { collide: false });
+  // v88: a bigger castle (its gate stays at z -52.4 where the throne-room door is) with two guard towers,
+  // banners at the gate and a cobbled forecourt
+  place('building_castle_blue', 4, -68.9, 17, 0);
+  for (const sx of [-1, 1]) {
+    place('building_tower_A_red', 4 + sx * 21, -63, 9.5, 0);
+    place('flag_blue', 4 + sx * 6.5, -50.5, S_PROP * 2.2, 0, { collide: false });
+  }
+  addPath(new THREE.CircleGeometry(9, 40), 4, -46);
   // just a few props that say what each building is for
   const props = [['weaponrack', 13, -21], ['resource_lumber', -24, 18], ['bucket_water', 2.6, 2.2]];
   for (const [n, x, z] of props) place(n, x * VS, z * VS, S_PROP, rng() * 6, { shrink: 0.6 });
@@ -488,10 +493,7 @@ export function buildWorld(library) {
   // Honeymeadow hamlet: homes, windmill, fields
   const H = ZONES.meadow;
   const hamlet = [['building_home_A_red', -9, -3], ['building_home_B_yellow', 9, -5], ['building_home_A_blue', -11, 9], ['building_windmill_green', 15, 10], ['building_well_blue', 0, 2]];
-  wheatField(H.x - 2, H.z + 14, 7, 5, 0);
   for (const [n, dx, dz] of hamlet) place(n, H.x + dx, H.z + dz, n === 'building_windmill_green' ? 6 : S_BUILD, Math.atan2(-dx, -dz));
-  wheatField(H.x + 26.5, H.z - 7.5, 13, 9, 0);
-  for (let i = 0; i < 6; i++) place('fence_wood_straight', H.x + 18.5 + i * 3.4, H.z - 15, S_PROP + 1.4, 0, { collide: false });
   for (const [n, dx, dz] of [['wheelbarrow', -5, 5], ['sack', 5, 6]]) place(n, H.x + dx, H.z + dz, S_PROP, rng() * 6, { shrink: 0.6 });
   addPath(new THREE.CircleGeometry(6, 32), H.x, H.z);
   // Honeymeadow is the land of honey: giant flowers, beehives, haystacks and a pumpkin patch

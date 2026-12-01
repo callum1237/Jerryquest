@@ -517,7 +517,7 @@ const fresh = () => ({
   hero: { xp: 0, alloc: { atk: 0, def: 0, hp: 0, mag: 0 } }, perks: {}, v80: 1,
   quests: Object.fromEntries(Object.keys(QUESTS).map((k) => [k, { state: 'todo', kills: 0 }])),
   hp: 56, pos: [0, 6], preset: 'day',
-  look: { outfit: 'none', trim: 'none', hat: false, cape: true, hair: 'hero', hairLen: 'short', hairCol: 'chestnut', skin: 'peach', eyes: 'brown', eyeStyle: 'round', head: 'big', ears: 'human', sex: 'm', mouth: 'smile', mark: 'none', beard: 'none' },
+  look: { outfit: 'none', trim: 'none', hat: false, cape: true, hair: 'swept', hairLen: 'short', hairCol: 'chestnut', skin: 'peach', eyes: 'brown', eyeStyle: 'round', head: 'big', ears: 'human', sex: 'm', mouth: 'smile', mark: 'none', beard: 'none' },
   owned: ['k_sword', 'sh_badge', 'ar_cloth'], equip: { weapon: 'k_sword', shield: 'sh_badge', armour: 'ar_cloth' },
 });
 let S = fresh();
@@ -794,11 +794,12 @@ const nodes = [];
 let tool = null, rod = null, pick = null;
 
 // ---------- boot ----------
-const FILES = ['world', 'nature', 'gear', 'interior', 'dragon', 'drake', 'slime', 'bat', 'knight', 'heroine', 'mage', 'archer', 'barbarian', 'skel_warrior', 'skel_minion', 'skel_mage'];
+const FILES = ['world', 'nature', 'gear', 'interior', 'dragon', 'drake', 'slime', 'bat', 'knight', 'heroine', 'mage', 'archer', 'barbarian', 'skel_warrior', 'skel_minion', 'skel_mage', 'human'];
 async function main() {
   let n = 0;
   const loaded = await Promise.all(FILES.map((f) => loadModel(f).then((g) => { $('loadmsg').textContent = `${++n} of ${FILES.length} models`; $('ldfill').style.width = `${8 + 80 * n / FILES.length}%`; return g; })));
   FILES.forEach((f, i) => { G[f] = loaded[i]; });
+  sbG = humanG = G.human; // v88 storybook bodies (also the /human body)
   $('loadmsg').textContent = 'building the world'; $('ldfill').style.width = '94%'; await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
   for (const c of G.world.scene.children) lib[c.name] = c;
   for (const c of G.nature.scene.children) lib[c.name] = c; // v81 painted nature kit
@@ -808,7 +809,7 @@ async function main() {
   buildWorld(lib);
   buildLands();
   // the tavern door sits in front of the tavern, which moved out with the rest of the village
-  buildInteriors(lib, { tavern: { outside: { x: -4.0 * VS, z: -17 * VS + 4.7 }, exitTo: { x: -4.0 * VS + 0.6, z: -17 * VS + 7.6 } } });
+  buildInteriors(lib, { tavern: { outside: { x: -4.0 * VS, z: -17 * VS + 5.3 }, exitTo: { x: -4.0 * VS + 0.6, z: -17 * VS + 8.2 } } });
   groupRegions(scene.children.filter((o) => !before.has(o)));
   snowFx = makeSnow(); emberFx = makeEmbers();
   buildDoors();
@@ -998,6 +999,7 @@ function makePeer(id, p) {
   setFlair(a, { rank: rankOf(p.lvl || 1), aura: cos.aura, trail: cos.trail, hat: cos.hat, helmet: look.hat });
   if (!skel && cos.outfit && COS.outfit[cos.outfit]) { paintOutfit(a, COS.outfit[cos.outfit]); dressOutfit(a, COS.outfit[cos.outfit], look.sex === 'f' ? G.heroine : G.knight); }
   setHeroScale(a, heroScale(look));
+  if (!skel) a.sbSpec = sbSpec(look, cos, null);
   if (cos.cape && COS.cape[cos.cape]) capeColour(a, COS.cape[cos.cape].col, COS.cape[cos.cape].glow);
   a.root.position.set(p.x || 0, 0, p.z || 0);
   petSet(a, cos.pet || null);
@@ -1018,6 +1020,7 @@ function dropPeer(id) {
   petSet(pa.a, null);
   if (pa.a.human) humanSet(pa.a, false);
   if (pa.a.dog) dogSet(pa.a, false);
+  sbSet(pa.a, false);
   scene.remove(pa.a.root); pa.tag.remove(); peerActors.delete(id);
 }
 const ONE_SHOT = /Attack|Hit_|Death|Jump|Dodge|Use_Item|Interact|Cheer|Spellcast|Block/;
@@ -1373,7 +1376,7 @@ function wolfTick(a, dt, anim) {
 let humanOn = false, humanG = null, humanLoad = null;
 const HUMAN_SCALE = 2.9, HUMAN_BULK = 1.15; // about 1.5x as tall as the regular heroes, and broader too
 function loadHuman() {
-  if (!humanLoad) humanLoad = loadModel('human').then((g) => { humanG = g; }).catch((e) => { console.warn(e); humanLoad = null; });
+  if (!humanLoad) humanLoad = humanG ? Promise.resolve() : loadModel('human').then((g) => { humanG = g; }).catch((e) => { console.warn(e); humanLoad = null; });
   return humanLoad;
 }
 function humanSet(a, on) {
@@ -1440,6 +1443,260 @@ async function adminHuman(on) {
   humanOn = on; profileKey = ''; humanSet(player, on); sfx('special');
   if (on) { toast('You are human now. Type /unhuman (or /human again) to change back.', ICONS.star, true); sys('You turned into your human. Type /unhuman to change back.'); }
   else sys('You are yourself again.');
+}
+// ---------- v88 storybook bodies ----------
+// Callum: "character models need a big rework to look closer to wizard101 people. outfits and bodies too".
+// Every hero, friend, crew mate and townsperson now wears a slim, properly proportioned body (the Mesh2Motion human,
+// CC0: the same rig and moves as /human) under their own face, hair and hat. The original chunky body still runs
+// underneath, unseen, so the game logic, hands and animations work as before; the new body copies its moves.
+// It is painted in flat outfit colours by which bone each part follows (skin, gloves, boots, legs, sleeves, top)
+// and dressed with simple clean pieces: flared robes with a trim hem, tunics, tall boots, belts, small neat pads.
+let sbG = null, sbKkRest = null, sbRest = null, sbDt = 0.016;
+const SB_SCALE = 2.0, SB_HEADK = 1.12, SB_UP = -0.105;
+const sbRegion = (n) => /^(head|neck)/.test(n) ? 0 : /^(hand|index|middle|pinky|ring|thumb)/.test(n) ? 1 : /^(foot|ball)/.test(n) ? 2 : /^calf/.test(n) ? 3 : /^thigh/.test(n) ? 4 : /^(lowerarm)/.test(n) ? 5 : 6;
+function sbPaint(h, cols, glow = 0) {
+  const C = cols.map((c) => new THREE.Color(c));
+  h.root.traverse((o) => {
+    if (!o.isSkinnedMesh) return;
+    let g = o.geometry;
+    if (!g.userData.sbReg) {
+      const si = g.attributes.skinIndex, sw = g.attributes.skinWeight, reg = new Uint8Array(si.count);
+      for (let i = 0; i < si.count; i++) {
+        let best = 0, bw = -1; for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k); if (w > bw) { bw = w; best = si.getComponent(i, k); } }
+        reg[i] = sbRegion(o.skeleton.bones[best].name);
+      }
+      g.userData.sbReg = reg;
+    }
+    const reg = g.userData.sbReg;
+    if (!o.userData.sbOwn) { o.geometry = g = g.clone(); g.userData.sbReg = reg; o.userData.sbOwn = true; }
+    const col = new Float32Array(reg.length * 3);
+    for (let i = 0; i < reg.length; i++) { const c = C[reg[i]]; col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    if (!o.userData.ownMats) {
+      o.userData.ownMats = { std: o.userData.mats.std.clone(), toon: o.userData.mats.toon.clone() };
+      o.userData.ownMats.toon.onBeforeCompile = o.userData.mats.toon.onBeforeCompile;
+      o.userData.mats = o.userData.ownMats;
+      for (const m of [o.userData.mats.std, o.userData.mats.toon]) { m.map = null; m.vertexColors = true; m.color.set('#ffffff'); m.needsUpdate = true; }
+      o.material = styled.on ? o.userData.mats.toon : o.userData.mats.std;
+    }
+    for (const m of [o.userData.mats.std, o.userData.mats.toon]) if (m.emissive) m.emissive.set(cols[6]).multiplyScalar(glow * 0.35);
+  });
+}
+function sbSet(a, on) {
+  if (!!a.sb === on) return;
+  if (on) {
+    if (!sbG || !a.headInfo) return;
+    const h = a.sb = new Actor(sbG, { scale: SB_SCALE });
+    h.alias = HUMAN_ALIAS; h.root.position.copy(a.root.position); h.root.rotation.y = a.root.rotation.y;
+    h.headBone = h.root.getObjectByName('head'); h.hand = h.root.getObjectByName('hand_r'); h.handL = h.root.getObjectByName('hand_l');
+    // off-screen bodies are skipped when drawing (the bounds are padded for swinging arms and legs)
+    h.root.traverse((o) => { if (o.isSkinnedMesh) { o.frustumCulled = true; o.computeBoundingSphere(); o.boundingSphere.radius *= 1.6; } });
+    h.root.updateMatrixWorld(true);
+    h.restQ = h.headBone.getWorldQuaternion(new THREE.Quaternion()).premultiply(h.root.quaternion.clone().invert());
+    if (!sbKkRest) { const t = SkeletonUtils.clone(G.knight.scene); t.updateMatrixWorld(true); sbKkRest = t.getObjectByName('head').getWorldQuaternion(new THREE.Quaternion()); }
+    a.sbHid = []; a.sbKey = '';
+    sbDress(a);
+  } else {
+    scene.remove(a.sb.root); a.sb.mixer.stopAllAction(); a.sb = null;
+    for (const o of a.sbHid || []) o.visible = true; a.sbHid = null;
+    if (a.headInfo) a.headInfo.bone.matrixAutoUpdate = true;
+  }
+}
+// hide the old body (not the head, hair, hats or helmet) and give the new hands copies of whatever the old ones hold
+const SB_KEEP = /_(Head|Head_Hooded|Hat|Helmet|Hood)$/;
+function sbHide(a) {
+  const h = a.sb, kb = a.headInfo && a.headInfo.bone;
+  let sr = null, sl = null; a.root.traverse((o) => { if (/handslotr$/i.test(o.name)) sr = o; else if (/handslotl$/i.test(o.name)) sl = o; });
+  // what the old hands hold is hidden by switching the hand slots off, so the game's own show/hide of each item still reads true
+  const under = (o) => { for (let p = o; p; p = p.parent) { if (p === kb) return 1; if (p === sr || p === sl) return 2; if (p === a.root) return 0; } return 0; };
+  a.root.traverse((o) => { if (o.isMesh && o.visible && !SB_KEEP.test(o.name) && !under(o)) { o.visible = false; a.sbHid.push(o); } });
+  for (const sl0 of [sr, sl]) if (sl0 && sl0.visible) { sl0.visible = false; a.sbHid.push(sl0); }
+  sbHold(h, sr, h.hand, 'R'); sbHold(h, sl, h.handL, 'L');
+}
+function sbHold(h, slot, hand, side) {
+  if (!hand) return;
+  const kids = slot ? slot.children.filter((c) => c.visible !== false) : [];
+  const key = kids.map((c) => c.name + c.uuid).join();
+  if (key === h['heldKey' + side]) return;
+  h['heldKey' + side] = key;
+  if (h['held' + side]) { hand.remove(h['held' + side]); h['held' + side] = null; }
+  if (!kids.length) return;
+  const held = new THREE.Group();
+  for (const c of kids) { const k = c.clone(true); k.traverse((o) => { if (o.isMesh) o.visible = !o.userData.isSil; }); held.add(k); }
+  const ws = new THREE.Vector3(), hs = new THREE.Vector3();
+  slot.updateWorldMatrix(true, false); hand.updateWorldMatrix(true, false); slot.getWorldScale(ws); hand.getWorldScale(hs);
+  held.scale.setScalar((side === 'R' ? 0.8 : 0.62) * ws.y / hs.y);
+  if (side === 'R') { held.position.set(0, 0.085, 0.02); held.rotation.set(0, Math.PI / 2, -Math.PI / 2); }
+  else { held.position.set(0, 0.07, 0.04); held.rotation.set(0, -Math.PI / 2, Math.PI / 2); }
+  hand.add(held); h['held' + side] = held;
+}
+function sbTick(a, dt) {
+  const h = a.sb; if (!h) return;
+  const show = a.root.visible && !a.wolf && !a.human && !a.dog;
+  h.root.visible = show; if (!show) return;
+  if (now > (a.sbHideAt || 0)) { a.sbHideAt = now + 0.5 + Math.random() * 0.2; sbHide(a); }
+  h.root.position.copy(a.root.position); h.root.rotation.y = a.root.rotation.y;
+  h.root.scale.setScalar(SB_SCALE * a.root.scale.y / ((a.tall || 1) * 1.3));
+  const name = a.name || 'Idle', act = a.current;
+  const restarted = act && (act !== h.mirrorAct || act.time + 0.02 < (h.mirrorT || 0)) && !HUMAN_LOOPS.has(HUMAN_ALIAS[name]);
+  h.mirrorT = act ? act.time : 0;
+  if (name !== h.mirror || restarted) {
+    h.mirror = name; h.mirrorAct = act;
+    const clip = HUMAN_ALIAS[name] || (/Attack|Melee/.test(name) ? 'sword-regular-a' : /Spell/.test(name) ? 'spell-simple-shoot' : /Running/.test(name) ? 'jog' : /Walking/.test(name) ? 'walk' : /Death/.test(name) ? 'death-a' : /Hit/.test(name) ? 'hit-chest' : /Sit/.test(name) ? 'sit-ground-idle' : 'idle-a');
+    const loop = HUMAN_LOOPS.has(clip), mine = h.clips[clip];
+    let speed = 1;
+    if (!loop && act && mine) { const theirs = act.getClip().duration / Math.max(0.05, act.getEffectiveTimeScale() || 1); speed = Math.min(3, Math.max(0.5, mine.duration / Math.max(0.1, theirs))); }
+    if (clip === 'jog') speed = 1.15;
+    h.play(clip, { once: !loop, clamp: !loop || /death/.test(clip), speed });
+  }
+  h.mixer.timeScale = a.mixer.timeScale;
+  h.mixer.update(dt);
+  // slimmer shoulders than the base body (narrower still for the female build), a touch wider hips for her
+  if (!h.build) { h.build = []; for (const nm of ['upperarm_l', 'upperarm_r', 'thigh_l', 'thigh_r']) { const b = h.root.getObjectByName(nm); if (b) h.build.push([b, b.position.clone(), /thigh/.test(nm)]); } }
+  const fem = a.sbSpec && a.sbSpec.sex === 'f';
+  for (const [b, p0, leg] of h.build) b.position.copy(p0).multiplyScalar(leg ? (fem ? 1.12 : 1) : (fem ? 0.8 : 0.88));
+}
+// after the hero's own pose: hide the body's own head and seat the hero's head on its neck
+const _sbP = new THREE.Vector3(), _sbQ = new THREE.Quaternion(), _sbM = new THREE.Matrix4(), _sbI = new THREE.Matrix4(), _sbS = new THREE.Vector3(), _sbQ2 = new THREE.Quaternion(), _sbU = new THREE.Vector3();
+function sbHead(a) {
+  const h = a.sb, kb = a.headInfo && a.headInfo.bone; if (!h || !kb || !h.root.visible) return;
+  const hb = h.headBone; hb.scale.setScalar(0.01);
+  h.root.updateMatrixWorld(true);
+  hb.getWorldPosition(_sbP); hb.getWorldQuaternion(_sbQ);
+  _sbQ.multiply(_sbQ2.copy(h.restQ).invert()).multiply(sbKkRest);
+  _sbP.add(_sbU.set(0, SB_UP * h.root.scale.y, 0.012 * h.root.scale.y).applyQuaternion(_sbQ));
+  const k = (a.root.scale.y / (a.tall || 1)) * (a.headScale || 1) * HEAD_K * SB_HEADK; _sbS.set(k, k, k);
+  kb.matrixAutoUpdate = false; kb.parent.updateWorldMatrix(true, false);
+  _sbM.compose(_sbP, _sbQ, _sbS); kb.matrix.copy(_sbI.copy(kb.parent.matrixWorld).invert()).multiply(_sbM); kb.matrixWorldNeedsUpdate = true;
+}
+// ----- the wardrobe -----
+// sp: { skin, top, sleeve, leg, boot, glove, trim, style: 'robe' | 'tunic' | 'armour', pads, layers, gem, glow, cape, collar }
+const sbSkirtGeo = new THREE.LatheGeometry([[0.158, 0.06], [0.172, 0], [0.19, -0.14], [0.235, -0.42], [0.29, -0.7], [0.335, -0.92], [0.34, -0.95]].map(([x, y]) => new THREE.Vector2(x, y)), 32);
+const sbTunicGeo = new THREE.LatheGeometry([[0.158, 0.06], [0.172, 0], [0.19, -0.12], [0.22, -0.26], [0.235, -0.33]].map(([x, y]) => new THREE.Vector2(x, y)), 28);
+const sbSleeveGeo = new THREE.LatheGeometry([[0.05, 0], [0.056, -0.06], [0.075, -0.15], [0.095, -0.22]].map(([x, y]) => new THREE.Vector2(x, y)), 18);
+const sbCapeGeo = (() => { const g = new THREE.PlaneGeometry(1, 1, 8, 10), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), t = 0.5 - y; const w = 0.34 + t * 0.2; p.setX(i, x * w); p.setZ(i, -Math.cos(x * 2.6) * 0.07 * (0.6 + t)); p.setY(i, y * 0.95); } g.computeVertexNormals(); return g; })();
+const sbRing = new THREE.TorusGeometry(1, 0.12, 8, 32), sbDome = new THREE.SphereGeometry(1, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), sbGem = new THREE.OctahedronGeometry(1, 0), sbBand = new THREE.BoxGeometry(1, 1, 1), sbCyl = new THREE.CylinderGeometry(1, 1, 1, 16, 1, true);
+function sbRestRig() {
+  if (sbRest) return sbRest;
+  const r = SkeletonUtils.clone(sbG.scene); r.updateMatrixWorld(true);
+  sbRest = {}; r.traverse((o) => { if (o.isBone) sbRest[o.name] = o; });
+  return sbRest;
+}
+function sbDress(a) {
+  const h = a.sb, sp = a.sbSpec; if (!h || !sp) return;
+  const key = JSON.stringify(sp); if (key === a.sbKey) return; a.sbKey = key;
+  if (h.parts) for (const m of h.parts) m.removeFromParent();
+  h.parts = [];
+  const glow = sp.glow || 0;
+  sbPaint(h, [sp.skin, sp.glove || sp.skin, sp.boot, sp.bootHi || sp.boot, sp.leg, sp.sleeve || sp.top, sp.top], glow);
+  const rest = sbRestRig(), live = {}; h.root.traverse((o) => { if (o.isBone) live[o.name] = o; });
+  const W2L = new THREE.Matrix4(), M = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
+  const mc = new Map(), mat = (c, g = 0, ex = {}) => { const k = c + '|' + g + '|' + (ex.side || 0); if (!mc.has(k)) mc.set(k, toon(c, g ? { emissive: new THREE.Color(c).multiplyScalar(g), ...ex } : ex)); return mc.get(k); };
+  const put = (bn, geo, mats, pos, rot, size) => {
+    const bone = rest[bn]; if (!bone || !live[bn]) return null;
+    const m = new THREE.Mesh(geo); registerMesh(m, mats); m.castShadow = bn === 'pelvis'; // small pieces skip the shadow pass
+    q.setFromEuler(rot); M.compose(pos, q, sc.copy(size));
+    W2L.copy(bone.matrixWorld).invert().multiply(M); W2L.decompose(m.position, m.quaternion, m.scale);
+    live[bn].add(m); h.parts.push(m); return m;
+  };
+  const V = (x, y, z) => new THREE.Vector3(x, y, z), E = (x, y, z) => new THREE.Euler(x, y, z), one = V(1, 1, 1);
+  const top = mat(sp.top, glow * 0.4, { side: THREE.DoubleSide }), trim = mat(sp.trim, glow ? 0.5 + glow * 0.5 : 0);
+  // waist pieces: a long flared robe or a short tunic, each with a trim hem and a band down the front
+  const W = 1.02;
+  if (sp.style === 'robe') {
+    put('pelvis', sbSkirtGeo, top, V(0, W, -0.01), E(0, 0, 0), V(1, 1, 0.82));
+    put('pelvis', sbRing, trim, V(0, W - 0.935, -0.01), E(Math.PI / 2, 0, 0), V(0.338, 0.338 * 0.82, 0.13));
+    put('pelvis', sbBand, trim, V(0, W - 0.47, 0.205), E(-0.17, 0, 0), V(0.05, 0.92, 0.012));
+  } else {
+    put('pelvis', sbTunicGeo, top, V(0, W, -0.01), E(0, 0, 0), V(1, 1, 0.8));
+    put('pelvis', sbRing, trim, V(0, W - 0.325, -0.01), E(Math.PI / 2, 0, 0), V(0.233, 0.233 * 0.8, 0.12));
+  }
+  // belt and buckle
+  put('pelvis', sbRing, trim, V(0, W + 0.01, -0.01), E(Math.PI / 2, 0, 0), V(0.168, 0.168 * 0.8, 0.16));
+  put('pelvis', sbGem, mat(sp.gem || '#ffd34a', 0.35), V(0, W + 0.01, 0.13), E(0, 0, Math.PI / 4), V(0.026, 0.026, 0.012));
+  // collar
+  if (sp.collar !== false) put('spine_03', sbRing, trim, V(0, 1.445, -0.02), E(Math.PI / 2 + 0.3, 0, 0), V(0.098, 0.088, 0.22));
+  // sleeves: wide bell cuffs on robes, a neat cuff on everything else
+  for (const sd of ['l', 'r']) {
+    const a0 = rest['lowerarm_' + sd], a1 = rest['hand_' + sd]; if (!a0 || !a1) continue;
+    const p0 = V(0, 0, 0).setFromMatrixPosition(a0.matrixWorld), p1 = V(0, 0, 0).setFromMatrixPosition(a1.matrixWorld), dir = p1.clone().sub(p0).normalize();
+    const e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, -1, 0), dir));
+    if (sp.style === 'robe') {
+      put('lowerarm_' + sd, sbSleeveGeo, top, p0.clone().lerp(p1, 0.38), e, one);
+      put('lowerarm_' + sd, sbRing, trim, p0.clone().lerp(p1, 0.38).addScaledVector(dir, 0.215), e.clone(), V(0.094, 0.094, 0.12)).rotateX(Math.PI / 2);
+    } else if (sp.style === 'armour' && (sp.layers || 1) >= 2) {
+      put('lowerarm_' + sd, sbCyl, mat(sp.pads || sp.top, glow * 0.4), p0.clone().lerp(p1, 0.72), e, V(0.048, 0.13, 0.048));
+    } else {
+      put('lowerarm_' + sd, sbRing, trim, p0.clone().lerp(p1, 0.86), e.clone(), V(0.046, 0.046, 0.12)).rotateX(Math.PI / 2);
+    }
+    // tall boots end in a turned-down cuff below the knee
+    const c0 = rest['calf_' + sd]; if (c0) { const cp = V(0, 0, 0).setFromMatrixPosition(c0.matrixWorld); put('calf_' + sd, sbRing, mat(sp.bootCuff || mixHex(sp.boot, '#ffffff', 0.18)), V(cp.x, 0.4, cp.z + 0.005), E(Math.PI / 2, 0, 0), V(0.062, 0.066, 0.3)); }
+  }
+  // armour: small, neat shoulder domes (one or two layers), a chest gem
+  if (sp.pads) {
+    const pm = mat(sp.pads, glow * 0.4), tm = mat(sp.padTrim || sp.trim, glow * 0.5);
+    for (const sd of ['l', 'r']) {
+      const out = sd === 'l' ? 1 : -1;
+      put('upperarm_' + sd, sbDome, pm, V(out * 0.18, 1.465, -0.045), E(0, 0, -out * 0.55), V(0.1, 0.07, 0.11));
+      if ((sp.layers || 1) >= 2) put('upperarm_' + sd, sbDome, tm, V(out * 0.215, 1.43, -0.045), E(0, 0, -out * 0.95), V(0.08, 0.052, 0.094));
+      if ((sp.layers || 1) >= 3) put('upperarm_' + sd, sbGem, mat(sp.gem || sp.trim, 0.4), V(out * 0.2, 1.505, -0.045), E(0, 0, -out * 0.55), V(0.016, 0.022, 0.016));
+    }
+  }
+  if (sp.gem && sp.style === 'armour') put('spine_03', sbGem, mat(sp.gem, 0.5), V(0, 1.32, 0.14), E(0, 0, 0), V(0.036, 0.048, 0.02));
+  // a cape hangs from the shoulders
+  if (sp.cape) put('spine_03', sbCapeGeo, mat(sp.cape, sp.capeGlow || 0, { side: THREE.DoubleSide }), V(0, 0.98, -0.16), E(0.1, 0, 0), one);
+  // fewer draw calls: the pieces on each bone that share a colour become one mesh
+  const groups = new Map();
+  for (const m of h.parts) { const k = m.parent.uuid + '|' + m.userData.mats.toon.uuid; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(m); }
+  h.parts = [];
+  for (const list of groups.values()) {
+    if (list.length === 1) { h.parts.push(list[0]); continue; }
+    const geos = list.map((m) => { m.updateMatrix(); const g = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()); g.applyMatrix4(m.matrix); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k); return g; });
+    const merged = mergeGeometries(geos, false); if (!merged) { h.parts.push(...list); continue; }
+    const bone = list[0].parent, mm = new THREE.Mesh(merged); registerMesh(mm, list[0].userData.mats); mm.castShadow = bone.name === 'pelvis';
+    for (const m of list) m.removeFromParent();
+    bone.add(mm); h.parts.push(mm);
+  }
+  for (const m of h.parts) markStencil(m); // the outline post pass draws their edges; no extra ink shells (always-drawn) per piece
+}
+// what a hero wears, from their look, their equipped outfit and their armour
+function sbSpec(L, eq = {}, armour = null) {
+  const skin = skinOf(L), oc = eq.outfit && COS.outfit[eq.outfit];
+  if (oc && oc.skin) return null; // the skeleton looks keep their own bodies
+  const capeC = eq.cape && COS.cape[eq.cape];
+  const tunic = L.outfit && L.outfit !== 'none' ? tone(LOOK_COLOURS[L.outfit][1], L.outfitShade) : '#4a72c0';
+  const tr = L.trim && L.trim !== 'none' ? tone(LOOK_COLOURS[L.trim][1], L.trimShade) : '#e8c45a';
+  const cape = capeC ? capeC.col : L.cape ? mixHex(tr, '#8a2a2a', 0.55) : null;
+  const base = { skin, sex: L.sex || 'm', boot: '#5a3a24', leg: '#4a3a5a', cape, capeGlow: capeC ? capeC.glow || 0 : 0 };
+  if (oc) {
+    const st = oc.style === 'robe' ? 'robe' : 'tunic', deep = mixHex(oc.body, '#1a1030', 0.35);
+    return { ...base, style: st, top: oc.body, trim: oc.trim, leg: deep, boot: mixHex(oc.trim, '#3a2414', 0.7), glove: st === 'robe' ? null : mixHex(oc.trim, '#3a2414', 0.5), glow: oc.glow || 0,
+      pads: oc.style === 'knight' ? mixHex(oc.helm || oc.body, '#ffffff', 0.15) : null, padTrim: oc.trim, layers: oc.style === 'knight' ? 2 : 1, gem: (oc.r || 0) >= 3 ? oc.trim : null };
+  }
+  const A = armour && ARMOUR_LOOK[armour];
+  if (A) return { ...base, style: 'armour', top: A.col, sleeve: mixHex(tunic, '#000000', 0.08), trim: A.trim, leg: mixHex(tunic, '#1a1030', 0.45), boot: mixHex(A.trim, '#2a1a10', 0.5), glove: A.trim,
+    pads: mixHex(A.col, '#ffffff', 0.3), padTrim: A.trim, layers: A.layers || 1, gem: A.gem || null, glow: A.glow ? 0.3 : 0 };
+  return { ...base, style: 'tunic', top: tunic, trim: tr, leg: mixHex(tunic, '#1a1030', 0.5) };
+}
+// townsfolk and crew: a look from their model and colour
+function sbSpecNpc(model, tint, L) {
+  const skin = skinOf(L || NPC_BASE), t = tint || { knight: '#6a8ad0', mage: '#7a4ac8', barbarian: '#a8683a', archer: '#4a8a4a', heroine: '#c8607a' }[model] || '#6a8ad0';
+  const base = { skin, sex: model === 'heroine' || (L && L.sex === 'f') ? 'f' : 'm', boot: '#4a3020', leg: mixHex(t, '#1a1030', 0.5), top: t, trim: '#e8c45a' };
+  if (model === 'mage') return { ...base, style: 'robe', trim: '#ffd25a' };
+  if (model === 'knight') return { ...base, style: 'armour', top: '#c3cedc', sleeve: t, trim: '#7d8796', pads: '#c3cedc', padTrim: t, layers: 2, glove: '#7d8796', cape: tint ? t : null };
+  if (model === 'barbarian') return { ...base, style: 'tunic', trim: '#6e3f1e', collar: false };
+  return { ...base, style: 'tunic' };
+}
+const SB_MODELS = new Set(['knight', 'mage', 'barbarian', 'archer', 'heroine']);
+// every frame, from headPose: start, move and pose the body
+function sbPose(a) {
+  if (!a.sbSpec || !sbG) { if (a.sb && !a.sbSpec) sbSet(a, false); return; }
+  if (!a.sb) sbSet(a, true);
+  if (!a.sb) return;
+  if (a.sbKey !== JSON.stringify(a.sbSpec)) sbDress(a);
+  // townsfolk far off the screen keep their last pose until you come near
+  if (a !== player && player && Math.abs(a.root.position.x - player.pos.x) + Math.abs(a.root.position.z - player.pos.z) > 90 && a.sb.mirror) return;
+  sbTick(a, sbDt); sbHead(a);
 }
 // ---------- /dog ----------
 // Admin prank: /dog name turns that hero into a dog until /undog name (or until they reload). Everyone online sees
@@ -2420,7 +2677,8 @@ const heroScale = (L) => 1.3 * 1.05 * (1 + Math.max(-1, Math.min(1, +(L && L.hei
 // v82 (Callum: "a bit taller and less chunky"): taller and slimmer bodies, the big round head is kept as it was.
 // v84: the height now comes mostly from longer legs and a longer body (bone by bone), not from stretching the whole figure,
 // so heroes read clearly taller and leaner while the big round chibi head stays the same
-const TALL = 1.1, SLIM = 0.86, SHIN = 1.35, LEG = 1.6, BODY = 1.4, ARM = 0.84, ARM_LEN = 1.3;
+// v88: slimmer storybook-wizard build: narrow chest, thin limbs, small hands and feet
+const TALL = 1.1, SLIM = 0.86, SHIN = 1.35, LEG = 1.6, BODY = 1.4, ARM = 0.74, ARM_LEN = 1.3, WAIST = 0.84, THIGH = 0.82, HAND = 0.78, FOOT = 0.8;
 function setHeroScale(a, s) { a.tall = TALL; a.slim = SLIM; a.lanky = true; a.s0 = s; const k = s * (a.shrinkK || 1) * SLIM; a.root.scale.set(k, s * TALL * (a.shrinkK || 1), k); }
 // /shrink: an admin can make a hero tiny for a while. The size eases down and back up again.
 let shrinkUntil = 0;
@@ -2633,8 +2891,10 @@ function headPose(a) {
   b.position.y = a.headBase - NECK_DROP * a.headScale * HEAD_K; a.headY = b.position.y;
   if (a.lanky === undefined) a.lanky = true; // v84: NPCs get the longer build too
   if (a.lanky) lankyPose(a, b);
+  sbPose(a);
 }
 // v84: longer legs and body, slimmer arms, set after the animation each frame (like the head)
+const _anInv = new THREE.Matrix4(), _anM = new THREE.Matrix4(), _anS = new THREE.Vector3(), _anQ = new THREE.Quaternion();
 function lankyPose(a, head) {
   let L = a.limbs;
   if (!L) {
@@ -2643,14 +2903,33 @@ function lankyPose(a, head) {
     L = a.limbs = n;
     L.lift = (n.lowerlegl ? n.lowerlegl.position.length() : 0) * (LEG - 1) + (n.footl ? n.footl.position.length() : 0) * (LEG * SHIN - 1);
   }
-  for (const k of ['upperlegl', 'upperlegr']) { const o = L[k]; o.scale.set(0.9, LEG, 0.9); }
+  for (const k of ['upperlegl', 'upperlegr']) { const o = L[k]; o.scale.set(THIGH, LEG, THIGH); }
   for (const k of ['lowerlegl', 'lowerlegr']) { const o = L[k]; if (o) o.scale.set(1, SHIN, 1); }
-  for (const k of ['footl', 'footr']) { const o = L[k]; if (o) o.scale.set(1 / 0.9, 1 / (LEG * SHIN), 1 / 0.9); }
-  L.spine.scale.set(0.94, BODY, 0.94);
+  for (const k of ['footl', 'footr']) { const o = L[k]; if (o) o.scale.set(FOOT / THIGH, FOOT / (LEG * SHIN), FOOT / THIGH); }
+  L.spine.scale.set(WAIST, BODY, WAIST);
   for (const k of ['upperarml', 'upperarmr']) { const o = L[k]; if (o) o.scale.set(ARM, ARM_LEN / BODY, ARM); }
-  for (const k of ['handl', 'handr']) { const o = L[k]; if (o) o.scale.set(1 / ARM, BODY / ARM_LEN, 1 / ARM); }
+  for (const k of ['handl', 'handr']) { const o = L[k]; if (o) o.scale.set(HAND / (WAIST * ARM), HAND / ARM_LEN, HAND / (WAIST * ARM)); }
   // the head sits on the (longer) body; undo the body's stretch on it so it stays round
-  head.scale.y /= BODY; head.scale.x /= 0.94; head.scale.z /= 0.94;
+  head.scale.y /= BODY; head.scale.x /= WAIST; head.scale.z /= WAIST;
+  // worn pieces (pads, collars, gorgets, sleeves) keep their own shape instead of stretching with the longer body:
+  // each rides on an unstretched anchor that follows its bone's position and turn every frame
+  for (const list of [a.armourParts, a.outfitParts]) if (list) for (let i = 0; i < list.length; i++) {
+    const m = list[i], k = m.userData.lk; if (!k || m.userData.held) continue;
+    m.userData.held = true; if (k === 'hips' || !m.parent || !m.parent.isBone) continue;
+    const an = new THREE.Object3D(); an.userData.bone = m.parent; a.root.add(an); an.add(m); list[i] = an;
+    (a.anchors || (a.anchors = [])).push(an);
+  }
+  if (a.anchors) {
+    a.root.updateWorldMatrix(true, false); _anInv.copy(a.root.matrixWorld).invert();
+    for (let i = a.anchors.length - 1; i >= 0; i--) {
+      const an = a.anchors[i]; if (!an.parent) { a.anchors.splice(i, 1); continue; }
+      const b = an.userData.bone; b.updateWorldMatrix(true, false);
+      _anM.multiplyMatrices(_anInv, b.matrixWorld).decompose(an.position, _anQ, _anS);
+      // pads, collars and badges stay upright with the body; only sleeves turn with the forearm
+      if (an.userData.turn === undefined) an.userData.turn = /^lowerarm/.test(an.children[0] && an.children[0].userData.lk || '');
+      if (an.userData.turn) an.quaternion.copy(_anQ); else an.quaternion.identity();
+    }
+  }
   // stand on the longer legs (only when the animation has just set the hips, so it never creeps)
   const h = L.hips;
   if (h.position.y !== a.hipsY) a.hipsBase = h.position.y;
@@ -2672,7 +2951,7 @@ const headGeo = (() => {
 })();
 const earGeo = new THREE.ConeGeometry(0.13, 0.5, 10);
 const humanEarGeo = new THREE.SphereGeometry(1, 12, 10);
-const FW = 1024, FH = 512, FX = 256, EY = 268, ESEP = 92, EYE_K = 1.32;
+const FW = 1024, FH = 512, FX = 256, EY = 268, ESEP = 84, EYE_K = 1.0; // v88: smaller storybook eyes (were big anime eyes, 1.32)
 function shade(hex, k) { return `#${new THREE.Color(hex).multiplyScalar(k).getHexString()}`; }
 // Lighter/darker sliders: -1 is much darker, +1 much lighter, 0 is the swatch colour.
 const _tc = new THREE.Color(), _tw = new THREE.Color('#ffffff'), _tk = new THREE.Color('#1c1216');
@@ -2686,7 +2965,8 @@ function mixHex(a, b, t) { return `#${new THREE.Color(a).lerp(new THREE.Color(b)
 function drawEye(g, x, y, side, L, state) {
   const ink = '#2b160c', female = L.sex === 'f', col = eyeOf(L);
   const lidCol = shade(skinOf(L), 0.86);
-  g.save(); g.translate(x, y); g.scale(side * EYE_K, EYE_K); // draw as the right eye; the outer corner is +x
+  const sq = state === 'blink' || state === 'hurt' || L.eyeStyle === 'happy' ? 1 : 0.76; // v88: almond-shaped, wider than tall
+  g.save(); g.translate(x, y); g.scale(side * EYE_K, EYE_K * sq); // draw as the right eye; the outer corner is +x
   g.lineCap = 'round'; g.lineJoin = 'round';
   const lashFlicks = () => {
     if (!female) return;
@@ -2791,8 +3071,9 @@ function paintFace(g, L, state) {
     if (L.mark === 'rosy') { g.strokeStyle = 'rgba(220,70,90,0.6)'; g.lineWidth = 3; g.lineCap = 'round'; for (let i = -1; i <= 1; i++) { g.beginPath(); g.moveTo(cx + i * 11 - 4, cy + 5); g.lineTo(cx + i * 11 + 4, cy - 5); g.stroke(); } }
   }
   // little nose (a big 3D nose is added on the head instead)
-  if (L.nose !== 'big') { g.fillStyle = shade(skin, 0.78); g.beginPath(); g.ellipse(FX + 2, EY + 46, 5, 3.5, 0, 0, Math.PI * 2); g.fill(); }
-  for (const s of [-1, 1]) { drawEye(g, FX + s * ESEP, EY, s, L, state); drawBrow(g, FX + s * (ESEP - 4), EY - 78, s, L); }
+  // v88: a small storybook nose: a soft shadow down one side and a little curved tip
+  if (L.nose !== 'big') { g.strokeStyle = shade(skin, 0.68); g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); g.moveTo(FX + 8, EY + 6); g.quadraticCurveTo(FX + 14, EY + 34, FX + 4, EY + 44); g.quadraticCurveTo(FX - 4, EY + 48, FX - 10, EY + 42); g.stroke(); g.fillStyle = shade(skin, 0.86); g.beginPath(); g.ellipse(FX + 10, EY + 28, 6, 14, 0.2, 0, Math.PI * 2); g.fill(); }
+  for (const s of [-1, 1]) { drawEye(g, FX + s * ESEP, EY, s, L, state); drawBrow(g, FX + s * (ESEP - 4), EY - 62, s, L); }
   drawMouth(g, FX, EY + 82, L, state);
   if (L.mark === 'freckles') { g.fillStyle = shade(skin, 0.58); for (const [dx, dy] of [[-120, 44], [-104, 56], [-92, 42], [-112, 66], [92, 42], [104, 56], [120, 44], [112, 66], [-12, 40], [14, 40], [-128, 60], [128, 60], [-98, 72], [98, 72]]) { g.beginPath(); g.arc(FX + dx, EY + dy, 4.6, 0, Math.PI * 2); g.fill(); } }
   if (L.mark === 'scar') { g.strokeStyle = shade(skin, 0.62); g.lineWidth = 6; g.lineCap = 'round'; g.beginPath(); g.moveTo(FX - 44, EY + 18); g.lineTo(FX + 36, EY + 58); g.stroke(); g.strokeStyle = '#ffd9cc'; g.lineWidth = 2; g.stroke(); }
@@ -3031,6 +3312,7 @@ function applyLook() {
   player.baseScale = heroScale(L); if (!tinyUntil) setHeroScale(player, player.baseScale);
   const capeC = cosState().eq.cape; if (capeC && COS.cape[capeC]) capeColour(player, COS.cape[capeC].col, COS.cape[capeC].glow);
   addInk(player.root);
+  player.sbSpec = sbSpec(S.look, cosState().eq, outfitOn() ? null : S.equip.armour);
   heroFlair();
 }
 // paint a hero's cape (cosmetic capes)
@@ -3073,7 +3355,7 @@ function dressOutfit(a, c, model, armour = null) {
     const m = new THREE.Mesh(geo); registerMesh(m, mats); m.castShadow = true;
     q.setFromEuler(rot); M.compose(pos, q, sc.copy(size));
     W2L.copy(bone.matrixWorld).invert().multiply(M); W2L.decompose(m.position, m.quaternion, m.scale);
-    live[key].add(m); a.outfitParts.push(m); return m;
+    live[key].add(m); m.userData.lk = key; m.userData.ls = m.scale.clone(); a.outfitParts.push(m); return m;
   };
   const wp = (b) => new THREE.Vector3().setFromMatrixPosition(rest[b].matrixWorld);
   const S1 = 1.3, ch = wp('chest');
@@ -3081,14 +3363,14 @@ function dressOutfit(a, c, model, armour = null) {
   if (OUTFIT_TRIM[c.id || ''] === 'sash' || c.sash) put('chest', sashGeo, trim, ch.clone().add(new THREE.Vector3(0, 0.06 * S1, 0.02 * S1)), new THREE.Euler(Math.PI / 2, 0, 0.62, 'ZYX'), new THREE.Vector3(0.43 * S1, 0.36 * S1, 0.9 * S1));
   if (rest.hips && !(armour && armour.belt)) {
     const hp = wp('hips');
-    put('hips', sashGeo, trim, hp.clone().add(new THREE.Vector3(0, 0.12 * S1, 0.01 * S1)), new THREE.Euler(Math.PI / 2, 0, 0), new THREE.Vector3(0.41 * S1, 0.35 * S1, 1.1 * S1));
+    put('hips', sashGeo, trim, hp.clone().add(new THREE.Vector3(0, 0.12 * S1, 0.01 * S1)), new THREE.Euler(Math.PI / 2, 0, 0), new THREE.Vector3(0.33 * S1, 0.29 * S1, 0.8 * S1));
     put('hips', charmGeo, toon(r >= 3 ? c.trim : '#ffd34a', { emissive: r >= 3 ? new THREE.Color(c.trim).multiplyScalar(0.4) : '#3a2400' }), hp.clone().add(new THREE.Vector3(0, 0.12 * S1, 0.36 * S1)), new THREE.Euler(0, 0, Math.PI / 4), new THREE.Vector3(0.07 * S1, 0.07 * S1, 0.035 * S1));
   }
   // themed pieces
   const st = c.style, dark = toon(c.helm ? mixHex(c.helm, '#ffffff', 0.18) : c.body), side2 = THREE.DoubleSide;
   if (st === 'knight') for (const sd of ['l', 'r']) {
     const arm = rest[`upperarm${sd}`]; if (!arm) continue;
-    const sp = wp(`upperarm${sd}`), out = Math.sign(sp.x) || (sd === 'l' ? 1 : -1), R0 = 0.36 * S1;
+    const sp = wp(`upperarm${sd}`), out = Math.sign(sp.x) || (sd === 'l' ? 1 : -1), R0 = 0.21 * S1;
     put(`upperarm${sd}`, padGeo, dark, sp.clone().add(new THREE.Vector3(out * 0.07 * S1, 0.1 * S1, 0)), new THREE.Euler(0, 0, -out * 0.5), new THREE.Vector3(R0, R0 * 0.8, R0 * 1.05));
     put(`upperarm${sd}`, padGeo, trim, sp.clone().add(new THREE.Vector3(out * 0.15 * S1, -0.02 * S1, 0)), new THREE.Euler(0, 0, -out * 0.75), new THREE.Vector3(R0 * 0.75, R0 * 0.6, R0 * 0.85));
     put(`upperarm${sd}`, spikeGeo, trim, sp.clone().add(new THREE.Vector3(out * 0.22 * S1, 0.4 * S1, 0)), new THREE.Euler(0, 0, -out * 0.55), new THREE.Vector3(0.055 * S1, 0.08 * S1, 0.055 * S1));
@@ -3097,7 +3379,7 @@ function dressOutfit(a, c, model, armour = null) {
   if (st === 'robe' && rest.hips) {
     const hp = wp('hips'), body = toon(c.body, glow ? { emissive: new THREE.Color(c.body).multiplyScalar(glow * 0.5) } : {}), L = 0.64 * S1;
     const sk = put('hips', robeGeo, body, hp.clone().add(new THREE.Vector3(0, 0.1 * S1 - L / 2, 0)), new THREE.Euler(0, 0, 0), new THREE.Vector3(1, L, 1));
-    put('hips', hemGeo, trim, hp.clone().add(new THREE.Vector3(0, 0.1 * S1 - L + 0.02 * S1, 0)), new THREE.Euler(Math.PI / 2, 0, 0), new THREE.Vector3(0.6, 0.6, 0.7));
+    put('hips', hemGeo, trim, hp.clone().add(new THREE.Vector3(0, 0.1 * S1 - L + 0.02 * S1, 0)), new THREE.Euler(Math.PI / 2, 0, 0), new THREE.Vector3(0.51, 0.51, 0.7));
     for (const sd of ['l', 'r']) {
       if (!rest[`lowerarm${sd}`] || !rest[`wrist${sd}`]) continue;
       const a0 = wp(`lowerarm${sd}`), a1 = wp(`wrist${sd}`), mid = a0.clone().lerp(a1, 0.62), dir = a1.clone().sub(a0).normalize();
@@ -3137,7 +3419,7 @@ const ARMOUR_LOOK = {
 };
 const restRigs = new Map();
 // v85 robe pieces: an open flared skirt (top at y = +0.5, hem at -0.5), its hem band, and a bell sleeve
-const robeGeo = new THREE.CylinderGeometry(0.42, 0.66, 1, 28, 3, true), hemGeo = new THREE.TorusGeometry(1.08, 0.06, 6, 32), sleeveGeo = new THREE.CylinderGeometry(0.12, 0.24, 1, 16, 1, true);
+const robeGeo = new THREE.CylinderGeometry(0.31, 0.56, 1, 28, 3, true), hemGeo = new THREE.TorusGeometry(1.08, 0.06, 6, 32), sleeveGeo = new THREE.CylinderGeometry(0.12, 0.24, 1, 16, 1, true);
 const padGeo = new THREE.SphereGeometry(1, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), ringGeo = new THREE.TorusGeometry(1, 0.16, 8, 28), gemGeo = new THREE.OctahedronGeometry(1, 0), spikeGeo = new THREE.ConeGeometry(1, 2.4, 8);
 // an outfit is a full look of its own: armour pieces and the shield stay hidden under it (their stats still count)
 const outfitOn = () => { const oc = cosState().eq.outfit; return !!(oc && COS.outfit[oc]); };
@@ -3163,20 +3445,20 @@ function dressArmour() {
     W2L.copy(bone.matrixWorld).invert().multiply(M);
     W2L.decompose(m.position, m.quaternion, m.scale);
     const key = Object.keys(rest).find((k) => rest[k] === bone);
-    live[key].add(m); player.armourParts.push(m); return m;
+    live[key].add(m); m.userData.lk = key; m.userData.ls = m.scale.clone(); player.armourParts.push(m); return m;
   };
   const wp = (b) => new THREE.Vector3().setFromMatrixPosition(bones[b].matrixWorld);
   const S1 = 1.3;
   for (const side of ['l', 'r']) {
     const arm = bones[`upperarm${side}`]; if (!arm) continue;
     const sp = wp(`upperarm${side}`), out = Math.sign(sp.x) || (side === 'l' ? 1 : -1);
-    const r = A.pad * S1;
+    const r = A.pad * S1 * 0.7; // v88: smaller, neater shoulder pads (Callum: they looked weird)
     for (let i = 0; i < (A.layers || 1); i++) {
       const k = 1 - i * 0.22;
-      place(arm, padGeo, i ? trim : main, sp.clone().add(new THREE.Vector3(out * (0.06 + i * 0.07) * S1, (0.1 - i * 0.12) * S1, 0)), new THREE.Euler(0, 0, -out * (0.45 + i * 0.25)), new THREE.Vector3(r * k, r * 0.78 * k, r * 1.05 * k));
+      place(arm, padGeo, i ? trim : main, sp.clone().add(new THREE.Vector3(out * (0.1 + i * 0.05) * S1, (0.08 - i * 0.07) * S1, 0)), new THREE.Euler(0, 0, -out * (0.5 + i * 0.25)), new THREE.Vector3(r * k, r * 0.6 * k, r * 1.1 * k));
     }
-    place(arm, ringGeo, trim, sp.clone().add(new THREE.Vector3(out * 0.06 * S1, 0.1 * S1, 0)), new THREE.Euler(Math.PI / 2, 0, -out * 0.45), new THREE.Vector3(r * 0.98, r * 1.03, r * 0.9));
-    if (A.spike) place(arm, spikeGeo, trim, sp.clone().add(new THREE.Vector3(out * 0.2 * S1, 0.36 * S1, 0)), new THREE.Euler(0, 0, -out * 0.6), new THREE.Vector3(0.06 * S1, 0.07 * S1, 0.06 * S1));
+    place(arm, ringGeo, trim, sp.clone().add(new THREE.Vector3(out * 0.1 * S1, 0.08 * S1, 0)), new THREE.Euler(Math.PI / 2, 0, -out * 0.5), new THREE.Vector3(r * 0.98, r * 1.08, r * 0.5));
+    if (A.spike) place(arm, spikeGeo, trim, sp.clone().add(new THREE.Vector3(out * 0.17 * S1, 0.22 * S1, 0)), new THREE.Euler(0, 0, -out * 0.6), new THREE.Vector3(0.035 * S1, 0.04 * S1, 0.035 * S1));
   }
   const ch = wp('chest');
   if (A.gorget) place(bones.chest, ringGeo, main, ch.clone().add(new THREE.Vector3(0, 0.36 * S1, 0.02 * S1)), new THREE.Euler(Math.PI / 2, 0, 0), new THREE.Vector3(0.26 * S1, 0.24 * S1, 0.4 * S1));
@@ -3186,7 +3468,7 @@ function dressArmour() {
   }
   if (A.belt && bones.hips) {
     const hp = wp('hips');
-    place(bones.hips, ringGeo, trim, hp.clone().add(new THREE.Vector3(0, 0.12 * S1, 0.01 * S1)), new THREE.Euler(Math.PI / 2, 0, 0), new THREE.Vector3(0.4 * S1, 0.34 * S1, 0.55 * S1));
+    place(bones.hips, ringGeo, trim, hp.clone().add(new THREE.Vector3(0, 0.12 * S1, 0.01 * S1)), new THREE.Euler(Math.PI / 2, 0, 0), new THREE.Vector3(0.33 * S1, 0.29 * S1, 0.45 * S1));
     place(bones.hips, gemGeo, main, hp.clone().add(new THREE.Vector3(0, 0.12 * S1, 0.36 * S1)), new THREE.Euler(0, 0, Math.PI / 4), new THREE.Vector3(0.08 * S1, 0.08 * S1, 0.04 * S1));
   }
   for (const m of player.armourParts) { markStencil(m); addInk(m); }
@@ -3615,7 +3897,7 @@ function buildNpcs() {
   const defs = [
     { id: 'bertha', name: 'Bertha the Innkeeper', model: 'barbarian', x: -7.2 * VS, z: -11 * VS, hide: [] },
     { id: 'rowan', name: 'Captain Rowan', model: 'knight', x: 12 * VS, z: -18 * VS, hide: [] },
-    { id: 'fenwick', name: 'Old Fenwick', model: 'mage', x: 14 * VS, z: -4.5 * VS, hide: [] },
+    { id: 'fenwick', name: 'Old Fenwick', model: 'mage', x: LAKE.x - LAKE.r - 2.5, z: LAKE.z + 4, hide: [] }, // v88: on the (bigger) lake's west shore
     { id: 'marta', name: 'Marta the Baker', model: 'barbarian', x: 7.5 * VS, z: 10.2 * VS, hide: [], shop: 'food', tint: '#bfe3ff' },
     { id: 'pip', name: 'Pip of the Request Board', model: 'archer', x: -9.5 * VS, z: 11.5 * VS, hide: [], board: true, tint: '#ffd8a0' },
     { id: 'brom', name: 'Brom the Blacksmith', model: 'barbarian', x: 5.5 * VS, z: -19.8 * VS, hide: [], shop: 'melee', tint: '#ffb38a' },
@@ -3693,6 +3975,7 @@ function makeNpc(d) {
     if (look && !look.hat) hide.push('Barbarian_Hat', 'Mage_Hat', 'Knight_Helmet');
     const a = new Actor(G[d.model], { hide, scale: 1.3 });
     if (look) dressNpc(a, look);
+    if (look && SB_MODELS.has(d.model) && a.headInfo) a.sbSpec = sbSpecNpc(d.model, d.tint, look);
     a.root.position.set(d.x, 0, d.z);
     if (d.inside) a.root.rotation.y = 0; else a.face(0, 0);
     a.play(d.id === 'fenwick' ? 'Spellcasting' : 'Idle');
@@ -8706,6 +8989,7 @@ function tick() {
   bossUi();
   zoneBanner();
   for (const [i, c] of dynamic.crystals.entries()) { c.position.y = 2.4 + Math.sin(now * 1.6 + i) * 0.4; c.rotation.y = now * 0.8 + i; }
+  sbDt = dt;
   if (player) { player.mixer.update(dt); headPose(player); faceTick(player); myPetTick(dt); }
   for (const n of npcs) npcLife(n, dt);
   crewTick(dt); crewTags(); heroTag(); peersTick(dt); partyTick(); emoteTick(); bossShoutTick(); townTick(); letterTick(); if (snowFx) { snowFx.visible = where === 'frost'; if (snowFx.visible && player) snowFx.userData.tick(dt, player.pos.x, player.pos.z); } if (emberFx) { emberFx.visible = where === 'magma'; if (emberFx.visible && player) { emberFx.userData.tick(dt, player.pos.x, player.pos.z); magmaTick(dt); } } if (now > 45 && !document.body.classList.contains('nohint')) document.body.classList.add('nohint'); occluderTick(dt);
@@ -9145,6 +9429,7 @@ function rebuildHero() {
   const pos = player.root.position.clone(), rot = player.root.rotation.y;
   for (const [k, g] of hairCache) if (k.endsWith(`|${HERO_HAIR.uid}`)) g.removeFromParent();
   for (const t of [tool, rod, pick]) if (t) t.removeFromParent();
+  sbSet(player, false);
   scene.remove(player.root);
   const hp = S.hp;
   startHero();
@@ -9741,6 +10026,7 @@ function buildCrew() {
     if (!L.hat) hide.push('Barbarian_Hat', 'Mage_Hat', 'Knight_Helmet');
     const a = new Actor(G[d.model], { hide, scale: 1.3 });
     dressNpc(a, L);
+    if (SB_MODELS.has(d.model) && a.headInfo) a.sbSpec = sbSpecNpc(d.model, d.tint, L);
     if (d.weapon && lib[d.weapon]) { const w = lib[d.weapon].clone(true); stylize(w); a.attach(w); addInk(w); }
     a.root.traverse((o) => {
       if (!o.isMesh || !o.userData.mats || !/_(Body)$/.test(o.name)) return;
@@ -10341,7 +10627,7 @@ function cosEarned() {
   if (S.started && netWorth() >= 100000) out.add('aura:rose');
   return out;
 }
-const cosState = () => { S.cos = S.cos || { got: {}, eq: {} }; if (!S.cos.got['outfit:apprentice']) S.cos.got['outfit:apprentice'] = 1; return S.cos; }; // v85: everyone starts with an apprentice robe
+const cosState = () => { S.cos = S.cos || { got: {}, eq: {} }; if (!S.cos.got['outfit:apprentice']) S.cos.got['outfit:apprentice'] = 1; if (!S.cos.robed) { S.cos.robed = 1; S.cos.eq = S.cos.eq || {}; if (!S.cos.eq.outfit && !S.started) S.cos.eq.outfit = 'apprentice'; } return S.cos; }; // v88: new heroes start robed (take it off in the Bag, Style tab; existing heroes keep what they wear) // v85: everyone starts with an apprentice robe
 let cosAt = 0;
 function cosTick() {
   if (!player || now < cosAt) return;
@@ -11350,7 +11636,7 @@ function makeGagronFriend() {
   npcs.push(gagronFriend);
 }
 
-window.__jq = { openPerkPick, openAlloc, perksDue, defBlock, magBlock, magDiv, perkOn, statEffect, gapIn, gapOut, dogMe, dogSet, get dogOn() { return dogOn; }, journalTier, petLv, bossFirstWin, SPELL_FX, adminHuman, humanSet, get humanOn() { return humanOn; }, helpedUp, dailyGift, masteryLv, reviveTick, affixFx, partySet, get streak() { return streak; }, get together() { return together; }, dragonAttack, dodgedFx, popLoot, toast, wolfSet, get wolfOn() { return wolfOn; }, set wolfOn(v) { wolfOn = v; }, mobNet, netHeroesTick, esNet, enemyAttackNet, hzNet, bfxNet, pickTarget, heroesNear, get hazards() { return hazards; }, get netDrive() { return netDrive; }, shrinkMe, showStoryIntro, hurtPlayer, koSitOut, wakeUp, showLook, removeThing, giveThing, COS, ITEMS, GEAR, parseGive, chargedAttack, parseAmount, hitPeers, shotHitsPeer, showKeysNote, castSpell, learnSpell, spellCd, SPELLS, goonSneeze, goonDrips, goonFlop, setSlotBox, showSlots, get slotBox() { return slotBox; }, get guide() { return guide; }, bossNet, safeSpot, get PVP_LVL() { return PVP_LVL; }, goldNode, wbInfo, wbTick, get wb() { return wb; }, WB_SPOTS, tradeOpen, tradeNet, offerKey, get trade() { return trade; }, adv(s) { for (let t = 0; t < s; t += 0.05) { for (let i = timers.length - 1; i >= 0; i--) { timers[i].t -= 0.05; if (timers[i].t <= 0) { const f = timers[i].f; timers.splice(i, 1); f(); } } bossFxTick(0.05); } }, get party() { return party; }, BOSS_AI, PHASE_SETUP, get gulped() { return gulped; }, wriggle, toggleBigMap, spawnEnemy, openPathChoice, choosePath, startLanternNight, get lanterns() { return lanterns; }, duelOffer, duelPrize, onNet, chatCommand, canFight, openUpgrade, openBoard, boardToday, queueLetter, makeGagronFriend, net, peerActors, runeTick, bossFx, renderer, scene, openMayor, darkOmen, netWorth, liberateTown, setGolden, goldenCaught, pompArrive, get goldenE() { return goldenE; }, spinWheel, dayTick, get bossIntro() { return bossIntro; }, bossSkip, startBossScene, sailTo, regions, closeSheet, renderHotbar, crew, setCrewMode, TOWNS, liberateTown, chests, openChest, stopRoulette, enemies, startBossIntro, closeDialog, advanceDialog, dash, attackPress, craft, CRAFTS, openCreator, closeCreator, creator, rebuildHero, setZoom: (z) => { zoom = zoomGoal = z; }, hurtEnemy, goThrough, get where() { return where; }, INTERIORS, equipGear, spendPoint, giveHeroXp, heroLvl, stat, maxHp, defDiv, openWeaponShop, openKing, jump, eat, eatBest, openShop, swing, swingTarget, hitNode, projectiles, timers, get S() { return S; }, get player() { return player; }, enemies, nodes, npcs, startTask, doAction, giveXp, save, openSheet, openDialog };
+window.__jq = { sbSet, sbSpec, get sbG() { return sbG; }, openPerkPick, openAlloc, perksDue, defBlock, magBlock, magDiv, perkOn, statEffect, gapIn, gapOut, dogMe, dogSet, get dogOn() { return dogOn; }, journalTier, petLv, bossFirstWin, SPELL_FX, adminHuman, humanSet, get humanOn() { return humanOn; }, helpedUp, dailyGift, masteryLv, reviveTick, affixFx, partySet, get streak() { return streak; }, get together() { return together; }, dragonAttack, dodgedFx, popLoot, toast, wolfSet, get wolfOn() { return wolfOn; }, set wolfOn(v) { wolfOn = v; }, mobNet, netHeroesTick, esNet, enemyAttackNet, hzNet, bfxNet, pickTarget, heroesNear, get hazards() { return hazards; }, get netDrive() { return netDrive; }, shrinkMe, showStoryIntro, hurtPlayer, koSitOut, wakeUp, showLook, removeThing, giveThing, COS, ITEMS, GEAR, parseGive, chargedAttack, parseAmount, hitPeers, shotHitsPeer, showKeysNote, castSpell, learnSpell, spellCd, SPELLS, goonSneeze, goonDrips, goonFlop, setSlotBox, showSlots, get slotBox() { return slotBox; }, get guide() { return guide; }, bossNet, safeSpot, get PVP_LVL() { return PVP_LVL; }, goldNode, wbInfo, wbTick, get wb() { return wb; }, WB_SPOTS, tradeOpen, tradeNet, offerKey, get trade() { return trade; }, adv(s) { for (let t = 0; t < s; t += 0.05) { for (let i = timers.length - 1; i >= 0; i--) { timers[i].t -= 0.05; if (timers[i].t <= 0) { const f = timers[i].f; timers.splice(i, 1); f(); } } bossFxTick(0.05); } }, get party() { return party; }, BOSS_AI, PHASE_SETUP, get gulped() { return gulped; }, wriggle, toggleBigMap, spawnEnemy, openPathChoice, choosePath, startLanternNight, get lanterns() { return lanterns; }, duelOffer, duelPrize, onNet, chatCommand, canFight, openUpgrade, openBoard, boardToday, queueLetter, makeGagronFriend, net, peerActors, runeTick, bossFx, renderer, scene, openMayor, darkOmen, netWorth, liberateTown, setGolden, goldenCaught, pompArrive, get goldenE() { return goldenE; }, spinWheel, dayTick, get bossIntro() { return bossIntro; }, bossSkip, startBossScene, sailTo, regions, closeSheet, renderHotbar, crew, setCrewMode, TOWNS, liberateTown, chests, openChest, stopRoulette, enemies, startBossIntro, closeDialog, advanceDialog, dash, attackPress, craft, CRAFTS, openCreator, closeCreator, creator, rebuildHero, setZoom: (z) => { zoom = zoomGoal = z; }, hurtEnemy, goThrough, get where() { return where; }, INTERIORS, equipGear, spendPoint, giveHeroXp, heroLvl, stat, maxHp, defDiv, openWeaponShop, openKing, jump, eat, eatBest, openShop, swing, swingTarget, hitNode, projectiles, timers, get S() { return S; }, get player() { return player; }, enemies, nodes, npcs, startTask, doAction, giveXp, save, openSheet, openDialog };
 window.addEventListener('error', (e) => { const m = $('loadmsg'); if (m) m.textContent = `Something went wrong: ${e.message}`; });
 main().catch((err) => {
   console.error(err);
