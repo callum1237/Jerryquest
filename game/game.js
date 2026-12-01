@@ -59,7 +59,9 @@ const HERO_MAX = 200, HXT = [0, 0];
   const at = (o) => { const f = Math.floor(o), t = o - f; return OLD[f] + (OLD[f + 1] - OLD[f]) * t; };
   for (let l = 2; l <= HERO_MAX; l++) HXT[l] = Math.round(1.25 * at(invMap(l)));
 }
-const heroLevelOf = (xp) => { let l = 1; while (l < HERO_MAX && xp >= HXT[l + 1]) l++; return l; };
+// v93: remembers the last answer (this is asked dozens of times a frame, and walked up to 200 rungs each time)
+let hloXp = -1, hloL = 1;
+const heroLevelOf = (xp) => { if (xp === hloXp) return hloL; let l = 1; while (l < HERO_MAX && xp >= HXT[l + 1]) l++; hloXp = xp; hloL = l; return l; };
 
 // ---------- the hero: one level, four stats ----------
 // Every inside level gives +1 Attack, Defense, Health and Magic for free, plus 3 points (so +2 and 6 per shown level, see v87).
@@ -594,6 +596,7 @@ const fresh = () => ({
   owned: ['k_sword', 'sh_badge', 'ar_cloth'], equip: { weapon: 'k_sword', shield: 'sh_badge', armour: 'ar_cloth' },
 });
 let S = fresh();
+const LOOK0 = fresh().look; // v93: the starting look, made once (peers fill gaps in their look from it)
 // ---------- character slots ----------
 // An account keeps up to three heroes. The cloud save holds { v: 2, cur, slots: [...] };
 // an older single save simply becomes slot 1, so nobody loses progress.
@@ -893,8 +896,14 @@ async function main() {
   buildNpcs();
   buildEnemies();
   buildCrew();
-  buildFlowers();
-  buildMeadow();
+  { // v93: the valley's flowers and grass carpet went straight onto the scene, so the whole map's worth (about 600,000
+    // triangles) was drawn every frame, even in the other lands. Put them in the valley group so they are cut into
+    // patches (only the ones on screen get drawn) and skipped entirely when you sail away. Looks exactly the same.
+    const had = new Set(scene.children);
+    buildFlowers();
+    buildMeadow();
+    for (const o of scene.children.filter((c) => !had.has(c))) regions.valley.attach(o);
+  }
   buildTools();
   mergeStatic();
   poolLights();
@@ -1057,7 +1066,7 @@ function goOnline() {
   net.onTowns = syncTowns;
   net.onPeerGone = (id) => { dropPeer(id); partyPeerGone(id); if (trade && trade.with === id) tradeClose('Your trade partner left.'); };
   net.onNet = onNet;
-  setInterval(() => { if (player) adminInboxTick(); }, 5000);
+  setInterval(() => { if (player && !document.hidden) adminInboxTick(); }, 8000); // v93: not while the tab is hidden
   connect(profile()).then(() => { toast(`Online as ${net.user.name}. Friends who are playing show up in the world.`, ICONS.star); sys('Press Enter to chat with everyone. Type /who to see who is online and where, or /p and a name to invite a friend to your party.'); });
   save();
 }
@@ -1066,7 +1075,7 @@ function goOnline() {
 const peerActors = new Map();
 const PEER_HATS = ['Barbarian_Hat', 'Mage_Hat', 'Knight_Helmet'];
 function makePeer(id, p) {
-  const look = { ...fresh().look, ...(p.look || {}) };
+  const look = { ...LOOK0, ...(p.look || {}) };
   const cos = look.cos || {}, skel = isSkel(cos);
   const a = skel ? new Actor(G.skel_minion, { hide: SKEL_HIDE }) : new Actor(look.sex === 'f' ? G.heroine : G.knight, { hide: look.hat ? [] : PEER_HATS });
   if (skel) skelPaint(a, COS.outfit[cos.outfit]); else { dressNpc(a, pathLook(look, look.path)); pathDecor(a, look.path); }
@@ -1103,12 +1112,17 @@ function peersTick(dt) {
   if (trade && !net.peers.has(trade.with)) tradeClose(`${trade.name} left, so the trade was cancelled. Nothing was swapped.`);
   sendPos(player.pos.x, player.pos.z, player.root.rotation.y, player.name || 'Idle', where, `${Math.max(0, Math.round(S.hp))}/${maxHp()}`);
   shrinkEase(player, shrinkUntil > Date.now(), dt);
-  const key = `${wolfOn ? 'w' : ''}${humanOn ? 'h' : ''}${dogOn ? 'd' : ''}${shrinkUntil > Date.now() ? 's' : ''}|${heroName()}|${heroLvl()}|${JSON.stringify(S.look)}|${S.path || ''}|${JSON.stringify(cosState().eq)}|${S.title || ''}`;
-  if (key !== profileKey) { profileKey = key; updateProfile(profile()); }
+  if (now > (peersTick.keyAt || 0)) { // v93: check for a changed look or name a few times a second, not every frame
+    peersTick.keyAt = now + 0.25;
+    const key = `${wolfOn ? 'w' : ''}${humanOn ? 'h' : ''}${dogOn ? 'd' : ''}${shrinkUntil > Date.now() ? 's' : ''}|${heroName()}|${heroLvl()}|${JSON.stringify(S.look)}|${S.path || ''}|${JSON.stringify(cosState().eq)}|${S.title || ''}`;
+    if (key !== profileKey) { profileKey = key; updateProfile(profile()); }
+  }
   for (const [id, p] of net.peers) {
     let pa = peerActors.get(id);
-    if (pa && pa.key !== JSON.stringify({ ...fresh().look, ...(p.look || {}) })) { dropPeer(id); pa = null; }
-    if (!pa) pa = makePeer(id, p);
+    // v93: only compare looks when their look actually arrives again (this built a whole new save and a long
+    // string for every player, every frame)
+    if (pa && pa.lookRef !== p.look) { pa.lookRef = p.look; if (pa.key !== JSON.stringify({ ...LOOK0, ...(p.look || {}) })) { dropPeer(id); pa = null; } }
+    if (!pa) { pa = makePeer(id, p); pa.lookRef = p.look; }
     const here = p.where === where && !creator.open;
     pa.a.root.visible = here;
     if (pa.a.wolf) pa.a.wolf.visible = here;
@@ -4560,6 +4574,10 @@ function markerSprite() {
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, fog: false }));
   sp.scale.set(1.0, 1.5, 1); sp.layers.set(1); sp.renderOrder = 5;
   sp.userData.draw = (ch) => {
+    // v93: only repaint when the mark changes (every HUD refresh used to repaint and re-upload all 40 marks);
+    // it paints once more when the game's font has arrived
+    const key = ch + (document.fonts ? document.fonts.status : '');
+    if (sp.userData.key === key) return; sp.userData.key = key;
     const g = c.getContext('2d'); g.clearRect(0, 0, 64, 96);
     if (!ch) { sp.visible = false; return; }
     sp.visible = true;
@@ -4720,11 +4738,11 @@ const NPC_LOOKS = (() => {
 function npcLife(n, dt) {
   const a = n.actor;
   if (player && Math.hypot(a.root.position.x - player.pos.x, a.root.position.z - player.pos.z) > 55) return;
-  a.mixer.update(dt);
   n.marker.position.y = 4.6 + Math.sin(now * 3 + n.x) * 0.15;
   // v65: shop coins only show when you're close, so the village isn't covered in floating coins
   if (n.shop || n.bank) n.marker.material.opacity = player && Math.hypot(a.root.position.x - player.pos.x, a.root.position.z - player.pos.z) < 20 ? 1 : 0;
   if (!a.root.visible) return;
+  if (!animSeen(a, dt)) return;
   headPose(a);
   faceTick(a);
   // a gentle squash-and-stretch breath, bouncier while chatting
@@ -5801,6 +5819,11 @@ function unlockNotes(before, after) {
   const msgs = hudUnlocks().filter(([lv]) => before < lv && after >= lv).map((u) => u[2]);
   if (msgs.length) setTimeout(() => toast(msgs.join(" "), ICONS.star, true), 1500);
 }
+// v93: just the health bar (healing while you rest used to redo the whole HUD, hotbar and quest list)
+function hpUi() {
+  const mh = maxHp();
+  $('hpfill').style.width = `${Math.max(0, (S.hp / mh) * 100)}%`; setText($('hptext'), `${Math.max(0, Math.ceil(S.hp))} / ${mh}`);
+}
 function refreshUI() {
   if (!S.started) return;
   hudGate();
@@ -6286,8 +6309,9 @@ function spellTick() {
   const el = $('hotbar'); if (!el) return;
   for (const b of el.querySelectorAll('[data-spell]')) {
     const k = b.dataset.spell, sp = SPELLS[k], left = Math.max(0, (spellCd[k] || 0) - now);
-    b.style.setProperty('--cd', String(left / sp.cd)); b.classList.toggle('cooling', left > 0);
-    const s = b.querySelector('span'); if (s) s.textContent = left > 0 ? String(Math.ceil(left)) : '';
+    // v93: only touch the page when something changed (a ready spell used to restyle 10 times a second)
+    const cd = String(+(left / sp.cd).toFixed(3)); if (b._cd !== cd) { b._cd = cd; b.style.setProperty('--cd', cd); b.classList.toggle('cooling', left > 0); }
+    const s = b.querySelector('span'); if (s) setText(s, left > 0 ? String(Math.ceil(left)) : '');
   }
 }
 
@@ -6783,6 +6807,7 @@ addEventListener('keydown', (e) => {
   }
   if (!player || uiLock()) return;
   if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+  if (e.metaKey) return; // v93: Cmd shortcuts (Cmd+R, Cmd+C...) belong to the browser on a Mac, not to the game
   if ((e.code === 'Enter' || e.code === 'NumpadEnter') && !codeToAct[e.code] && !creator.open) { e.preventDefault(); openChat(); return; }
   if (e.key === '/' && !codeToAct[e.code] && !creator.open) { e.preventDefault(); openChat(); chatEl.inp.value = '/'; return; } // / opens chat ready for a command
   const act = codeToAct[e.code];
@@ -6815,6 +6840,8 @@ addEventListener('keydown', (e) => {
   else if (act.startsWith('hot') && typeof useHotbar === 'function') { if (e.repeat && breath) return; hotKeyCode = e.code; try { useHotbar(+act.slice(3) - 1); } finally { hotKeyCode = null; } }
 });
 addEventListener('keyup', (e) => {
+  // v93: on a Mac, keys let go while Cmd is held never send a "key up", so the hero kept running on its own
+  if (e.key === 'Meta') { keys.clear(); held = false; }
   const act = codeToAct[e.code];
   if (act && MOVE_KEY[act]) {
     // only let go if no other key for this direction is still held
@@ -6824,7 +6851,6 @@ addEventListener('keyup', (e) => {
   if (act === 'charge') chargeRelease();
 });
 addEventListener('blur', () => { keys.clear(); held = false; charge = null; });
-addEventListener('blur', () => { keys.clear(); held = false; });
 
 let moveTarget = null, pending = null;
 const ray = new THREE.Raycaster();
@@ -9392,7 +9418,9 @@ function pushOut(p, r) {
 }
 function collide(p, r = 0.7) {
   for (const c of colliders) {
-    const dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz), m = c.r + r;
+    const dx = p.x - c.x, dz = p.z - c.z, m = c.r + r;
+    if (dx > m || dx < -m || dz > m || dz < -m) continue; // v93: quick square check first (most things are far away)
+    const d = Math.hypot(dx, dz);
     if (d < m && d > 0.0001) { p.x = c.x + (dx / d) * m; p.z = c.z + (dz / d) * m; }
   }
   const Lw = LANDS[where];
@@ -9730,7 +9758,9 @@ function tick() {
       if (pp.y <= 0) { pp.y = 0; player.air = false; player.vy = 0; sfx('land'); burst(pp.clone().setY(0.15), '#f3e2bd', 10, 2.5); if (now > player.busyUntil) player.play(mx || mz ? 'Running_A' : 'Idle', { fade: 0.1 }); }
     }
     if (now >= player.nextHit && !talking) { if (now - attackQueued < 0.4) { attackQueued = -9; forceAttack = true; swing(); forceAttack = false; } else if (held && swingTarget().type !== 'attack') swing(); }
-    if (now - lastHurt > 6 && now > regenAt && S.hp < maxHp()) { S.hp = Math.min(maxHp(), S.hp + 1); regenAt = now + (S.path === 'vampire' ? 1.25 : 2.5); refreshUI(); }
+    // v93: resting heals 1.2% of your health a tick (at least 1), so it takes the same couple of minutes at every
+    // level; it used to be a flat 1, which was nothing at all once you had thousands of health
+    if (now - lastHurt > 6 && now > regenAt && S.hp < maxHp()) { S.hp = Math.min(maxHp(), S.hp + Math.max(1, Math.round(maxHp() * 0.012))); regenAt = now + (S.path === 'vampire' ? 1.25 : 2.5); hpUi(); }
   }
   if (marker.visible) { marker.scale.setScalar(Math.max(1, marker.scale.x - dt * 2)); marker.material.opacity = 0.6 + 0.3 * Math.sin(now * 8); }
 
@@ -9739,7 +9769,7 @@ function tick() {
     const near = !player || Math.hypot(e.pos.x - player.pos.x, e.pos.z - player.pos.z) < 55;
     if (player && !bossIntro && netDriven(e) && e.hp > 0 && !['dead', 'gone', 'rising'].includes(e.state)) { knockTick(e, dt); netMobTick(e, dt); }
     else if (player && (near || e.state !== 'idle' || (netDrive && Math.hypot(e.pos.x - player.pos.x, e.pos.z - player.pos.z) < NET_R)) && !bossIntro) enemyTick(e, dt);
-    if (near) e.mixer.update(dt);
+    if (near) animSeen(e, dt); // v93: (skips the animation while it is off screen, catching up when seen)
   }
   slamTick(dt);
   hazardTick(dt);
@@ -9940,9 +9970,22 @@ function tick() {
 // on the map was drawn every frame, even miles away. Hide the ones the camera can't see just
 // for the draw, then put them straight back so nothing else notices.
 const _frus = new THREE.Frustum(), _pm = new THREE.Matrix4(), _sph = new THREE.Sphere(), culled = [];
+let frusReady = false;
+// v93: villagers and crew just off the edge of the screen skip their animation and posing (the most costly part
+// of a busy village). The time they skipped is played on in one go when they come back into view, so a wave or
+// a cheer still finishes on time. Uses last frame's view, with a wide margin so nobody pops.
+function animSeen(a, dt) {
+  const r = a.root;
+  if (frusReady) {
+    _sph.center.set(r.position.x, r.position.y + 1.5, r.position.z); _sph.radius = 6 * r.scale.x;
+    if (!_frus.intersectsSphere(_sph)) { a.skipDt = Math.min(5, (a.skipDt || 0) + dt); return false; }
+  }
+  a.mixer.update(dt + (a.skipDt || 0)); a.skipDt = 0;
+  return true;
+}
 function cullActors() {
   camera.updateMatrixWorld();
-  _pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); _frus.setFromProjectionMatrix(_pm);
+  _pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); _frus.setFromProjectionMatrix(_pm); frusReady = true;
   const test = (root) => {
     if (!root || !root.visible) return;
     _sph.center.set(root.position.x, root.position.y + 1.5, root.position.z); _sph.radius = 3.5 * root.scale.x;
@@ -10836,6 +10879,8 @@ function crewMove(c, x, z, speed, dt, stopAt = 0.3) {
 }
 function crewIdle(c, combat) { if (now > c.busyUntil && c.actor.name !== 'Lie_Idle') c.actor.play(combat ? '2H_Melee_Idle' : 'Idle', { fade: 0.2 }); }
 function crewWarp(c, x, z) { burst(c.pos.clone().setY(1), '#ffffff', 14, 3); c.pos.set(x, 0, z); collide(c.pos, 0.6); burst(c.pos.clone().setY(1), '#ffffff', 14, 3); c.stuckT = 0; }
+// v93: crew look around for a fight a few times a second, not every frame (each look checks every monster)
+const crewLook = (c) => { if (now < (c.lookAt || 0)) return false; c.lookAt = now + 0.2; return true; };
 // the nearest thing this crew member should hit: monsters (and rivals, for allies)
 function crewFindFoe(c, center, radius, onlyAngry) {
   let best = null, bd = 1e9;
@@ -10958,8 +11003,7 @@ function crewTick(dt) {
     if (m !== 'ally' && c.inside !== 'out') { c.inside = 'out'; p.set(c.home.x, 0, c.home.y); }
     const here = c.inside === where, near = here && dist2d(p, player.pos) < 70;
     a.root.visible = here;
-    if (near) {
-      a.mixer.update(dt);
+    if (near && animSeen(a, dt)) {
       headPose(a);
       faceTick(a);
       const hop = Math.max(0, (a.hopUntil || 0) - now);
@@ -10968,6 +11012,8 @@ function crewTick(dt) {
     if (Math.abs(c.kb.x) + Math.abs(c.kb.y) > 0.05) { p.x += c.kb.x * dt; p.z += c.kb.y * dt; c.kb.multiplyScalar(Math.exp(-10 * dt)); collide(p, 0.6); }
     if (c.state === 'ko') { if (now > c.koUntil) crewGetUp(c); continue; }
     if (now - c.hurtAt > 6 && c.hp < crewMax(c)) c.hp = Math.min(crewMax(c), c.hp + dt * 2);
+    // v93: crew who aren't with you (in another land, or far across the map) take a break: nobody can see them
+    if (m !== 'ally' && (!here || dist2d(p, player.pos) > 90)) continue;
     if (talking === c || bossIntro || creator.open) { if (talking === c) a.face(player.pos.x, player.pos.z); crewIdle(c); continue; }
     // don't bunch up: nudge away from other crew and from you
     for (const o of crew) if (o !== c && o.inside === c.inside && crewUp(o)) { const dx = p.x - o.pos.x, dz = p.z - o.pos.z, d = Math.hypot(dx, dz); if (d < 1.3 && d > 0.001) { p.x += (dx / d) * (1.3 - d) * 0.5; p.z += (dz / d) * (1.3 - d) * 0.5; } }
@@ -10980,7 +11026,7 @@ function crewTick(dt) {
 function crewAlly(c, dt, slot) {
   const t = crewCfg(c).tactic, pp = player.pos;
   let foe = foeAlive(c.foe) && dist2d(c.foe.pos, pp) < 16 ? c.foe : null;
-  if (!foe && t !== 'follow' && !player.dead) foe = crewFindFoe(c, pp, t === 'charge' ? 13 : 8, t === 'guard');
+  if (!foe && t !== 'follow' && !player.dead && crewLook(c)) foe = crewFindFoe(c, pp, t === 'charge' ? 13 : 8, t === 'guard');
   c.foe = foe;
   if (foe && t !== 'follow') { crewFight(c, foe, dt); return; }
   // stand in a little fan behind the hero
@@ -11001,7 +11047,7 @@ function crewRival(c, dt) {
 }
 function crewNeutral(c, dt) {
   // stand up for yourself if a monster comes close
-  const foe = foeAlive(c.foe) && dist2d(c.foe.pos, c.pos) < 10 ? c.foe : crewFindFoe(c, c.pos, 5.5, false);
+  const foe = foeAlive(c.foe) && dist2d(c.foe.pos, c.pos) < 10 ? c.foe : crewLook(c) ? crewFindFoe(c, c.pos, 5.5, false) : null;
   c.foe = foe;
   if (foe) { crewFight(c, foe, dt); return; }
   const fromHome = Math.hypot(c.pos.x - c.home.x, c.pos.z - c.home.y);
@@ -12081,7 +12127,6 @@ function signTexture(T) {
   if (townFree(T.id)) { g.fillText(`Mayor: ${mayorName(T)}`, 256, 166); g.fillText(`Worth ${fmt(townValue(T))} coins`, 256, 212); }
   else { g.fillStyle = '#a8243a'; g.fillText('Held by monsters!', 256, 166); g.font = '600 26px Fredoka, Trebuchet MS, sans-serif'; g.fillText('Beat the tyrant to become mayor', 256, 208); }
   if (T.signTex) T.signTex.needsUpdate = true;
-  if (T.signBack) T.signBack.needsUpdate = true;
   return c;
 }
 function buildTownSign(T) {
@@ -12092,8 +12137,8 @@ function buildTownSign(T) {
   T.signTex = new THREE.CanvasTexture(signTexture(T)); T.signTex.colorSpace = THREE.SRGBColorSpace; T.signTex.anisotropy = 4;
   const face = new THREE.MeshBasicMaterial({ map: T.signTex });
   // the back of the board shows the same words, so it reads from either side of the road
-  const backTex = T.signTex.clone(); backTex.wrapS = THREE.RepeatWrapping; backTex.repeat.x = -1; backTex.offset.x = 1; T.signBack = backTex;
-  const back = new THREE.MeshBasicMaterial({ map: backTex });
+  // v93: a box's back face already reads the right way round, so the old flip made the back read in mirror writing
+  const back = face;
   const board = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.6, 0.14));
   registerMesh(board, { std: [wood.std, wood.std, wood.std, wood.std, face, back], toon: [wood.toon, wood.toon, wood.toon, wood.toon, face, back] });
   board.position.y = 2.1; board.castShadow = true; g.add(board);
