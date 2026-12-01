@@ -6646,6 +6646,7 @@ addEventListener('keydown', (e) => {
   }
   if (!player || uiLock()) return;
   if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+  if (e.metaKey) return; // v93: Cmd shortcuts (Cmd+R, Cmd+C...) belong to the browser on a Mac, not to the game
   if ((e.code === 'Enter' || e.code === 'NumpadEnter') && !codeToAct[e.code] && !creator.open) { e.preventDefault(); openChat(); return; }
   if (e.key === '/' && !codeToAct[e.code] && !creator.open) { e.preventDefault(); openChat(); chatEl.inp.value = '/'; return; } // / opens chat ready for a command
   const act = codeToAct[e.code];
@@ -6678,6 +6679,8 @@ addEventListener('keydown', (e) => {
   else if (act.startsWith('hot') && typeof useHotbar === 'function') { if (e.repeat && breath) return; hotKeyCode = e.code; try { useHotbar(+act.slice(3) - 1); } finally { hotKeyCode = null; } }
 });
 addEventListener('keyup', (e) => {
+  // v93: on a Mac, keys let go while Cmd is held never send a "key up", so the hero kept running on its own
+  if (e.key === 'Meta') { keys.clear(); held = false; }
   const act = codeToAct[e.code];
   if (act && MOVE_KEY[act]) {
     // only let go if no other key for this direction is still held
