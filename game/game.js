@@ -746,7 +746,14 @@ class Actor {
     this.clips = Object.fromEntries(gltf.animations.map((c) => [c.name, c]));
     this.current = null; this.name = '';
     scene.add(this.root);
-    this.mixer.addEventListener('finished', (e) => { if (e.action === this.current && this.onFinish) { const f = this.onFinish; this.onFinish = null; f(); } });
+    // v86.3: a one-shot move (an attack, a flinch) that ends with nothing queued after it used to leave the model in
+    // its bind pose (the "T-pose"). Now anything that finishes without a follow-up eases back to idle.
+    this.mixer.addEventListener('finished', (e) => {
+      if (e.action !== this.current) return;
+      const f = this.onFinish; this.onFinish = null;
+      if (f) f();
+      if (this.current === e.action && !e.action.clampWhenFinished && !e.action.isRunning() && !this.dead && this.state !== 'dead' && this.state !== 'gone') this.play(this.restClip(), { fade: 0.12 });
+    });
   }
   play(name, { once = false, fade = 0.18, speed = 1, clamp = false, onFinish = null, from = 0 } = {}) {
     const clip = this.clips[name] || (this.alias && this.clips[this.alias[name]]);
@@ -761,6 +768,7 @@ class Actor {
     this.current = a; this.name = name; this.onFinish = onFinish;
     return (clip.duration - Math.min(from, clip.duration * 0.9)) / speed;
   }
+  restClip() { const has = (n) => this.clips[n] || (this.alias && this.clips[this.alias[n]]); return has('Idle_Combat') && (this.state === 'chase' || this.state === 'slam') ? 'Idle_Combat' : has('Idle') ? 'Idle' : Object.keys(this.clips)[0]; }
   slot() { let s = null; this.root.traverse((o) => { if (!s && /handslotr$/i.test(o.name)) s = o; }); return s; }
   attach(obj) { const s = this.slot(); if (s) s.add(obj); return obj; }
   face(x, z) { this.root.rotation.y = Math.atan2(x - this.root.position.x, z - this.root.position.z); }
