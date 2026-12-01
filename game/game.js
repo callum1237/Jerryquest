@@ -636,8 +636,8 @@ const masteryLv = (t) => Math.min(10, Math.floor(Math.sqrt(((S.mastery || {})[t]
 const PERK_AT = [20, 50, 80, 100, 120, 150, 180, 200]; // inside levels: shown as 10, 25, 40, 50, 60, 75, 90, 100
 const PERKS = [
   { // tier 1, level 25
-    lifesteal: ['Lifesteal', 'Heal 3% of the damage you deal.'],
-    longdash: ['Long Dash', 'Your dashes go 50% further.'],
+    lifesteal: ['Lifesteal', 'Each monster you defeat heals 3% of your max health.'],
+    longdash: ['Long Dash', 'Dashes go 50% further and recharge 20% faster.'],
     thickskin: ['Thick Skin', '+10% Defense.'],
     nose: ['Treasure Nose', '+20% coins from monsters.'],
     petbond: ['Pet Bond', "Your pet's bonus is 50% stronger."],
@@ -647,7 +647,7 @@ const PERKS = [
   },
   { // tier 2, level 50
     secondwind: ['Second Wind', 'Once every 2 minutes, a knockout blow leaves you standing with 30% health.'],
-    bloodthirst: ['Bloodthirst', 'Heal 5% of the damage you deal.'],
+    bloodthirst: ['Bloodthirst', 'Heal 2% of the damage you deal (1% against bosses).'],
     ironhide: ['Iron Hide', '+18% Defense.'],
     arcaneward: ['Arcane Ward', '+25% Magic defense.'],
     berserker: ['Berserker', '+20% damage while you are under half health.'],
@@ -656,7 +656,7 @@ const PERKS = [
     relentless: ['Relentless', 'A Rampage waits 9 seconds between kills instead of 6.'],
   },
   { // tier 3, level 75
-    giantslayer: ['Giant Slayer', '+18% damage to bosses and Champions.'],
+    giantslayer: ['Giant Slayer', '+22% damage to bosses and Champions.'],
     bulwark: ['Bulwark', '+12% max health and +10% Defense.'],
     countermaster: ['Counter Master', 'Counters last 2.5 seconds and do triple damage.'],
     executioner: ['Executioner', '+30% damage to monsters under 30% health.'],
@@ -670,10 +670,10 @@ const PERKS = [
     warlord: ['Warlord', '+18% damage.'],
     sanctuary: ['Sanctuary', '+20% Defense and +20% Magic defense.'],
     phoenix: ['Phoenix', 'Once every 3 minutes, when you are knocked out you rise again with full health.'],
-    leechlord: ['Leech Lord', 'Heal 8% of the damage you deal.'],
+    leechlord: ['Leech Lord', 'Heal 4% of the damage you deal, up to 3% of your max health each second.'],
     archmage: ['Archmage', 'Spells recharge 35% faster and hit 25% harder.'],
     golden: ['Golden Touch', '+50% coins from monsters and +20% XP.'],
-    unbound: ['Unbound', 'Move 12% faster and dash 50% further.'],
+    unbound: ['Unbound', 'Move 12% faster, dash 50% further, and +8% damage.'],
   },
 ];
 const PERK_ICON = { lifesteal: 'heart', bloodthirst: 'heart', leechlord: 'heart', longdash: 'star', unbound: 'star', swift: 'star', thickskin: 'shield', ironhide: 'shield', bulwark: 'shield', sanctuary: 'shield', titan: 'heart', arcaneward: 'magic', spellweaver: 'magic', manasurge: 'magic', archmage: 'magic', nose: 'coins', fortune: 'coins', golden: 'coins', lucky: 'coins', petbond: 'star', gatherer: 'mining', learner: 'star', secondwind: 'heart', phoenix: 'heart', berserker: 'melee', giantslayer: 'melee', countermaster: 'melee', executioner: 'melee', chargemaster: 'melee', warpath: 'melee', warlord: 'melee', relentless: 'melee' };
@@ -693,7 +693,7 @@ function perkChoices(i) {
   while (out.length < 3 && pool.length) { h = (h * 1103515245 + 12345) >>> 0; out.push(pool.splice(h % pool.length, 1)[0]); }
   return out;
 }
-const dmgPerk = () => 1 + perkSum({ warpath: 0.12, warlord: 0.18 }) + (perkOn('berserker') && S.hp < maxHp() * 0.5 ? 0.2 : 0);
+const dmgPerk = () => 1 + perkSum({ warpath: 0.12, warlord: 0.18, unbound: 0.08 }) + (perkOn('berserker') && S.hp < maxHp() * 0.5 ? 0.2 : 0);
 // your power with a kind of attack: Attack for swords, axes and bows, Magic for staffs and spells
 // v83.2 (Callum: rework how damage points add damage): your level gives your base power (+10% a level),
 // and every point you put in Attack (or Magic) adds a clear +1% damage on top of that.
@@ -6378,7 +6378,7 @@ function dash(dir) {
   }
   const L = Math.hypot(dir[0], dir[1]) || 1;
   sfx('dash');
-  dashDir = { x: dir[0] / L, z: dir[1] / L }; dashUntil = now + 0.18; dashReady = now + 0.55; dashLeft = 4.2 * (1 + perkSum({ longdash: 0.5, unbound: 0.5 }));
+  dashDir = { x: dir[0] / L, z: dir[1] / L }; dashUntil = now + 0.18; dashReady = now + 0.55 * (perkOn('longdash') ? 0.8 : 1); dashLeft = 4.2 * (1 + perkSum({ longdash: 0.5, unbound: 0.5 }));
   stamina = Math.max(0, stamina - 12); staminaAt = now + 1;
   burst(player.pos.clone().setY(0.4), '#f3e2bd', 12, 3);
 }
@@ -7019,7 +7019,9 @@ function luckyText() {
 }
 // ---------- v74: monster journal, pet levels, first boss win of the day ----------
 const ROMAN = ['', 'I', 'II', 'III'];
+let leechT = 0, leechAmt = 0; // Leech Lord: healing this second
 function journalKill(e) {
+  if (perkOn('lifesteal') && S.hp > 0 && S.hp < maxHp()) { S.hp = Math.min(maxHp(), S.hp + Math.max(1, Math.round(maxHp() * 0.03))); refreshUI(); }
   const t = e.type, was = journalTier(t);
   S.journal = { ...(S.journal || {}), [t]: ((S.journal || {})[t] || 0) + 1 };
   const tier = journalTier(t);
@@ -7089,7 +7091,7 @@ function hurtEnemy(e, dmg, src = null, power = 1) {
   // v80: level gap (monsters above you shrug off up to half), and perks that pick their targets
   if (!crewHitting && !bossRemote && !mobRemote && !wbRemote) {
     let k = gapOut(e);
-    if (e.T.boss || e.T.elite) k *= 1 + perkSum({ giantslayer: 0.18 });
+    if (e.T.boss || e.T.elite) k *= 1 + perkSum({ giantslayer: 0.22 });
     if (e.hp < e.T.hp * 0.3) k *= 1 + perkSum({ executioner: 0.3 });
     if (k !== 1) dmg = Math.max(1, Math.round(dmg * k));
   }
@@ -7103,8 +7105,13 @@ function hurtEnemy(e, dmg, src = null, power = 1) {
     // marsh poison keeps hurting for a few seconds; the Fangblade drinks a little health back
     if (w.poison) e.poison = { left: 3, at: now + 1, dmg: Math.max(1, Math.round(dmg * 0.15)) };
     if (w.drain && S.hp < maxHp()) { S.hp = Math.min(maxHp(), S.hp + Math.max(1, Math.round(dmg * w.drain))); refreshUI(); }
-    const ls = perkSum({ lifesteal: 0.03, bloodthirst: 0.05, leechlord: 0.08 });
-    if (ls && S.hp > 0 && S.hp < maxHp()) { S.hp = Math.min(maxHp(), S.hp + Math.max(1, Math.round(dmg * ls))); refreshUI(); }
+    // v91 perk balance: healing from hits is small and capped (Lifesteal now heals on kills instead, see journalKill)
+    const ls = perkSum({ bloodthirst: e.T.boss ? 0.01 : 0.02, leechlord: 0.04 });
+    if (ls && S.hp > 0 && S.hp < maxHp()) {
+      if (now - (leechT || 0) >= 1) { leechT = now; leechAmt = 0; }
+      const cap = perkOn('leechlord') ? maxHp() * 0.03 : Infinity, heal = Math.min(Math.max(1, Math.round(dmg * ls)), Math.max(0, cap - leechAmt));
+      if (heal > 0) { leechAmt += heal; S.hp = Math.min(maxHp(), S.hp + heal); refreshUI(); }
+    }
   }
   if (e.T.affix && !crewHitting && !poisonHit && !bossRemote && !mobRemote && !wbRemote) dmg = affixHit(e, dmg, head);
   if (e.shield) { dmg = Math.max(1, Math.round(dmg * 0.25)); if (rng() < 0.4) floatText(head.clone().setY(4.6), 'Shielded! Break the glowing crystal', 'miss'); }
