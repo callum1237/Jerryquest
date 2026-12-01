@@ -118,7 +118,8 @@ export function landRoads(L) {
   return out;
 }
 // where you board the ship in Jerry Valley: the little pier on the lake's west shore
-export const VALLEY_DOCK = { x: LAKE.x - 10.5, z: LAKE.z - 10.5, ship: { x: LAKE.x - 2, z: LAKE.z - 1 }, arrive: { x: LAKE.x - 12, z: LAKE.z - 8 } };
+const LK = LAKE.r / 12; // the pier sits on the south-west shore however big the lake is
+export const VALLEY_DOCK = { x: LAKE.x - 10.5 * LK, z: LAKE.z - 10.5 * LK, ship: { x: LAKE.x - 3 * LK, z: LAKE.z - 2 * LK }, arrive: { x: LAKE.x - 12 * LK, z: LAKE.z - 8 * LK } };
 
 export function landAt(x) { for (const L of Object.values(LANDS)) if (Math.abs(x - L.x) < 200) return L; return null; }
 
@@ -342,7 +343,7 @@ export function buildLands() {
 
   // ---------- Jerry Valley harbour on the lake ----------
   const D = VALLEY_DOCK;
-  pier(D.x + 1.2, D.z + 1.2, 8, Math.PI / 4);
+  pier(D.x + 1.2 * LK, D.z + 1.2 * LK, 8 * LK, Math.PI / 4);
   makeShip(D.ship.x, D.ship.z, Math.PI / 4);
   buildMarsh();
   buildSands();
