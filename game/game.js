@@ -1257,9 +1257,9 @@ function parseGive(words) {
 }
 // v90 (Callum): /og switches everyone's game to the classic soft storybook look, and back. The switch is kept
 // in the shared towns table (a row called '_look'), so players who join later get it too.
-let ogOn = false;
+let ogOn = false, ogLook = false;
 function ogApply(on) {
-  if (on === ogOn) return; ogOn = on;
+  if (on === ogOn) return; ogOn = on; ogChars(on);
   if (typeof ENG.setOG === 'function') { try { ENG.setOG(on); } catch (e) { console.error(e); } }
   if (S.started) toast(on ? 'The world has gone OG: the classic look is back!' : 'The world is back to its new look.', ICONS.star);
 }
@@ -1541,7 +1541,7 @@ async function adminHuman(on) {
 // It is painted in flat outfit colours by which bone each part follows (skin, gloves, boots, legs, sleeves, top)
 // and dressed with simple clean pieces: flared robes with a trim hem, tunics, tall boots, belts, small neat pads.
 let sbG = null, sbKkRest = null, sbRest = null, sbDt = 0.016;
-const SB_SCALE = 2.0, SB_HEADK = 1.0, SB_UP = -0.105;
+const SB_SCALE = 2.0, SB_HEADK = 0.94, SB_UP = -0.105;
 const sbRegion = (n) => /^(head|neck)/.test(n) ? 0 : /^(hand|index|middle|pinky|ring|thumb)/.test(n) ? 1 : /^(foot|ball)/.test(n) ? 2 : /^calf/.test(n) ? 3 : /^thigh/.test(n) ? 4 : /^(lowerarm)/.test(n) ? 5 : 6;
 function sbPaint(h, cols, glow = 0) {
   const C = cols.map((c) => new THREE.Color(c));
@@ -1565,12 +1565,35 @@ function sbPaint(h, cols, glow = 0) {
     }
     const reg = g.userData.sbReg;
     if (!o.userData.sbOwn) { o.geometry = g = g.clone(); g.userData.sbReg = reg; o.userData.sbOwn = true; }
-    const col = new Float32Array(reg.length * 3);
-    for (let i = 0; i < reg.length; i++) { const c = C[reg[i]]; col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
+    // v90: seams: where one part of the outfit meets another (cuffs, boot tops, collar, sleeve ends) the cloth darkens
+    // into a stitched edge; and a cloth flag so the fabric weave below only shows on clothes, not skin
+    if (!g.userData.sbSeam) {
+      const seam = new Float32Array(reg.length), ix = g.index;
+      if (ix) for (let t = 0; t < ix.count; t += 3) { const a0 = ix.getX(t), b0 = ix.getX(t + 1), c0 = ix.getX(t + 2); if (reg[a0] !== reg[b0] || reg[b0] !== reg[c0]) { seam[a0] = seam[b0] = seam[c0] = 1; } }
+      g.userData.sbSeam = seam;
+    }
+    const seam = g.userData.sbSeam, skinC = C[0];
+    const col = new Float32Array(reg.length * 3), cloth = new Float32Array(reg.length);
+    for (let i = 0; i < reg.length; i++) {
+      const c = C[reg[i]], isSkin = c.equals(skinC); cloth[i] = isSkin ? 0 : 1;
+      const k = seam[i] && !isSkin ? 0.74 : 1;
+      col[i * 3] = c.r * k; col[i * 3 + 1] = c.g * k; col[i * 3 + 2] = c.b * k;
+    }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    g.setAttribute('sbCloth', new THREE.BufferAttribute(cloth, 1));
     if (!o.userData.ownMats) {
       o.userData.ownMats = { std: o.userData.mats.std.clone(), toon: o.userData.mats.toon.clone() };
-      o.userData.ownMats.toon.onBeforeCompile = o.userData.mats.toon.onBeforeCompile;
+      const rimHook = o.userData.mats.toon.onBeforeCompile;
+      // v90: woven fabric: a fine weave and soft creases, fixed to the body (rest pose) so they move with it
+      const weave = (sh) => {
+        sh.vertexShader = 'attribute float sbCloth;\nvarying float vCloth;\nvarying vec3 vRest;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvCloth = sbCloth; vRest = position;');
+        sh.fragmentShader = 'varying float vCloth;\nvarying vec3 vRest;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+          { vec3 q = vRest * 260.0; float wv = abs(sin(q.x + q.y * 0.7)) * abs(sin(q.z - q.y * 0.7));
+            float crease = sin(vRest.y * 46.0 + sin(vRest.x * 31.0 + vRest.z * 27.0) * 2.2);
+            float k = 1.0 - vCloth * (0.06 * wv + 0.07 * smoothstep(0.55, 1.0, crease));
+            diffuseColor.rgb *= k; }`);
+      };
+      for (const m of [o.userData.ownMats.std, o.userData.ownMats.toon]) { const prev = m === o.userData.ownMats.toon ? rimHook : null; m.onBeforeCompile = (sh, r) => { if (prev) prev(sh, r); weave(sh); }; m.customProgramCacheKey = () => 'sbweave'; }
       o.userData.mats = o.userData.ownMats;
       for (const m of [o.userData.mats.std, o.userData.mats.toon]) { m.map = null; m.vertexColors = true; m.color.set('#ffffff'); m.needsUpdate = true; }
       o.material = styled.on ? o.userData.mats.toon : o.userData.mats.std;
@@ -1624,6 +1647,7 @@ function sbHold(h, slot, hand, side) {
   held.scale.setScalar((side === "R" ? 0.62 : 0.55) * ws.y / hs.y);
   if (side === 'R') { held.position.set(0, 0.085, 0.02); held.rotation.set(0, Math.PI / 2, -Math.PI / 2); }
   else { held.position.set(0, 0.07, 0.04); held.rotation.set(0, -Math.PI / 2, Math.PI / 2); }
+  const nm = kids.map((c) => c.name).join(' ').toLowerCase(); held.userData.kind = /bow/.test(nm) ? 'bow' : /staff|wand|rod/.test(nm) ? 'staff' : 'blade';
   hand.add(held); h['held' + side] = held;
 }
 function sbTick(a, dt) {
@@ -1632,7 +1656,7 @@ function sbTick(a, dt) {
   h.root.visible = show; if (!show) return;
   if (now > (a.sbHideAt || 0)) { a.sbHideAt = now + 0.5 + Math.random() * 0.2; sbHide(a); }
   h.root.position.copy(a.root.position); h.root.rotation.y = a.root.rotation.y;
-  h.root.scale.setScalar(SB_SCALE * a.root.scale.y / ((a.tall || 1) * 1.3));
+  h.root.scale.setScalar(SB_SCALE * 0.95 * a.root.scale.y / ((a.tall || 1) * 1.3)); // v90: a tad shorter
   const name = a.name || 'Idle', act = a.current;
   const restarted = act && (act !== h.mirrorAct || act.time + 0.02 < (h.mirrorT || 0)) && !HUMAN_LOOPS.has(HUMAN_ALIAS[name]);
   h.mirrorT = act ? act.time : 0;
@@ -1653,6 +1677,7 @@ function sbTick(a, dt) {
     h.capeK = (h.capeK || 0) + (run - (h.capeK || 0)) * Math.min(1, dt * 4);
     const sw = h.capeK * 0.5 + Math.sin(now * (2 + h.capeK * 6)) * (0.03 + h.capeK * 0.05);
     h.cape.quaternion.copy(h.cape.userData.q0); h.cape.rotateX(sw);
+    if (h.cape.userData.drift) h.cape.userData.drift.offset.y = (now * 0.01) % 1, h.cape.userData.drift.wrapS = h.cape.userData.drift.wrapT = THREE.RepeatWrapping;
   }
   // slimmer shoulders than the base body (narrower still for the female build), a touch wider hips for her
   if (!h.build) { h.build = []; for (const nm of ['upperarm_l', 'upperarm_r', 'thigh_l', 'thigh_r']) { const b = h.root.getObjectByName(nm); if (b) h.build.push([b, b.position.clone(), /thigh/.test(nm)]); } }
@@ -1662,7 +1687,22 @@ function sbTick(a, dt) {
   // Each bone's own y runs along the limb, so x and z set its thickness (and the hand and foot inherit it).
   if (!h.bulk) { h.bulk = []; for (const [nm, x, y] of [['upperarm_l', 1.42, 1], ['upperarm_r', 1.42, 1], ['hand_l', 1.08, 1.12], ['hand_r', 1.08, 1.12], ['thigh_l', 1.2, 1], ['thigh_r', 1.2, 1], ['calf_l', 1.12, 1], ['calf_r', 1.12, 1], ['foot_l', 1.12, 1.12], ['foot_r', 1.12, 1.12]]) { const b = h.root.getObjectByName(nm); if (b) h.bulk.push([b, x, y]); } }
   for (const [b, x, y] of h.bulk) b.scale.set(x, y, x);
+  // v90 (Callum): when standing, walking or running, a sword or axe is held out in front, blade up and forward,
+  // and a staff stands upright; in attacks the swing animation takes the blade where it needs to go
+  const hr = h.heldR;
+  if (hr && h.hand) {
+    const calm = /^(Idle|Walking|Running)/.test(name) && hr.userData.kind !== 'bow';
+    h.holdK = (h.holdK || 0) + ((calm ? 1 : 0) - (h.holdK || 0)) * Math.min(1, dt * 10);
+    if (!hr.userData.q0) hr.userData.q0 = hr.quaternion.clone();
+    if (h.holdK > 0.01) {
+      h.root.updateMatrixWorld(true); h.hand.getWorldQuaternion(_sbHq);
+      _sbHw.setFromEuler(_sbHe.set(hr.userData.kind === 'staff' ? 0.1 : 1.0, 0, 0)).premultiply(h.root.quaternion);
+      _sbHq.invert().multiply(_sbHw);
+      hr.quaternion.copy(hr.userData.q0).slerp(_sbHq, h.holdK);
+    } else hr.quaternion.copy(hr.userData.q0);
+  }
 }
+const _sbHq = new THREE.Quaternion(), _sbHw = new THREE.Quaternion(), _sbHe = new THREE.Euler();
 // after the hero's own pose: hide the body's own head and seat the hero's head on its neck
 const _sbP = new THREE.Vector3(), _sbQ = new THREE.Quaternion(), _sbM = new THREE.Matrix4(), _sbI = new THREE.Matrix4(), _sbS = new THREE.Vector3(), _sbQ2 = new THREE.Quaternion(), _sbU = new THREE.Vector3();
 function sbHead(a) {
@@ -1687,6 +1727,100 @@ const sbCapeShape = (u, t) => { const w = 0.25 + t * 0.24 + t * t * 0.08, a = u 
 const sbCapeGeo = (() => { const g = new THREE.PlaneGeometry(1, 1, 14, 14), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const [x, y, z] = sbCapeShape(p.getX(i) * 2, 0.5 - p.getY(i)); p.setXYZ(i, x, y, z); } g.computeVertexNormals(); return g; })();
 const sbCapeHemGeo = (() => { const g = new THREE.PlaneGeometry(1, 1, 14, 1), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const t = 0.94 + (0.5 - p.getY(i)) * 0.07, [x, y, z] = sbCapeShape(p.getX(i) * 2, t); p.setXYZ(i, x * 1.005, y, z - 0.003); } g.computeVertexNormals(); return g; })();
 const sbRing = new THREE.TorusGeometry(1, 0.12, 8, 32), sbDome = new THREE.SphereGeometry(1, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), sbGem = new THREE.OctahedronGeometry(1, 0), sbBand = new THREE.BoxGeometry(1, 1, 1), sbCyl = new THREE.CylinderGeometry(1, 1, 1, 16, 1, true);
+// v90 capes: each cape is painted: soft folds, a woven border and a design (plain, starry constellations, zodiac,
+// flames, a leafy vine, a royal damask, a rainbow prism). Stars and runes glow a little in the dark.
+const capeTexCache = new Map();
+function capeTex(design, col, trim) {
+  const key = design + col + trim; if (capeTexCache.has(key)) return capeTexCache.get(key);
+  const W = 512, H = 1024, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
+  const ev = document.createElement('canvas'); ev.width = W / 2; ev.height = H / 2; const e = ev.getContext('2d'); e.fillStyle = '#000'; e.fillRect(0, 0, W / 2, H / 2); e.scale(0.5, 0.5);
+  let seed = 7; for (const ch of key) seed = (seed * 31 + ch.charCodeAt(0)) % 2147483647; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const dark = mixHex(col, '#0a0618', 0.45), lite = mixHex(col, '#ffffff', 0.18);
+  // cloth: lighter at the shoulders, deeper at the hem
+  { const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, lite); bg.addColorStop(0.5, col); bg.addColorStop(1, dark); g.fillStyle = bg; g.fillRect(0, 0, W, H); }
+  const star = (c, x, y, r, glow = 1) => { for (const [cx, k] of [[c, 1], [e, glow]]) { if (!k) continue; cx.save(); cx.translate(x, y); cx.fillStyle = '#fffbe8'; cx.beginPath(); for (let i = 0; i < 8; i++) { const rr = i % 2 ? r * 0.28 : r, a = i * Math.PI / 4 - Math.PI / 2; cx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } cx.closePath(); cx.fill(); cx.restore(); } };
+  const dot = (x, y, r, a = 1) => { for (const cx of [g, e]) { cx.globalAlpha = a; cx.fillStyle = '#fff6dc'; cx.beginPath(); cx.arc(x, y, r, 0, Math.PI * 2); cx.fill(); cx.globalAlpha = 1; } };
+  if (design === 'stars' || design === 'zodiac' || design === 'astral') {
+    // a night sky: soft nebula clouds, dust of tiny stars, bright twinkles and drawn constellations
+    const neb = design === 'astral' ? ['#ff6ad5', '#6ad5ff', '#b48aff'] : design === 'zodiac' ? ['#8a5aff', '#ff9ad8', '#5ab4ff'] : ['#5a8aff', '#9a6aff', '#3ac8ff'];
+    for (let i = 0; i < 9; i++) { const x = rnd() * W, y = 150 + rnd() * (H - 200), r = 90 + rnd() * 160, rg = g.createRadialGradient(x, y, 0, x, y, r); rg.addColorStop(0, neb[i % 3] + '55'); rg.addColorStop(1, neb[i % 3] + '00'); g.fillStyle = rg; g.fillRect(0, 0, W, H); }
+    for (let i = 0; i < 420; i++) dot(rnd() * W, rnd() * H, rnd() < 0.85 ? 0.8 + rnd() * 1.2 : 2 + rnd() * 1.5, 0.4 + rnd() * 0.6);
+    const cons = [[[0.2, 0.18], [0.3, 0.13], [0.42, 0.17], [0.5, 0.26], [0.62, 0.24], [0.7, 0.3]], [[0.18, 0.5], [0.27, 0.42], [0.36, 0.48], [0.3, 0.58], [0.18, 0.5]], [[0.6, 0.55], [0.7, 0.48], [0.8, 0.52], [0.76, 0.62], [0.86, 0.68]], [[0.35, 0.75], [0.45, 0.7], [0.55, 0.78], [0.5, 0.88], [0.62, 0.86]]];
+    for (const c of cons) { for (const cx of [g, e]) { cx.strokeStyle = 'rgba(255,240,200,0.55)'; cx.lineWidth = 2; cx.beginPath(); c.forEach(([x, y], i) => i ? cx.lineTo(x * W, y * H) : cx.moveTo(x * W, y * H)); cx.stroke(); } for (const [x, y] of c) star(g, x * W, y * H, 9 + rnd() * 6); }
+    for (let i = 0; i < 14; i++) star(g, rnd() * W, rnd() * H, 6 + rnd() * 8);
+    // a crescent moon high on one side
+    { const mx = W * 0.76, my = H * 0.12, mr = 34; for (const cx of [g, e]) { cx.fillStyle = '#fff1c4'; cx.beginPath(); cx.arc(mx, my, mr, 0, Math.PI * 2); cx.fill(); } g.fillStyle = mixHex(lite, col, 0.3); e.fillStyle = '#000'; for (const cx of [g, e]) { cx.beginPath(); cx.arc(mx + 14, my - 8, mr * 0.88, 0, Math.PI * 2); cx.fill(); } }
+    if (design !== 'stars') {
+      // a ring of our own sky-signs round a sun near the hem
+      const cx0 = W / 2, cy0 = H * 0.8, R = 150;
+      for (const cx of [g, e]) { cx.strokeStyle = trim; cx.lineWidth = 5; cx.beginPath(); cx.arc(cx0, cy0, R, 0, Math.PI * 2); cx.stroke(); cx.lineWidth = 2; cx.beginPath(); cx.arc(cx0, cy0, R - 22, 0, Math.PI * 2); cx.stroke(); cx.beginPath(); cx.arc(cx0, cy0, R + 12, 0, Math.PI * 2); cx.stroke(); }
+      for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, x = cx0 + Math.cos(a) * (R - 11), y = cy0 + Math.sin(a) * (R - 11);
+        for (const cx of [g, e]) { cx.save(); cx.translate(x, y); cx.rotate(a + Math.PI / 2); cx.strokeStyle = trim; cx.lineWidth = 2.5; cx.beginPath();
+          const k = i % 4; if (k === 0) { cx.arc(0, 0, 6, 0, Math.PI * 2); cx.moveTo(-8, 8); cx.lineTo(8, 8); } else if (k === 1) { cx.moveTo(-7, 7); cx.lineTo(0, -8); cx.lineTo(7, 7); cx.moveTo(-4, 1); cx.lineTo(4, 1); } else if (k === 2) { cx.arc(-4, 0, 5, -1.2, 1.2); cx.moveTo(6, -8); cx.lineTo(6, 8); } else { cx.moveTo(-7, -6); cx.quadraticCurveTo(0, 8, 7, -6); cx.moveTo(0, 2); cx.lineTo(0, 9); }
+          cx.stroke(); cx.restore(); } }
+      for (const cx of [g, e]) { cx.fillStyle = trim; cx.beginPath(); for (let i = 0; i < 24; i++) { const r = i % 2 ? 26 : 44, a = i * Math.PI / 12; cx.lineTo(cx0 + Math.cos(a) * r, cy0 + Math.sin(a) * r); } cx.closePath(); cx.fill(); cx.fillStyle = mixHex(trim, '#ffffff', 0.4); cx.beginPath(); cx.arc(cx0, cy0, 18, 0, Math.PI * 2); cx.fill(); }
+    }
+  } else if (design === 'flame') {
+    // rising flame tongues and a scatter of embers from the hem
+    for (let row = 0; row < 3; row++) { const base = H - row * 120, ht = 330 - row * 70; g.fillStyle = ['#ffcf4a', '#ff8a2a', '#e8401a'][2 - row] + 'cc';
+      g.beginPath(); g.moveTo(0, H); for (let x = 0; x <= W; x += 64) { const h2 = ht * (0.6 + rnd() * 0.5); g.quadraticCurveTo(x + 10, base - h2 * 0.5, x + 32, base - h2); g.quadraticCurveTo(x + 40, base - h2 * 0.4, x + 64, base - 30); } g.lineTo(W, H); g.closePath(); g.fill(); }
+    for (let i = 0; i < 60; i++) { const x = rnd() * W, y = H * 0.3 + rnd() * H * 0.6; g.fillStyle = '#ffd36a'; g.globalAlpha = 0.5 + rnd() * 0.5; g.beginPath(); g.arc(x, y, 1.5 + rnd() * 2.5, 0, Math.PI * 2); g.fill(); e.fillStyle = '#ffb44a'; e.beginPath(); e.arc(x, y, 2 + rnd() * 2, 0, Math.PI * 2); e.fill(); } g.globalAlpha = 1;
+    // a phoenix-feather fan at the shoulders
+    for (let i = -3; i <= 3; i++) { g.save(); g.translate(W / 2, 40); g.rotate(i * 0.22); g.fillStyle = i % 2 ? '#ffb43a' : '#ff6a2a'; g.beginPath(); g.ellipse(0, 120, 24, 110, 0, 0, Math.PI * 2); g.fill(); g.strokeStyle = 'rgba(80,20,0,0.5)'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, 20); g.lineTo(0, 220); g.stroke(); g.restore(); }
+  } else if (design === 'vine') {
+    // a leafy vine winds down each side
+    for (const sx of [0.18, 0.82]) { g.strokeStyle = shade(trim, 0.7); g.lineWidth = 6; g.beginPath(); for (let y = 30; y < H - 60; y += 8) { const x = W * sx + Math.sin(y / 70) * 30; y === 30 ? g.moveTo(x, y) : g.lineTo(x, y); } g.stroke();
+      for (let y = 60; y < H - 80; y += 56) { const x = W * sx + Math.sin(y / 70) * 30, d = (y / 56) % 2 ? 1 : -1; g.save(); g.translate(x, y); g.rotate(d * 0.8); g.fillStyle = mixHex(trim, '#c8f08a', 0.35); g.beginPath(); g.ellipse(d * 18, 0, 20, 9, 0, 0, Math.PI * 2); g.fill(); g.strokeStyle = shade(trim, 0.6); g.lineWidth = 1.5; g.beginPath(); g.moveTo(0, 0); g.lineTo(d * 34, 0); g.stroke(); g.restore(); } }
+  } else if (design === 'royal' || design === 'prism') {
+    if (design === 'prism') { const pg = g.createLinearGradient(0, 0, W, H); ['#ff6ad5', '#ffb46a', '#fff36a', '#6aff9a', '#6ad5ff', '#b46aff'].forEach((c, i) => pg.addColorStop(i / 5, c)); g.fillStyle = pg; g.globalAlpha = 0.85; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
+    // a damask of little lily-and-diamond motifs
+    g.fillStyle = design === 'prism' ? 'rgba(255,255,255,0.35)' : mixHex(col, trim, 0.4);
+    for (let y = 80; y < H - 120; y += 120) for (let x = (y / 120) % 2 ? 64 : 0; x <= W; x += 128) {
+      g.save(); g.translate(x, y); g.beginPath(); g.moveTo(0, -30); g.quadraticCurveTo(14, -10, 0, 24); g.quadraticCurveTo(-14, -10, 0, -30); g.fill();
+      for (const sx of [-1, 1]) { g.beginPath(); g.ellipse(sx * 16, 4, 12, 6, sx * 0.6, 0, Math.PI * 2); g.fill(); } g.beginPath(); g.moveTo(-6, 30); g.lineTo(0, 40); g.lineTo(6, 30); g.lineTo(0, 22); g.fill(); g.restore(); }
+    if (design === 'prism') for (let i = 0; i < 40; i++) star(g, rnd() * W, rnd() * H, 5 + rnd() * 6);
+  } else {
+    // plain: a crest on the back
+    g.fillStyle = mixHex(col, trim, 0.5); g.beginPath(); g.moveTo(W / 2, 190); g.lineTo(W / 2 + 70, 230); g.lineTo(W / 2 + 60, 340); g.quadraticCurveTo(W / 2 + 30, 400, W / 2, 420); g.quadraticCurveTo(W / 2 - 30, 400, W / 2 - 60, 340); g.lineTo(W / 2 - 70, 230); g.closePath(); g.fill();
+    g.strokeStyle = trim; g.lineWidth = 6; g.stroke(); star(g, W / 2, 300, 34, 0);
+  }
+  // folds: soft light and shade running down the cloth
+  for (let x = 0; x < W; x++) { const k = Math.sin(x / W * Math.PI * 6) * 0.5 + Math.sin(x / W * Math.PI * 13 + 1) * 0.2; g.fillStyle = k > 0 ? `rgba(255,255,255,${k * 0.07})` : `rgba(10,0,20,${-k * 0.16})`; g.fillRect(x, 0, 1, H); }
+  // shade under the shoulders
+  { const sg = g.createLinearGradient(0, 0, 0, 120); sg.addColorStop(0, 'rgba(10,0,20,0.35)'); sg.addColorStop(1, 'rgba(10,0,20,0)'); g.fillStyle = sg; g.fillRect(0, 0, W, 120); }
+  // a woven border down both edges and above the hem, with stitching
+  const bd = mixHex(trim, '#000000', 0.25);
+  g.fillStyle = trim; g.fillRect(0, 0, 22, H); g.fillRect(W - 22, 0, 22, H); g.fillRect(0, H - 70, W, 34);
+  g.fillStyle = bd; g.fillRect(22, 0, 4, H); g.fillRect(W - 26, 0, 4, H); g.fillRect(0, H - 74, W, 4); g.fillRect(0, H - 36, W, 4);
+  g.fillStyle = mixHex(trim, '#ffffff', 0.45); for (let y = 6; y < H; y += 26) { g.fillRect(9, y, 4, 12); g.fillRect(W - 13, y, 4, 12); } for (let x = 8; x < W; x += 30) { g.beginPath(); g.moveTo(x, H - 53); g.lineTo(x + 8, H - 62); g.lineTo(x + 16, H - 53); g.lineTo(x + 8, H - 44); g.closePath(); g.fill(); }
+  const map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4;
+  const glows = design === 'stars' || design === 'zodiac' || design === 'astral' || design === 'flame' || design === 'prism';
+  const emis = glows ? new THREE.CanvasTexture(ev) : null; if (emis) emis.colorSpace = THREE.SRGBColorSpace;
+  const r = { map, emis }; capeTexCache.set(key, r); return r;
+}
+const clothTexCache = new Map();
+function clothTex(col, trim, style) {
+  const key = col + trim + style; if (clothTexCache.has(key)) return clothTexCache.get(key);
+  // u runs round the garment (0 = front centre), v runs down it: the top of the canvas is the hem
+  const W = 512, H = 256, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
+  { const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, mixHex(col, '#120a20', 0.22)); bg.addColorStop(1, mixHex(col, '#ffffff', 0.06)); g.fillStyle = bg; g.fillRect(0, 0, W, H); }
+  // a faint woven pattern of little diamonds
+  g.fillStyle = mixHex(col, trim, 0.18); g.globalAlpha = 0.45;
+  for (let y = 40; y < H; y += 34) for (let x = (y / 34) % 2 ? 0 : 16; x < W; x += 32) { g.beginPath(); g.moveTo(x, y - 5); g.lineTo(x + 4, y); g.lineTo(x, y + 5); g.lineTo(x - 4, y); g.closePath(); g.fill(); }
+  g.globalAlpha = 1;
+  // folds: vertical light and shade
+  for (let x = 0; x < W; x++) { const k = Math.sin(x / W * Math.PI * 16) * 0.6 + Math.sin(x / W * Math.PI * 38 + 2) * 0.25; g.fillStyle = k > 0 ? `rgba(255,255,255,${k * 0.06})` : `rgba(15,5,25,${-k * 0.14})`; g.fillRect(x, 0, 1, H); }
+  // embroidered hem: a band in the trim colour with a running pattern and stitching
+  const bh = style === 'robe' ? 26 : 30;
+  g.fillStyle = mixHex(trim, col, 0.15); g.fillRect(0, 4, W, bh);
+  g.fillStyle = mixHex(trim, '#000000', 0.3); g.fillRect(0, 4 + bh, W, 2); g.fillRect(0, 3, W, 2);
+  g.fillStyle = mixHex(col, '#120a20', 0.1);
+  for (let x = 0; x < W; x += 24) { g.beginPath(); g.moveTo(x, 4 + bh / 2); g.lineTo(x + 12, 7); g.lineTo(x + 24, 4 + bh / 2); g.lineTo(x + 12, 1 + bh); g.closePath(); g.fill(); }
+  g.fillStyle = mixHex(trim, '#ffffff', 0.4); for (let x = 12; x < W; x += 24) { g.beginPath(); g.arc(x, 4 + bh / 2, 2.6, 0, Math.PI * 2); g.fill(); }
+  g.fillStyle = mixHex(trim, '#ffffff', 0.3); for (let x = 0; x < W; x += 10) g.fillRect(x, 10 + bh, 5, 1.5);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4;
+  clothTexCache.set(key, t); return t;
+}
 function sbRestRig() {
   if (sbRest) return sbRest;
   const r = SkeletonUtils.clone(sbG.scene); r.updateMatrixWorld(true);
@@ -1712,7 +1846,9 @@ function sbDress(a) {
     live[bn].add(m); h.parts.push(m); return m;
   };
   const V = (x, y, z) => new THREE.Vector3(x, y, z), E = (x, y, z) => new THREE.Euler(x, y, z), one = V(1, 1, 1);
-  const top = mat(sp.top, glow * 0.4, { side: THREE.DoubleSide }), trim = mat(sp.trim, glow ? 0.5 + glow * 0.5 : 0);
+  // v90: robes, tunics and sleeves are painted cloth: soft folds, a woven pattern and an embroidered hem in the trim colour
+  const clothT = clothTex(sp.top, sp.trim, sp.style);
+  const top = toon('#ffffff', { side: THREE.DoubleSide, map: clothT, ...(glow ? { emissive: new THREE.Color(sp.top).multiplyScalar(glow * 0.4) } : {}) }), trim = mat(sp.trim, glow ? 0.5 + glow * 0.5 : 0);
   // waist pieces: a long flared robe or a short tunic, each with a trim hem and a band down the front
   const W = 1.02;
   if (sp.style === 'robe') {
@@ -1758,14 +1894,19 @@ function sbDress(a) {
   // a cape hangs from the shoulders
   if (sp.cape) {
     // the cape is its own piece (not merged) so it can sway: it lifts behind you when you run
-    const cg = new THREE.Group(), cm = toon(sp.cape, { side: THREE.DoubleSide, ...(sp.capeGlow ? { emissive: new THREE.Color(sp.cape).multiplyScalar(sp.capeGlow) } : {}) });
+    const cg = new THREE.Group(), ct = capeTex(sp.capeDesign || 'plain', sp.cape, sp.capeTrim || sp.trim);
+    // the outside of the cape (the back face, seen from behind) is painted; the inside is a plain darker lining
+    const cm = toon('#ffffff', { side: THREE.BackSide, map: ct.map, ...(ct.emis ? { emissive: new THREE.Color('#ffffff'), emissiveMap: ct.emis, emissiveIntensity: 0.55 + (sp.capeGlow || 0) } : {}) });
+    const lm = toon(mixHex(sp.cape, '#140a20', 0.4), { side: THREE.FrontSide });
     const body = new THREE.Mesh(sbCapeGeo); registerMesh(body, cm); body.castShadow = true; cg.add(body);
+    const lining = new THREE.Mesh(sbCapeGeo); registerMesh(lining, lm); cg.add(lining);
     const hem = new THREE.Mesh(sbCapeHemGeo); registerMesh(hem, toon(sp.capeTrim || sp.trim, { side: THREE.DoubleSide })); cg.add(hem);
+    if (sp.capeDesign === 'astral' && ct.emis) cg.userData.drift = ct.emis;
     const bone = rest.spine_03, live3 = live.spine_03;
     if (bone && live3) {
       M.compose(V(0, 1.44, -0.13), q.setFromEuler(E(0.06, 0, 0)), one); W2L.copy(bone.matrixWorld).invert().multiply(M); W2L.decompose(cg.position, cg.quaternion, cg.scale);
       live3.add(cg); h.cape = cg; cg.userData.q0 = cg.quaternion.clone();
-      for (const m of [body, hem]) markStencil(m);
+      for (const m of [body, lining, hem]) markStencil(m);
       // a clasp at each shoulder
       put('spine_03', sbGem, mat(sp.capeTrim || sp.trim, 0.3), V(0.13, 1.43, 0.02), E(0, 0, Math.PI / 4), V(0.022, 0.022, 0.014));
       put('spine_03', sbGem, mat(sp.capeTrim || sp.trim, 0.3), V(-0.13, 1.43, 0.02), E(0, 0, Math.PI / 4), V(0.022, 0.022, 0.014));
@@ -1792,8 +1933,9 @@ function sbSpec(L, eq = {}, armour = null) {
   const capeC = eq.cape && COS.cape[eq.cape];
   const tunic = L.outfit && L.outfit !== 'none' ? tone(LOOK_COLOURS[L.outfit][1], L.outfitShade) : '#4a72c0';
   const tr = L.trim && L.trim !== 'none' ? tone(LOOK_COLOURS[L.trim][1], L.trimShade) : '#e8c45a';
-  const cape = capeC ? capeC.col : L.cape ? mixHex(tr, '#8a2a2a', 0.55) : null;
-  const base = { skin, sex: L.sex || 'm', boot: '#5a3a24', leg: '#4a3a5a', cape, capeGlow: capeC ? capeC.glow || 0 : 0 };
+  // v90: a cape only shows when one is worn in the cape slot (and the Looks "Cape" switch isn't off)
+  const cape = capeC && L.cape !== false ? capeC.col : null;
+  const base = { skin, sex: L.sex || 'm', boot: '#5a3a24', leg: '#4a3a5a', cape, capeGlow: capeC ? capeC.glow || 0 : 0, capeDesign: capeC ? capeC.design || 'plain' : null, capeTrim: capeC ? capeC.trim || null : null };
   if (oc) {
     const st = oc.style === 'robe' ? 'robe' : 'tunic', deep = mixHex(oc.body, '#1a1030', 0.35);
     return { ...base, style: st, top: oc.body, trim: oc.trim, leg: deep, boot: mixHex(oc.trim, '#3a2414', 0.7), glove: st === 'robe' ? null : mixHex(oc.trim, '#3a2414', 0.5), glow: oc.glow || 0,
@@ -1816,6 +1958,7 @@ function sbSpecNpc(model, tint, L) {
 const SB_MODELS = new Set(['knight', 'mage', 'barbarian', 'archer', 'heroine']);
 // every frame, from headPose: start, move and pose the body
 function sbPose(a) {
+  if (ogLook) { if (a.sb) sbSet(a, false); return; }
   if (!a.sbSpec || !sbG) { if (a.sb && !a.sbSpec) sbSet(a, false); return; }
   if (!a.sb) sbSet(a, true);
   if (!a.sb) return;
@@ -2902,7 +3045,10 @@ const heroScale = (L) => 1.3 * 1.05 * (1 + Math.max(-1, Math.min(1, +(L && L.hei
 // so heroes read clearly taller and leaner while the big round chibi head stays the same
 // v88: slimmer storybook-wizard build: narrow chest, thin limbs, small hands and feet
 const TALL = 1.1, SLIM = 0.86, SHIN = 1.35, LEG = 1.6, BODY = 1.4, ARM = 0.74, ARM_LEN = 1.3, WAIST = 0.84, THIGH = 0.82, HAND = 0.78, FOOT = 0.8;
-function setHeroScale(a, s) { a.tall = TALL; a.slim = SLIM; a.lanky = true; a.s0 = s; const k = s * (a.shrinkK || 1) * SLIM; a.root.scale.set(k, s * TALL * (a.shrinkK || 1), k); }
+function setHeroScale(a, s) { const T = ogLook ? 1.22 : TALL, Sl = ogLook ? 0.9 : SLIM; a.tall = T; a.slim = Sl; a.lanky = true; a.s0 = s; a.ogScaled = ogLook; const k = s * (a.shrinkK || 1) * Sl; a.root.scale.set(k, s * T * (a.shrinkK || 1), k); }
+// v90 admin /og: everyone goes back to the small, cute chibi heroes of the early versions (the KayKit bodies with big
+// round heads, no storybook bodies), and back again. Checked on every actor each frame, so newcomers follow it too.
+function ogChars(on) { ogLook = !!on; }
 // /shrink: an admin can make a hero tiny for a while. The size eases down and back up again.
 let shrinkUntil = 0;
 function shrinkEase(a, small, dt) { const goal = small ? 0.35 : 1, k = a.shrinkK || 1; if (Math.abs(goal - k) < 0.002 && k === goal) return; a.shrinkK = Math.abs(goal - k) < 0.01 ? goal : k + (goal - k) * Math.min(1, dt * 5); if (a.s0) setHeroScale(a, a.s0); }
@@ -3169,9 +3315,11 @@ function hillLift(dir) {
 }
 function headPose(a) {
   if (!a || !a.headInfo || !a.headScale) return;
-  const b = a.headInfo.bone; b.scale.setScalar(a.headScale * HEAD_K); if (a.tall) b.scale.y /= a.tall; if (a.slim) { b.scale.x /= a.slim; b.scale.z /= a.slim; }
+  if (a.s0 !== undefined && a.ogScaled !== ogLook) setHeroScale(a, a.s0);
+  const HK = ogLook ? 1 : HEAD_K;
+  const b = a.headInfo.bone; b.scale.setScalar(a.headScale * HK); if (a.tall) b.scale.y /= a.tall; if (a.slim) { b.scale.x /= a.slim; b.scale.z /= a.slim; }
   if (b.position.y !== a.headY) a.headBase = b.position.y;
-  b.position.y = a.headBase - NECK_DROP * a.headScale * HEAD_K; a.headY = b.position.y;
+  b.position.y = a.headBase - NECK_DROP * a.headScale * HK; a.headY = b.position.y;
   if (a.lanky === undefined) a.lanky = true; // v84: NPCs get the longer build too
   if (a.lanky) lankyPose(a, b);
   sbPose(a);
@@ -3186,14 +3334,16 @@ function lankyPose(a, head) {
     L = a.limbs = n;
     L.lift = (n.lowerlegl ? n.lowerlegl.position.length() : 0) * (LEG - 1) + (n.footl ? n.footl.position.length() : 0) * (LEG * SHIN - 1);
   }
-  for (const k of ['upperlegl', 'upperlegr']) { const o = L[k]; o.scale.set(THIGH, LEG, THIGH); }
-  for (const k of ['lowerlegl', 'lowerlegr']) { const o = L[k]; if (o) o.scale.set(1, SHIN, 1); }
-  for (const k of ['footl', 'footr']) { const o = L[k]; if (o) o.scale.set(FOOT / THIGH, FOOT / (LEG * SHIN), FOOT / THIGH); }
-  L.spine.scale.set(WAIST, BODY, WAIST);
-  for (const k of ['upperarml', 'upperarmr']) { const o = L[k]; if (o) o.scale.set(ARM, ARM_LEN / BODY, ARM); }
-  for (const k of ['handl', 'handr']) { const o = L[k]; if (o) o.scale.set(HAND / (WAIST * ARM), HAND / ARM_LEN, HAND / (WAIST * ARM)); }
+  // (/og: the classic chibi build, every bone at its own size)
+  const og = ogLook, THIGH_ = og ? 1 : THIGH, LEG_ = og ? 1 : LEG, SHIN_ = og ? 1 : SHIN, FOOT_ = og ? 1 : FOOT, WAIST_ = og ? 1 : WAIST, BODY_ = og ? 1 : BODY, ARM_ = og ? 1 : ARM, ARM_LEN_ = og ? 1 : ARM_LEN, HAND_ = og ? 1 : HAND;
+  for (const k of ['upperlegl', 'upperlegr']) { const o = L[k]; o.scale.set(THIGH_, LEG_, THIGH_); }
+  for (const k of ['lowerlegl', 'lowerlegr']) { const o = L[k]; if (o) o.scale.set(1, SHIN_, 1); }
+  for (const k of ['footl', 'footr']) { const o = L[k]; if (o) o.scale.set(FOOT_ / THIGH_, FOOT_ / (LEG_ * SHIN_), FOOT_ / THIGH_); }
+  L.spine.scale.set(WAIST_, BODY_, WAIST_);
+  for (const k of ['upperarml', 'upperarmr']) { const o = L[k]; if (o) o.scale.set(ARM_, ARM_LEN_ / BODY_, ARM_); }
+  for (const k of ['handl', 'handr']) { const o = L[k]; if (o) o.scale.set(HAND_ / (WAIST_ * ARM_), HAND_ / ARM_LEN_, HAND_ / (WAIST_ * ARM_)); }
   // the head sits on the (longer) body; undo the body's stretch on it so it stays round
-  head.scale.y /= BODY; head.scale.x /= WAIST; head.scale.z /= WAIST;
+  head.scale.y /= BODY_; head.scale.x /= WAIST_; head.scale.z /= WAIST_;
   // worn pieces (pads, collars, gorgets, sleeves) keep their own shape instead of stretching with the longer body:
   // each rides on an unstretched anchor that follows its bone's position and turn every frame
   for (const list of [a.armourParts, a.outfitParts]) if (list) for (let i = 0; i < list.length; i++) {
@@ -3216,19 +3366,42 @@ function lankyPose(a, head) {
   // stand on the longer legs (only when the animation has just set the hips, so it never creeps)
   const h = L.hips;
   if (h.position.y !== a.hipsY) a.hipsBase = h.position.y;
-  h.position.y = a.hipsBase + L.lift; a.hipsY = h.position.y;
+  h.position.y = a.hipsBase + (ogLook ? 0 : L.lift); a.hipsY = h.position.y;
 }
 const headGeo = (() => {
-  const g = new THREE.SphereGeometry(1, 56, 40), p = g.attributes.position, v = new THREE.Vector3();
+  // v90 (Wizard101-style references, our own sculpt): a taller oval face with a defined jaw and a narrow chin,
+  // soft cheekbones, a gentle brow ridge, shallow eye sockets and a real little nose. The face picture is painted
+  // on the u = 0.25 column, which points forward (+z): eyes sit near y = -0.07, the nose tip near y = -0.33,
+  // the mouth near y = -0.58 on the unit sphere.
+  const g = new THREE.SphereGeometry(1, 72, 52), p = g.attributes.position, v = new THREE.Vector3();
+  const bump = (x, y, cx, cy, sx, sy) => Math.exp(-((x - cx) ** 2) / (2 * sx * sx) - ((y - cy) ** 2) / (2 * sy * sy));
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i);
-    // soft jaw: narrower and a little forward toward the chin, flatter at the back
-    // v88.2 (Callum's references): an oval face that tapers to a narrow, pointed chin
-    v.x *= 0.92; v.z *= 0.96;
-    if (v.y < 0) { const k = -v.y; v.x *= 1 - 0.42 * Math.pow(k, 1.6); v.z *= 1 - 0.1 * k * k; if (v.z > 0) v.z += 0.1 * k * k * v.z; v.y *= 1.06 + 0.06 * k; }
-    if (v.z < 0) v.z *= 0.93;
-    // round cheeks just below eye level
-    const ch = Math.max(0, 1 - Math.abs(v.y + 0.3) * 3.2) * Math.max(0, v.z) * 0.05; v.x *= 1 + ch;
+    const x0 = v.x, y0 = v.y, f = Math.max(0, v.z); // f: how much this point faces forward
+    v.x *= 0.9; v.z *= 0.97;
+    // the lower face: longer, tapering to a defined jaw and a narrow, slightly squared chin
+    if (v.y < 0) {
+      const k = -v.y;
+      v.x *= 1 - 0.16 * Math.pow(k, 1.4) - 0.26 * Math.pow(k, 4);
+      v.z *= 1 - 0.08 * k * k;
+      if (v.z > 0) v.z += 0.08 * k * k * v.z;
+      v.y *= 1.16 + 0.34 * k * k;
+    } else v.y *= 0.97;
+    if (v.z < 0) v.z *= 0.92;
+    // cheekbones just under and outside the eyes, a soft hollow below them
+    v.x *= 1 + bump(Math.abs(x0), y0, 0.66, -0.24, 0.2, 0.14) * 0.045 * f;
+    v.x *= 1 - bump(Math.abs(x0), y0, 0.55, -0.48, 0.16, 0.1) * 0.03 * f;
+    if (f > 0) {
+      const ax = Math.abs(x0);
+      let dz = 0;
+      dz += bump(x0, y0, 0, -0.27, 0.075, 0.1) * 0.085;           // the nose
+      dz += bump(x0, y0, 0, -0.14, 0.05, 0.09) * 0.035;           // its bridge
+      dz += bump(ax, y0, 0.4, 0.14, 0.2, 0.06) * 0.03;           // brow ridge
+      dz -= bump(ax, y0, 0.44, -0.06, 0.13, 0.08) * 0.03;         // eye sockets
+      dz += bump(x0, y0, 0, -0.62, 0.11, 0.05) * 0.02;            // lips
+      dz += bump(x0, y0, 0, -0.84, 0.13, 0.08) * 0.025;           // chin
+      v.z += dz * f;
+    }
     p.setXYZ(i, v.x, v.y, v.z);
   }
   g.computeVertexNormals();
@@ -3236,7 +3409,7 @@ const headGeo = (() => {
 })();
 const earGeo = new THREE.ConeGeometry(0.13, 0.5, 10);
 const humanEarGeo = new THREE.SphereGeometry(1, 12, 10);
-const FW = 1024, FH = 512, FX = 256, EY = 268, ESEP = 94, EYE_K = 1.4; // v88: smaller storybook eyes (were big anime eyes, 1.32)
+const FW = 1024, FH = 512, FX = 256, EY = 268, ESEP = 76, EYE_K = 1.12; // v88: smaller storybook eyes (were big anime eyes, 1.32)
 function shade(hex, k) { return `#${new THREE.Color(hex).multiplyScalar(k).getHexString()}`; }
 // Lighter/darker sliders: -1 is much darker, +1 much lighter, 0 is the swatch colour.
 const _tc = new THREE.Color(), _tw = new THREE.Color('#ffffff'), _tk = new THREE.Color('#1c1216');
@@ -3275,26 +3448,40 @@ function drawEye(g, x, y, side, L, state) {
     g.restore(); return;
   }
   if (L.eyeStyle !== 'sleepy' && L.eyeStyle !== 'sharp') {
-    // v88.2: storybook almond eyes: pointed corners, the iris tucked under the upper lid, a lash line that flicks out
-    const almond = () => { g.beginPath(); g.moveTo(-34, 5); g.quadraticCurveTo(-4, -38, 38, -6); g.quadraticCurveTo(6, 30, -34, 5); g.closePath(); };
+    // v90: painted storybook eyes in the spirit of Callum's references: an almond with a lifted outer corner,
+    // a soft lid shadow and crease, a ringed iris with one bright catch-light, and a strong upper lash line
+    const skin = skinOf(L);
+    const almond = () => { g.beginPath(); g.moveTo(-36, 6); g.bezierCurveTo(-22, -24, 18, -30, 40, -6); g.bezierCurveTo(22, 20, -14, 22, -36, 6); g.closePath(); };
+    // eyeshadow: the lid and the socket above it sit in soft shade
+    { const sg = g.createRadialGradient(4, -16, 6, 4, -16, 58); sg.addColorStop(0, female ? 'rgba(120,60,90,0.32)' : 'rgba(110,60,45,0.26)'); sg.addColorStop(1, 'rgba(110,60,45,0)');
+      g.fillStyle = sg; g.beginPath(); g.ellipse(4, -14, 58, 34, -0.08, 0, Math.PI * 2); g.fill(); }
+    // lid crease
+    g.strokeStyle = shade(skin, 0.7); g.lineWidth = 3.2; g.beginPath(); g.moveTo(-28, -18); g.bezierCurveTo(-10, -40, 22, -40, 40, -20); g.stroke();
     g.save(); almond(); g.clip();
-    g.fillStyle = '#fbf8f4'; g.fillRect(-60, -60, 120, 120);
-    const ix = 1, iy = 2, ir = 22;
-    const gr = g.createLinearGradient(0, iy - ir, 0, iy + ir);
-    gr.addColorStop(0, shade(col, 0.4)); gr.addColorStop(0.5, col); gr.addColorStop(1, mixHex(col, '#ffffff', 0.4));
+    { const wg = g.createLinearGradient(0, -24, 0, 20); wg.addColorStop(0, '#d9ccc4'); wg.addColorStop(0.45, '#f6f1ec'); wg.addColorStop(1, '#fbf8f4'); g.fillStyle = wg; g.fillRect(-60, -60, 120, 120); }
+    const ix = 2, iy = 0, ir = 20;
+    const gr = g.createRadialGradient(ix, iy + 6, 2, ix, iy, ir);
+    gr.addColorStop(0, mixHex(col, '#ffffff', 0.35)); gr.addColorStop(0.55, col); gr.addColorStop(1, shade(col, 0.45));
     g.fillStyle = gr; g.beginPath(); g.arc(ix, iy, ir, 0, Math.PI * 2); g.fill();
-    g.strokeStyle = shade(col, 0.32); g.lineWidth = 2.5; g.stroke();
-    g.fillStyle = shade(col, 0.2); g.beginPath(); g.arc(ix, iy, 8.5, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#ffffff'; g.beginPath(); g.arc(ix - 7, iy - 7, 5, 0, Math.PI * 2); g.fill();
-    g.globalAlpha = 0.6; g.beginPath(); g.arc(ix + 7, iy + 8, 2.5, 0, Math.PI * 2); g.fill(); g.globalAlpha = 1;
-    g.fillStyle = 'rgba(60,30,20,0.22)'; g.beginPath(); g.moveTo(-40, 0); g.quadraticCurveTo(-4, -44, 44, -8); g.quadraticCurveTo(-4, -22, -40, 0); g.fill();
+    g.strokeStyle = shade(col, 0.25); g.lineWidth = 3; g.stroke();                          // dark ring round the iris
+    g.strokeStyle = mixHex(col, '#ffffff', 0.25); g.lineWidth = 1.2; g.globalAlpha = 0.6;     // fine iris streaks
+    for (let k = 0; k < 14; k++) { const an = k / 14 * Math.PI * 2; g.beginPath(); g.moveTo(ix + Math.cos(an) * 9, iy + Math.sin(an) * 9); g.lineTo(ix + Math.cos(an) * 17, iy + Math.sin(an) * 17); g.stroke(); }
+    g.globalAlpha = 1;
+    g.fillStyle = '#140a08'; g.beginPath(); g.arc(ix, iy, 8, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#ffffff'; g.beginPath(); g.ellipse(ix - 7, iy - 7, 5, 4, -0.5, 0, Math.PI * 2); g.fill();
+    g.globalAlpha = 0.55; g.beginPath(); g.arc(ix + 8, iy + 7, 2.2, 0, Math.PI * 2); g.fill(); g.globalAlpha = 1;
+    // the upper lid casts a shadow across the top of the eye
+    g.fillStyle = 'rgba(50,25,18,0.3)'; g.beginPath(); g.moveTo(-40, 4); g.bezierCurveTo(-22, -26, 18, -32, 44, -6); g.bezierCurveTo(18, -16, -16, -12, -40, 4); g.fill();
     g.restore();
-    // a soft crease above the lid
-    g.strokeStyle = shade(skinOf(L), 0.78); g.lineWidth = 3; g.beginPath(); g.moveTo(-26, -16); g.quadraticCurveTo(0, -36, 32, -20); g.stroke();
-    g.strokeStyle = ink; g.lineWidth = female ? 10 : 9;
-    g.beginPath(); g.moveTo(-34, 5); g.quadraticCurveTo(-4, -38, 38, -6); g.lineTo(47, -13); g.stroke();
-    if (female) { g.lineWidth = 3.5; g.beginPath(); g.moveTo(30, -11); g.lineTo(42, -24); g.moveTo(20, -16); g.lineTo(28, -30); g.stroke(); }
-    g.lineWidth = 2.5; g.beginPath(); g.moveTo(-26, 9); g.quadraticCurveTo(6, 22, 34, -1); g.stroke();
+    // upper lash line: thin at the inner corner, heavy over the iris, a small wing at the outer corner
+    g.fillStyle = ink; g.beginPath();
+    g.moveTo(-37, 6); g.bezierCurveTo(-22, -25, 18, -31, 41, -7);
+    g.lineTo(female ? 52 : 47, female ? -15 : -11); g.lineTo(39, -1);
+    g.bezierCurveTo(16, -22, -20, -17, -37, 6); g.closePath(); g.fill();
+    if (female) { g.strokeStyle = ink; g.lineWidth = 3; g.beginPath(); g.moveTo(34, -14); g.lineTo(44, -26); g.moveTo(24, -20); g.lineTo(31, -33); g.moveTo(13, -23); g.lineTo(17, -35); g.stroke(); }
+    // lower lid: a soft line on the outer half and a tiny pink inner corner
+    g.strokeStyle = shade(skin, 0.55); g.lineWidth = 2.4; g.beginPath(); g.moveTo(-18, 17); g.bezierCurveTo(2, 22, 24, 14, 38, -2); g.stroke();
+    g.fillStyle = 'rgba(220,120,120,0.55)'; g.beginPath(); g.ellipse(-34, 7, 4, 3, 0, 0, Math.PI * 2); g.fill();
     g.restore(); return;
   }
   const rx = 33, ry = L.eyeStyle === 'sleepy' ? 38 : 44;
@@ -3337,14 +3524,20 @@ function drawEye(g, x, y, side, L, state) {
 }
 function drawBrow(g, x, y, side, L) {
   const hc = hairOf(L), female = L.sex === 'f';
-  g.save(); g.translate(x, y); g.scale(side, 1);
-  g.strokeStyle = shade(hc, 0.62); g.lineCap = 'round'; g.lineWidth = female ? 9 : 13;
-  g.beginPath();
-  if (L.eyeStyle === 'sharp') { g.moveTo(-28, 10); g.lineTo(34, -8); }
-  else if (L.eyeStyle === 'sleepy') { g.moveTo(-28, 2); g.quadraticCurveTo(4, -6, 34, 4); }
-  else if (female) { g.moveTo(-26, 4); g.quadraticCurveTo(6, -16, 36, 0); }
-  else { g.moveTo(-28, 2); g.quadraticCurveTo(4, -10, 34, -2); }
-  g.stroke(); g.restore();
+  g.save(); g.translate(x, y); g.scale(side, 1); g.lineCap = 'round';
+  if (L.eyeStyle === 'sharp' || L.eyeStyle === 'sleepy') {
+    g.strokeStyle = shade(hc, 0.62); g.lineWidth = female ? 9 : 13; g.beginPath();
+    if (L.eyeStyle === 'sharp') { g.moveTo(-28, 10); g.lineTo(34, -8); } else { g.moveTo(-28, 2); g.quadraticCurveTo(4, -6, 34, 4); }
+    g.stroke(); g.restore(); return;
+  }
+  // v90: a painted, tapered brow: full at the inner end, arching up, thinning to a fine tail
+  const t = female ? 0.7 : 1, lift = female ? -6 : 0;
+  g.fillStyle = shade(hc, 0.58); g.beginPath();
+  g.moveTo(-30, 6 * t + 4); g.bezierCurveTo(-14, -8 * t + lift, 14, -16 + lift, 40, -4 + lift * 0.5);
+  g.bezierCurveTo(16, -9 + lift, -10, -2 + lift, -28, 13 * t + 4); g.closePath(); g.fill();
+  g.strokeStyle = shade(hc, 0.45); g.lineWidth = 1.5; g.globalAlpha = 0.7;
+  for (let k = 0; k < 7; k++) { const bx = -24 + k * 8; g.beginPath(); g.moveTo(bx, 6 - k * 1.6 + lift * k / 7); g.lineTo(bx + 7, 1 - k * 1.8 + lift * k / 7); g.stroke(); }
+  g.globalAlpha = 1; g.restore();
 }
 function drawMouth(g, x, y, L, state) {
   const ink = '#4a1c12', skin = skinOf(L);
@@ -3358,13 +3551,16 @@ function drawMouth(g, x, y, L, state) {
     g.fillStyle = '#fff'; g.fillRect(-12, -3, 24, 5);
     g.beginPath(); g.moveTo(-16, -4); g.quadraticCurveTo(0, -1, 16, -4); g.quadraticCurveTo(14, 18, 0, 19); g.quadraticCurveTo(-14, 18, -16, -4); g.stroke();
   } else if (m === 'calm' || m === 'smile') {
-    // v88.2: defined lips: a fuller lower lip, a small bow on top, and the line between
-    g.scale(1.7, 1.6);
-    const lip = mixHex(skin, L.sex === 'f' ? '#a8405a' : '#9a5050', L.sex === 'f' ? 0.5 : 0.32), up = m === 'smile' ? 5 : 1;
-    g.fillStyle = lip; g.beginPath(); g.moveTo(-15, 1 - up * 0.4); g.quadraticCurveTo(0, 15 + up * 0.3, 15, 1 - up * 0.4); g.quadraticCurveTo(0, 5, -15, 1 - up * 0.4); g.fill();
-    g.fillStyle = shade(lip, 0.88); g.beginPath(); g.moveTo(-14, 1 - up * 0.4); g.quadraticCurveTo(-6, -6, 0, -3); g.quadraticCurveTo(6, -6, 14, 1 - up * 0.4); g.quadraticCurveTo(0, 3, -14, 1 - up * 0.4); g.fill();
-    g.fillStyle = 'rgba(255,255,255,0.35)'; g.beginPath(); g.ellipse(-3, 8, 5, 2, 0, 0, Math.PI * 2); g.fill();
-    g.lineWidth = 3.5; g.beginPath(); g.moveTo(-15, 1 - up * 0.6); g.quadraticCurveTo(0, 3 + up, 15, 1 - up * 0.6); g.stroke();
+    // v90: wider painted lips: a darker upper lip with a soft bow, a fuller lit lower lip, little dimpled corners
+    g.scale(2.3, 1.8);
+    const lip = mixHex(skin, L.sex === 'f' ? '#b03a5a' : '#9a4a48', L.sex === 'f' ? 0.52 : 0.3), up = m === 'smile' ? 4 : 0.5;
+    g.fillStyle = 'rgba(110,50,40,0.18)'; g.beginPath(); g.ellipse(0, 16, 9, 3.5, 0, 0, Math.PI * 2); g.fill();      // shadow under the lower lip
+    g.fillStyle = 'rgba(110,50,40,0.12)'; g.fillRect(-2.5, -16, 5, 11);                                             // the groove above the lip
+    g.fillStyle = mixHex(lip, '#ffffff', 0.08); g.beginPath(); g.moveTo(-16, 1 - up * 0.5); g.bezierCurveTo(-9, 14, 9, 14, 16, 1 - up * 0.5); g.quadraticCurveTo(0, 4, -16, 1 - up * 0.5); g.fill();
+    g.fillStyle = shade(lip, 0.8); g.beginPath(); g.moveTo(-16, 1 - up * 0.5); g.bezierCurveTo(-10, -4, -4, -6, 0, -3); g.bezierCurveTo(4, -6, 10, -4, 16, 1 - up * 0.5); g.quadraticCurveTo(0, 3, -16, 1 - up * 0.5); g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.4)'; g.beginPath(); g.ellipse(-2, 8, 5, 1.8, 0, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = shade(lip, 0.45); g.lineWidth = 2.2; g.beginPath(); g.moveTo(-16, 1 - up * 0.6); g.quadraticCurveTo(0, 3 + up * 0.8, 16, 1 - up * 0.6); g.stroke();
+    g.lineWidth = 1.6; for (const sx of [-1, 1]) { g.beginPath(); g.moveTo(sx * 16, 1 - up * 0.6); g.quadraticCurveTo(sx * 19, -1 - up * 0.6, sx * 19.5, -3 - up); g.stroke(); }
   }
   else if (m === 'cat') { g.beginPath(); g.moveTo(-16, -2); g.quadraticCurveTo(-8, 10, 0, 0); g.quadraticCurveTo(8, 10, 16, -2); g.stroke(); }
   else if (m === 'pout') { g.fillStyle = shade(skin, 0.7); g.beginPath(); g.ellipse(0, 3, 6, 5, 0, 0, Math.PI * 2); g.fill(); g.stroke(); }
@@ -3386,14 +3582,25 @@ function paintFace(g, L, state) {
   // cheeks
   const blush = L.mark === 'rosy' ? 0.55 : 0.28;
   for (const s of [-1, 1]) {
-    const cx = FX + s * 112, cy = EY + 56, rg = g.createRadialGradient(cx, cy, 2, cx, cy, 40);
+    const cx = FX + s * 100, cy = EY + 58, rg = g.createRadialGradient(cx, cy, 2, cx, cy, 40);
     rg.addColorStop(0, `rgba(255,110,120,${blush})`); rg.addColorStop(1, 'rgba(255,110,120,0)');
     g.fillStyle = rg; g.fillRect(cx - 44, cy - 44, 88, 88);
     if (L.mark === 'rosy') { g.strokeStyle = 'rgba(220,70,90,0.6)'; g.lineWidth = 3; g.lineCap = 'round'; for (let i = -1; i <= 1; i++) { g.beginPath(); g.moveTo(cx + i * 11 - 4, cy + 5); g.lineTo(cx + i * 11 + 4, cy - 5); g.stroke(); } }
   }
   // little nose (a big 3D nose is added on the head instead)
   // v88: a small storybook nose: a soft shadow down one side and a little curved tip
-  if (L.nose !== 'big') { g.strokeStyle = shade(skin, 0.68); g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); g.moveTo(FX + 6, EY - 8); g.quadraticCurveTo(FX + 15, EY + 34, FX + 4, EY + 46); g.quadraticCurveTo(FX - 4, EY + 48, FX - 10, EY + 42); g.stroke(); g.fillStyle = shade(skin, 0.86); g.beginPath(); g.ellipse(FX + 10, EY + 28, 6, 14, 0.2, 0, Math.PI * 2); g.fill(); }
+  if (L.nose !== 'big') {
+    // v90: a painted nose to go with the sculpted one: shade down one side of the bridge, a lit tip, two nostrils
+    { const ng = g.createLinearGradient(FX - 4, 0, FX + 22, 0); ng.addColorStop(0, 'rgba(120,55,40,0)'); ng.addColorStop(0.5, 'rgba(120,55,40,0.22)'); ng.addColorStop(1, 'rgba(120,55,40,0)');
+      g.fillStyle = ng; g.beginPath(); g.moveTo(FX + 2, EY - 6); g.quadraticCurveTo(FX + 16, EY + 20, FX + 16, EY + 40); g.lineTo(FX + 4, EY + 40); g.quadraticCurveTo(FX + 6, EY + 18, FX - 2, EY - 6); g.fill(); }
+    g.fillStyle = 'rgba(255,240,228,0.35)'; g.beginPath(); g.ellipse(FX - 3, EY + 34, 7, 6, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = 'rgba(120,55,40,0.22)'; g.beginPath(); g.ellipse(FX, EY + 50, 16, 4, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = shade(skin, 0.5); for (const sx of [-1, 1]) { g.beginPath(); g.ellipse(FX + sx * 8, EY + 47, 4.2, 2.4, sx * 0.4, 0, Math.PI * 2); g.fill(); }
+    g.strokeStyle = shade(skin, 0.66); g.lineWidth = 2.4; g.lineCap = 'round'; for (const sx of [-1, 1]) { g.beginPath(); g.moveTo(FX + sx * 13, EY + 38); g.quadraticCurveTo(FX + sx * 17, EY + 46, FX + sx * 11, EY + 50); g.stroke(); }
+  }
+  // v90: contour: soft shade under the cheekbones and along the jaw, light on the forehead, nose bridge and chin
+  for (const sx of [-1, 1]) { const rg = g.createRadialGradient(FX + sx * 120, EY + 86, 4, FX + sx * 120, EY + 86, 60); rg.addColorStop(0, 'rgba(120,55,40,0.14)'); rg.addColorStop(1, 'rgba(120,55,40,0)'); g.fillStyle = rg; g.fillRect(FX + sx * 120 - 64, EY + 22, 128, 128); }
+  for (const [x, y, r, a] of [[FX, EY - 100, 70, 0.14], [FX, EY + 150, 26, 0.16], [FX + 58, EY + 32, 26, 0.1], [FX - 58, EY + 32, 26, 0.1]]) { const rg = g.createRadialGradient(x, y, 2, x, y, r); rg.addColorStop(0, `rgba(255,246,236,${a})`); rg.addColorStop(1, 'rgba(255,246,236,0)'); g.fillStyle = rg; g.fillRect(x - r, y - r, r * 2, r * 2); }
   for (const s of [-1, 1]) { drawEye(g, FX + s * ESEP, EY, s, L, state); drawBrow(g, FX + s * (ESEP - 4), EY - 62, s, L); }
   drawMouth(g, FX, EY + 90, L, state);
   if (L.mark === 'freckles') { g.fillStyle = shade(skin, 0.58); for (const [dx, dy] of [[-120, 44], [-104, 56], [-92, 42], [-112, 66], [92, 42], [104, 56], [120, 44], [112, 66], [-12, 40], [14, 40], [-128, 60], [128, 60], [-98, 72], [98, 72]]) { g.beginPath(); g.arc(FX + dx, EY + dy, 4.6, 0, Math.PI * 2); g.fill(); } }
@@ -3618,7 +3825,17 @@ function applyLook() {
     if (isCape || isBody || isLimb) {
       if (!o.userData.ownMats) {
         o.userData.ownMats = { std: o.userData.mats.std.clone(), toon: o.userData.mats.toon.clone() };
-        o.userData.ownMats.toon.onBeforeCompile = o.userData.mats.toon.onBeforeCompile;
+        const rimHook = o.userData.mats.toon.onBeforeCompile;
+      // v90: woven fabric: a fine weave and soft creases, fixed to the body (rest pose) so they move with it
+      const weave = (sh) => {
+        sh.vertexShader = 'attribute float sbCloth;\nvarying float vCloth;\nvarying vec3 vRest;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvCloth = sbCloth; vRest = position;');
+        sh.fragmentShader = 'varying float vCloth;\nvarying vec3 vRest;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+          { vec3 q = vRest * 260.0; float wv = abs(sin(q.x + q.y * 0.7)) * abs(sin(q.z - q.y * 0.7));
+            float crease = sin(vRest.y * 46.0 + sin(vRest.x * 31.0 + vRest.z * 27.0) * 2.2);
+            float k = 1.0 - vCloth * (0.06 * wv + 0.07 * smoothstep(0.55, 1.0, crease));
+            diffuseColor.rgb *= k; }`);
+      };
+      for (const m of [o.userData.ownMats.std, o.userData.ownMats.toon]) { const prev = m === o.userData.ownMats.toon ? rimHook : null; m.onBeforeCompile = (sh, r) => { if (prev) prev(sh, r); weave(sh); }; m.customProgramCacheKey = () => 'sbweave'; }
         o.userData.mats = o.userData.ownMats;
         o.material = styled.on ? o.userData.mats.toon : o.userData.mats.std;
       }
@@ -10069,8 +10286,8 @@ function creatorCam(dt) {
   // v84: aim at where the head really is (heroes are taller now, with smaller heads)
   let headW = headY; const hb = player.headInfo && player.headInfo.bone;
   if (hb) { hb.getWorldPosition(_ccHead); headW = _ccHead.y + 0.25 * hs; }
-  const ty = creator.close ? headW : headW * 0.55, dist = (creator.close ? 3.4 * hs : 7.6) * (phone ? (creator.close ? 1.9 : 2.4) : 1);
-  const want = tmpV.set(p.x, ty + (creator.close ? 0.5 : 1.6), p.z + dist);
+  const ty = creator.close ? headW - 0.1 * hs : headW * 0.55, dist = (creator.close ? 2.9 * hs : 7.6) * (phone ? (creator.close ? 1.9 : 2.4) : 1);
+  const want = tmpV.set(p.x, ty + (creator.close ? 0.22 : 1.6), p.z + dist);
   // clip away anything standing between the camera and the hero (bushes, fences)
   const near = Math.max(0.1, dist - 2.2);
   if (camera.near !== near) { camera.near = near; camera.updateProjectionMatrix(); }
@@ -10910,13 +11127,16 @@ const COS = {
     redskel: { name: 'Red Skeleton', r: 4, body: '#b02a2a', trim: '#ff6a3a', skin: 'skeleton', bone: '#c86a5a', boneMix: 0.3, boneGlow: '#2a0604', cloak: '#3a1014', cloakGlow: '#200406', eye: '#ffd08a', eyeGlow: '#ff6a1a', how: 'drop' },
   },
   cape: {
-    crimson: { name: 'Crimson cape', r: 0, col: '#c8323a', how: 'drop' }, sky: { name: 'Sky cape', r: 0, col: '#6ab4f0', how: 'drop' },
-    royal: { name: 'Royal purple cape', r: 1, col: '#7a3ac8', how: 'Reach level 20 (Veteran)' }, sunset: { name: 'Sunset cape', r: 1, col: '#ff8a5a', how: 'drop' }, lavender: { name: 'Lavender cape', r: 1, col: '#c8a4ff', how: 'drop' },
-    wood: { name: "Woodcutter's cape", r: 2, col: '#3f9a3e', how: 'Reach Woodcutting 50' }, mine: { name: "Miner's cape", r: 2, col: '#c8733a', how: 'Reach Mining 50' }, fish: { name: "Angler's cape", r: 2, col: '#3a8ae0', how: 'Reach Fishing 50' },
-    ember: { name: 'Ember cape', r: 2, col: '#ff6a2a', how: 'Defeat Gagron' }, obsidian: { name: 'Obsidian cape', r: 2, col: '#22202c', how: 'drop' },
-    midnight: { name: 'Midnight cape', r: 3, col: '#2a2a6a', glow: 0.15, how: 'Defeat Sir Soggington' }, starry: { name: 'Starry night cape', r: 3, col: '#1e2a6a', glow: 0.35, how: 'drop' },
-    gold: { name: 'Cloth-of-gold cape', r: 4, col: '#ffc83a', glow: 0.25, how: 'Reach level 55 (Legend)' }, phoenix: { name: 'Phoenix cape', r: 4, col: '#ff7a1a', glow: 0.45, how: 'drop' },
-    prism: { name: 'Prism cape', r: 5, col: '#ff6ad5', glow: 0.4, shimmer: true, how: 'drop' },
+    crimson: { name: 'Crimson cape', r: 0, col: '#c8323a', trim: '#e8c45a', how: 'drop' }, sky: { name: 'Sky cape', r: 0, col: '#6ab4f0', trim: '#f4f0e0', how: 'drop' },
+    royal: { name: 'Royal purple cape', r: 1, col: '#7a3ac8', trim: '#ffd25a', design: 'royal', how: 'Reach level 20 (Veteran)' }, sunset: { name: 'Sunset cape', r: 1, col: '#ff8a5a', trim: '#ffe08a', how: 'drop' }, lavender: { name: 'Lavender cape', r: 1, col: '#c8a4ff', trim: '#fff4d8', design: 'royal', how: 'drop' },
+    wood: { name: "Woodcutter's cape", r: 2, col: '#3f9a3e', trim: '#8a5a2a', design: 'vine', how: 'Reach Woodcutting 50' }, mine: { name: "Miner's cape", r: 2, col: '#c8733a', trim: '#5a4a44', how: 'Reach Mining 50' }, fish: { name: "Angler's cape", r: 2, col: '#3a8ae0', trim: '#e8f4ff', how: 'Reach Fishing 50' },
+    ember: { name: 'Ember cape', r: 2, col: '#a8281a', trim: '#ffb43a', design: 'flame', how: 'Defeat Gagron' }, obsidian: { name: 'Obsidian cape', r: 2, col: '#22202c', trim: '#8a7aa8', design: 'royal', how: 'drop' },
+    midnight: { name: 'Midnight cape', r: 3, col: '#2a2a6a', trim: '#c8d4ff', glow: 0.15, design: 'stars', how: 'Defeat Sir Soggington' }, starry: { name: 'Starry night cape', r: 3, col: '#1e2a6a', trim: '#ffd25a', glow: 0.2, design: 'stars', how: 'drop' },
+    constellation: { name: 'Constellation cape', r: 3, col: '#141c4a', trim: '#e8ecff', glow: 0.2, design: 'stars', how: 'drop' },
+    zodiac: { name: 'Zodiac cape', r: 4, col: '#2a1452', trim: '#ffcf4a', glow: 0.25, design: 'zodiac', how: 'drop' },
+    gold: { name: 'Cloth-of-gold cape', r: 4, col: '#e8b030', trim: '#fff0b0', glow: 0.15, design: 'royal', how: 'Reach level 55 (Legend)' }, phoenix: { name: 'Phoenix cape', r: 4, col: '#c8401a', trim: '#ffd84a', glow: 0.3, design: 'flame', how: 'drop' },
+    prism: { name: 'Prism cape', r: 5, col: '#ff6ad5', trim: '#ffffff', glow: 0.3, design: 'prism', how: 'drop' },
+    astral: { name: 'Astral cape', r: 5, col: '#0e0a2a', trim: '#ffe7a0', glow: 0.35, design: 'astral', how: 'drop' },
   },
   aura: {
     leaf: { name: 'Leafy aura', r: 0, col: '#8ad86a', how: 'drop' }, bubble: { name: 'Bubble aura', r: 1, col: '#9ae8ff', how: 'drop' },
@@ -11475,7 +11695,9 @@ function renderBag(el) {
       ${(() => { const oc = COS.outfit[C.eq.outfit || '']; return oc && oc.helm ? `<button id="helmtog" class="helmtog" aria-pressed="${!S.look.helmOff}">${S.look.helmOff ? 'Show helmet' : 'Hide helmet'}</button>` : ''; })()}
       ${outfitOn() ? '<p class="hint">Your outfit is a full look: armour and shield stats still count, they just stay hidden under it.</p>' : ''}`;
     // v79: the list for the slot you picked sits beside the hero (not hidden below), so pets and looks show at once
-    body = `<div class="gearsplit"><div class="gl">${body}</div><div class="gr" id="dlist">${dollList()}</div></div>`;
+    // v90: the stats strip sits above the list on the right, so the whole loadout fits without scrolling
+    { const cut = body.indexOf('<div class="dstats">'), doll = cut > 0 ? body.slice(0, cut) : body, side = cut > 0 ? body.slice(cut) : '';
+      body = `<div class="gearsplit"><div class="gl">${doll}</div><div class="gr"><div class="gtop">${side}</div><div id="dlist">${dollList()}</div></div></div>`; }
   } else if (bagTab === 'items') {
     const keys = bagKeys(), slots = [], cat = bagCatOn;
     const counts = { all: keys.length, spells: Object.keys(spellsOwned()).filter((k) => SPELLS[k] && !SPELLS[k].admin).length };
@@ -12049,7 +12271,7 @@ function makeGagronFriend() {
   npcs.push(gagronFriend);
 }
 
-window.__jq = { toggleFriends, friendAdd, toggleEmotes, doEmote, EMOTES, darkBladeModel, sbSet, sbSpec, get sbG() { return sbG; }, openPerkPick, openAlloc, perksDue, defBlock, magBlock, magDiv, perkOn, statEffect, gapIn, gapOut, dogMe, dogSet, get dogOn() { return dogOn; }, journalTier, petLv, bossFirstWin, SPELL_FX, adminHuman, humanSet, get humanOn() { return humanOn; }, helpedUp, dailyGift, masteryLv, reviveTick, affixFx, partySet, get streak() { return streak; }, get together() { return together; }, dragonAttack, dodgedFx, popLoot, toast, wolfSet, get wolfOn() { return wolfOn; }, set wolfOn(v) { wolfOn = v; }, mobNet, netHeroesTick, esNet, enemyAttackNet, hzNet, bfxNet, pickTarget, heroesNear, get hazards() { return hazards; }, get netDrive() { return netDrive; }, shrinkMe, showStoryIntro, hurtPlayer, koSitOut, wakeUp, showLook, removeThing, giveThing, COS, ITEMS, GEAR, parseGive, chargedAttack, parseAmount, hitPeers, shotHitsPeer, showKeysNote, castSpell, learnSpell, spellCd, SPELLS, goonSneeze, goonDrips, goonFlop, setSlotBox, showSlots, get slotBox() { return slotBox; }, get guide() { return guide; }, bossNet, safeSpot, get PVP_LVL() { return PVP_LVL; }, goldNode, wbInfo, wbTick, get wb() { return wb; }, WB_SPOTS, tradeOpen, tradeNet, offerKey, get trade() { return trade; }, adv(s) { for (let t = 0; t < s; t += 0.05) { for (let i = timers.length - 1; i >= 0; i--) { timers[i].t -= 0.05; if (timers[i].t <= 0) { const f = timers[i].f; timers.splice(i, 1); f(); } } bossFxTick(0.05); } }, get party() { return party; }, BOSS_AI, PHASE_SETUP, get gulped() { return gulped; }, wriggle, toggleBigMap, spawnEnemy, openPathChoice, choosePath, startLanternNight, get lanterns() { return lanterns; }, duelOffer, duelPrize, onNet, chatCommand, canFight, openUpgrade, openBoard, boardToday, queueLetter, makeGagronFriend, net, peerActors, runeTick, bossFx, renderer, scene, openMayor, darkOmen, netWorth, liberateTown, setGolden, goldenCaught, pompArrive, get goldenE() { return goldenE; }, spinWheel, dayTick, get bossIntro() { return bossIntro; }, bossSkip, startBossScene, sailTo, regions, closeSheet, renderHotbar, crew, setCrewMode, TOWNS, liberateTown, chests, openChest, stopRoulette, enemies, startBossIntro, closeDialog, advanceDialog, dash, attackPress, craft, CRAFTS, openCreator, closeCreator, creator, rebuildHero, setZoom: (z) => { zoom = zoomGoal = z; }, hurtEnemy, goThrough, get where() { return where; }, INTERIORS, equipGear, spendPoint, giveHeroXp, heroLvl, stat, maxHp, defDiv, openWeaponShop, openKing, jump, eat, eatBest, openShop, swing, swingTarget, hitNode, projectiles, timers, get S() { return S; }, get player() { return player; }, enemies, nodes, npcs, startTask, doAction, giveXp, save, openSheet, openDialog };
+window.__jq = { ogChars, get ogLook() { return ogLook; }, toggleFriends, friendAdd, toggleEmotes, doEmote, EMOTES, darkBladeModel, sbSet, sbSpec, get sbG() { return sbG; }, openPerkPick, openAlloc, perksDue, defBlock, magBlock, magDiv, perkOn, statEffect, gapIn, gapOut, dogMe, dogSet, get dogOn() { return dogOn; }, journalTier, petLv, bossFirstWin, SPELL_FX, adminHuman, humanSet, get humanOn() { return humanOn; }, helpedUp, dailyGift, masteryLv, reviveTick, affixFx, partySet, get streak() { return streak; }, get together() { return together; }, dragonAttack, dodgedFx, popLoot, toast, wolfSet, get wolfOn() { return wolfOn; }, set wolfOn(v) { wolfOn = v; }, mobNet, netHeroesTick, esNet, enemyAttackNet, hzNet, bfxNet, pickTarget, heroesNear, get hazards() { return hazards; }, get netDrive() { return netDrive; }, shrinkMe, showStoryIntro, hurtPlayer, koSitOut, wakeUp, showLook, removeThing, giveThing, COS, ITEMS, GEAR, parseGive, chargedAttack, parseAmount, hitPeers, shotHitsPeer, showKeysNote, castSpell, learnSpell, spellCd, SPELLS, goonSneeze, goonDrips, goonFlop, setSlotBox, showSlots, get slotBox() { return slotBox; }, get guide() { return guide; }, bossNet, safeSpot, get PVP_LVL() { return PVP_LVL; }, goldNode, wbInfo, wbTick, get wb() { return wb; }, WB_SPOTS, tradeOpen, tradeNet, offerKey, get trade() { return trade; }, adv(s) { for (let t = 0; t < s; t += 0.05) { for (let i = timers.length - 1; i >= 0; i--) { timers[i].t -= 0.05; if (timers[i].t <= 0) { const f = timers[i].f; timers.splice(i, 1); f(); } } bossFxTick(0.05); } }, get party() { return party; }, BOSS_AI, PHASE_SETUP, get gulped() { return gulped; }, wriggle, toggleBigMap, spawnEnemy, openPathChoice, choosePath, startLanternNight, get lanterns() { return lanterns; }, duelOffer, duelPrize, onNet, chatCommand, canFight, openUpgrade, openBoard, boardToday, queueLetter, makeGagronFriend, net, peerActors, runeTick, bossFx, renderer, scene, openMayor, darkOmen, netWorth, liberateTown, setGolden, goldenCaught, pompArrive, get goldenE() { return goldenE; }, spinWheel, dayTick, get bossIntro() { return bossIntro; }, bossSkip, startBossScene, sailTo, regions, closeSheet, renderHotbar, crew, setCrewMode, TOWNS, liberateTown, chests, openChest, stopRoulette, enemies, startBossIntro, closeDialog, advanceDialog, dash, attackPress, craft, CRAFTS, openCreator, closeCreator, creator, rebuildHero, setZoom: (z) => { zoom = zoomGoal = z; }, hurtEnemy, goThrough, get where() { return where; }, INTERIORS, equipGear, spendPoint, giveHeroXp, heroLvl, stat, maxHp, defDiv, openWeaponShop, openKing, jump, eat, eatBest, openShop, swing, swingTarget, hitNode, projectiles, timers, get S() { return S; }, get player() { return player; }, enemies, nodes, npcs, startTask, doAction, giveXp, save, openSheet, openDialog };
 window.addEventListener('error', (e) => { const m = $('loadmsg'); if (m) m.textContent = `Something went wrong: ${e.message}`; });
 main().catch((err) => {
   console.error(err);
