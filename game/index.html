@@ -376,6 +376,12 @@
   @keyframes vighit { 0% { opacity: 0.85; } 100% { opacity: 0; } }
   @keyframes viglow { 0%, 100% { opacity: 0.4; } 50% { opacity: 0.85; } }
   @media (prefers-reduced-motion: reduce) { #vignette.low { animation: none; opacity: 0.35; } }
+  /* v97.1: little number badges on talk-box choices (press 1, 2, 3...) on keyboard computers */
+  @media (pointer: fine) {
+    #dialog:not(.shopmode) .row { counter-reset: dn; }
+    #dialog:not(.shopmode) .row > button { position: relative; }
+    #dialog:not(.shopmode) .row > button::before { counter-increment: dn; content: counter(dn); position: absolute; top: -7px; left: -7px; width: 17px; height: 17px; border-radius: 50%; display: grid; place-items: center; font: 800 10.5px/1 var(--body); color: #fff; background: var(--plum); border: 1.5px solid var(--ink); pointer-events: none; }
+  }
   .float.heart { font-size: 24px; color: #ff7ab0; }
   /* v97.1: pet page */
   .petlist { display: grid; gap: 8px; }

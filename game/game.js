@@ -6859,6 +6859,11 @@ addEventListener('keydown', (e) => {
     keys.add(mk); if (mk !== 'sprint') { cancelTask(); moveTarget = null; }
     return;
   }
+  // v97.1: number keys pick a choice in the talk box (1 for the first button, 2 for the next...)
+  if (!$('dialog').hidden && !$('dialog').classList.contains('shopmode') && !e.repeat) {
+    const m = /^(Digit|Numpad)([1-9])$/.exec(e.code);
+    if (m) { const bs = [...$('dialog').querySelectorAll('.row button')].filter((x) => !x.disabled && x.offsetParent); const b = bs[+m[2] - 1]; if (b) { e.preventDefault(); if (dlg && !dlg.done) advanceDialog(); b.click(); return; } }
+  }
   if (emoteWheelOpen() && !e.repeat) { const m = /^(Digit|Numpad)([1-9])$/.exec(e.code); if (m) { e.preventDefault(); doEmote(+m[2] - 1); return; } if (e.code === 'Escape') { toggleEmotes(false); return; } }
   if (e.repeat && act !== 'interact') return;
   if (act === 'attack') attackPress(true);
