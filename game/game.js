@@ -1714,6 +1714,11 @@ function sbTick(a, dt) {
   for (const [b, p] of h.build) b.position.copy(p);
   for (const [b, x, y] of h.bulk) b.scale.set(x, y, x);
   for (const [b, x, z] of h.shape) b.scale.set(x, 1, z);
+  // v95: in a long robe the steps are a little shorter, so knees and feet stay inside the skirt
+  if (a.sbSpec && a.sbSpec.style === 'robe') {
+    if (!h.thighs) { h.thighs = []; for (const [nm, k] of [['thigh_l', 0.65], ['thigh_r', 0.65], ['calf_l', 0.6], ['calf_r', 0.6]]) { const b = h.root.getObjectByName(nm), r = sbRestRig()[nm]; if (b && r) h.thighs.push([b, r.quaternion.clone(), k]); } }
+    for (const [b, q0, k] of h.thighs) b.quaternion.slerp(q0, k);
+  }
   // v90 (Callum): when standing, walking or running, a sword or axe is held out in front, blade up and forward,
   // and a staff stands upright; in attacks the swing animation takes the blade where it needs to go
   const hr = h.heldR;
@@ -1978,12 +1983,12 @@ function sbDress(a) {
   // (the body's middle sits a touch forward of the hip bone, ZC; garments are a little deeper than wide so legs stay inside)
   const W = 1.02, ZC = 0.01;
   if (robe) {
-    put('pelvis', fem ? sbSkirtGeoF : sbSkirtGeo, top, V(0, W, ZC), E(0, 0, 0), V(1 / hx, 1, 0.86 / hz));
-    put('pelvis', sbRing, trim, V(0, W - 0.935, ZC), E(Math.PI / 2, 0, 0), V(0.338 / hx, 0.338 * 0.86 / hz, 0.13));
+    put('pelvis', fem ? sbSkirtGeoF : sbSkirtGeo, top, V(0, W, ZC), E(0, 0, 0), V(1 / hx, 1, 0.98 / hz));
+    put('pelvis', sbRing, trim, V(0, W - 0.935, ZC), E(Math.PI / 2, 0, 0), V(0.338 / hx, 0.338 * 0.98 / hz, 0.13));
     // a sash knotted at the hip, its two tails hanging down the skirt
     const sash = trim, sa = 0.62;
-    for (const [len, da] of [[0.3, 0], [0.22, 0.2]]) put('pelvis', sbBand, sash, V(Math.sin(sa + da) * 0.205 / hx, W - 0.03 - len / 2, (Math.cos(sa + da) * 0.205 * 0.86 + ZC) / hz), new THREE.Euler(-0.2, sa + da, 0, 'YXZ'), V(0.042, len, 0.01));
-    put('pelvis', sbGem, sash, V(Math.sin(sa) * 0.16 / hx, W + 0.01, (Math.cos(sa) * 0.17 * 0.86 + ZC) / hz), E(0, sa, Math.PI / 4), V(0.03, 0.03, 0.022));
+    for (const [len, da] of [[0.3, 0], [0.22, 0.2]]) put('pelvis', sbBand, sash, V(Math.sin(sa + da) * 0.205 / hx, W - 0.03 - len / 2, (Math.cos(sa + da) * 0.205 * 0.98 + ZC) / hz), new THREE.Euler(-0.2, sa + da, 0, 'YXZ'), V(0.042, len, 0.01));
+    put('pelvis', sbGem, sash, V(Math.sin(sa) * 0.16 / hx, W + 0.01, (Math.cos(sa) * 0.17 * 0.98 + ZC) / hz), E(0, sa, Math.PI / 4), V(0.03, 0.03, 0.022));
   } else {
     const tg = fem ? sbTunicGeoF : sbTunicGeo, hem = fem ? 0.415 : 0.325, hr = fem ? 0.276 : 0.233;
     put('pelvis', tg, top, V(0, W, ZC), E(0, 0, 0), V(1 / hx, 1, 0.86 / hz));
@@ -4125,7 +4130,7 @@ function shimmerTick(a, cos) {
 const ARMOUR_LOOK = {
   ar_leather: { col: '#a8683a', trim: '#6e3f1e', pad: 0.26, belt: true },
   ar_chain: { col: '#c3cedc', trim: '#7d8796', pad: 0.3, belt: true, layers: 2, gorget: true },
-  ar_gold: { col: '#ffcc33', trim: '#c9821c', pad: 0.36, belt: true, layers: 2, gorget: true, gem: '#e0444f', spike: true },
+  ar_gold: { col: '#dca63c', trim: '#a8661a', pad: 0.36, belt: true, layers: 2, gorget: true, gem: '#e0444f', spike: true },
   ar_frost: { col: '#cfefff', trim: '#5aa8d8', pad: 0.38, belt: true, layers: 2, gorget: true, gem: '#7fe8ff', spike: true },
   ar_mire: { col: '#9adf7a', trim: '#3a6a2a', pad: 0.41, belt: true, layers: 3, gorget: true, gem: '#c8ff9a', spike: true, glow: '#1a4a10' },
   ar_sun: { col: '#ffd27a', trim: '#c87a1a', pad: 0.45, belt: true, layers: 3, gorget: true, gem: '#ff6a2a', spike: true, glow: '#6a3a00' },
@@ -11649,7 +11654,7 @@ function setFlair(a, { rank = 0, aura = null, trail = null, hat = null, helmet =
     if (hat && COS.hat[hat] && !helmet && a.headInfo) {
       // hats are modelled on a head of radius 0.5 whose top is at y = 1.12; fit them to this hero's head
       const box = a.headInfo.box, c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3());
-      const k = (sz.x * 0.5 * 1.08) / 0.5, top = c.y + sz.y * 0.49;
+      const k = (sz.x * 0.5 * 1.03) / 0.5, top = c.y + sz.y * 0.37; // v95: sits down on the hair (the v93 head is narrower)
       F.hat = makeHat(hat); F.hat.scale.setScalar(k); F.hat.position.set(c.x, top - 1.12 * k, c.z - sz.z * 0.04);
       a.headInfo.bone.add(F.hat); addInk(F.hat);
     }
