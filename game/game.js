@@ -814,6 +814,7 @@ async function main() {
     if (S.started) { startHero(); if (!S.name && !net.on) openCreator('new'); } else newHero();
     if (net.on) goOnline();
   };
+  $('loadmsg').textContent = 'connecting to the server'; $('ldfill').style.width = '97%';
   if (net.enabled && await resume()) {
     try { const d = await loadCloud(); setSlotBox(d); S = fresh(); net.on = true; } catch (e) { console.warn(e); }
   }

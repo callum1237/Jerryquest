@@ -17,11 +17,15 @@ export const net = {
   onNet: null, // called with (event, payload) for party, duel and other player-to-player messages // called with { id, name, text } for each chat message from another player
 };
 let sb = null, channel = null;
+// never wait forever on the network while the loading screen is up
+const within = (ms, p, what) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(`${what} took too long`)), ms))]);
 
 async function client() {
   if (sb) return sb;
   const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/+esm');
-  sb = createClient(ONLINE.url, ONLINE.key, { auth: { persistSession: true, autoRefreshToken: true } });
+  // v86.1: no cross-tab navigator lock. Safari with many tabs (or a laptop waking from sleep) could leave that lock
+  // held forever, so getSession() never answered and the game sat on 'building the world'.
+  sb = createClient(ONLINE.url, ONLINE.key, { auth: { persistSession: true, autoRefreshToken: true, lock: (name, wait, fn) => fn() } });
   return sb;
 }
 
@@ -39,8 +43,10 @@ export async function resume() {
     clearTimeout(t);
   } catch (e) { console.warn('online: server unreachable, playing offline', e.message); net.enabled = false; return null; }
   try {
-    const c = await client();
-    const { data } = await c.auth.getSession();
+    const c = await within(15000, client(), 'loading the online code');
+    let data = null;
+    // a stuck sign-in check just means you sign in again, never an endless loading screen
+    try { ({ data } = await within(10000, c.auth.getSession(), 'checking your sign-in')); } catch (e) { console.warn('online:', e.message); return null; }
     if (data && data.session) { net.user = userOf(data.session.user); return net.user; }
   } catch (e) { console.warn('online: could not reach the server', e); net.enabled = false; }
   return null;
@@ -112,7 +118,7 @@ export async function adminInbox() {
 
 // ---------- cloud saves ----------
 export async function loadCloud() {
-  const { data, error } = await sb.from('saves').select('data').eq('user_id', net.user.id).maybeSingle();
+  const { data, error } = await within(15000, sb.from('saves').select('data').eq('user_id', net.user.id).maybeSingle(), 'loading your heroes');
   if (error) throw error;
   return data ? data.data : null;
 }
