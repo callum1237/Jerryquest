@@ -2,6 +2,7 @@
 import { THREE, scene, camera, renderer, sun, sky, PRESETS, env, applyPreset, blendPresets, styled, setStyled, stylize, toon, registerMesh,
   loadModel, burst, updateParticles, render, rng, setQuality } from './engine.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import * as ENG from './engine.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { terrainH, buildWorld, buildFlowers, buildMeadow, place, tentAt, S_PROP, S_BUILD, colliders, clouds, dynamic, LAKE, CAMP, MINE, S_NATURE, blocked, isFree, ZONES, WORLD_R, VS, TOWNS, ROADS, townFacing, VALLEY_ARENAS } from './world.js';
 import { LANDS, landPt, VALLEY_DOCK, buildLands, makeSnow, makeEmbers, MAGMA_FX, landRoads, coastOf, SANDS_FX, palmNode, roundNode } from './lands.js';
@@ -1099,7 +1100,7 @@ function partySet(p, why) {
 // picks the action up from there, so nobody can fake one by sending a message.
 // typed amounts: "90k" = 90,000, "2.5m" = 2,500,000, "1b" = a billion; commas and spaces are ignored. NaN if it isn't a number.
 const parseAmount = (t) => { const m = String(t ?? '').replace(/[,\s_]/g, '').toLowerCase().match(/^(\d+(?:\.\d+)?|\.\d+)([kmb])?$/); return m ? Math.floor(parseFloat(m[1]) * ({ k: 1e3, m: 1e6, b: 1e9 }[m[2]] || 1)) : NaN; };
-const ADMIN_HELP = 'Admin: /give [player] thing [amount]. Things: coins, xp (or exp), any item, gear, look or spell by name (like /give prism aura or /give Bob dark blade), or an id like outfit:id, aura:id, hat:id, cape:id, trail:id, spell:id, or "all-looks" (also "all outfits"). /give find skins (or auras, hats, capes, trails, spells, gear, items) lists names; /give find word searches. /kick player (30 seconds). /remove player thing [amount]. /look player shows their hero and bag. /shrink player makes them tiny for 30 seconds. /wolf and /unwolf turn you into a giant wolf and back. /human and /unhuman turn you into your realistic human and back. /dog player turns someone into a realistic dog (/undog player changes them back; /dog on its own does you). /azap and /agust give you Admin Zap and Admin Gust (admin only, no cooldown).';
+const ADMIN_HELP = 'Admin: /give [player] thing [amount]. Things: coins, xp (or exp), any item, gear, look or spell by name (like /give prism aura or /give Bob dark blade), or an id like outfit:id, aura:id, hat:id, cape:id, trail:id, spell:id, or "all-looks" (also "all outfits"). /give find skins (or auras, hats, capes, trails, spells, gear, items) lists names; /give find word searches. /kick player (30 seconds). /remove player thing [amount]. /look player shows their hero and bag. /og switches everyone to the classic look (or back). /shrink player makes them tiny for 30 seconds. /wolf and /unwolf turn you into a giant wolf and back. /human and /unhuman turn you into your realistic human and back. /dog player turns someone into a realistic dog (/undog player changes them back; /dog on its own does you). /azap and /agust give you Admin Zap and Admin Gust (admin only, no cooldown).';
 function giveThing(what, n) {
   if (what === 'coins' || what === 'gold') { S.coins += n; refreshUI(); return `${fmt(n)} coins`; }
   if (what === 'xp' || what === 'exp') { giveHeroXp(n); return `${fmt(n)} hero XP`; }
@@ -1180,6 +1181,21 @@ function parseGive(words) {
   let n = 1; const last = words[words.length - 1];
   if (words.length > 1 && parseAmount(last) > 0) { n = Math.min(1e9, parseAmount(last)); words = words.slice(0, -1); }
   return { ...findThing(words.join(' ')), n, text: words.join(' ') };
+}
+// v90 (Callum): /og switches everyone's game to the classic soft storybook look, and back. The switch is kept
+// in the shared towns table (a row called '_look'), so players who join later get it too.
+let ogOn = false;
+function ogApply(on) {
+  if (on === ogOn) return; ogOn = on;
+  if (typeof ENG.setOG === 'function') { try { ENG.setOG(on); } catch (e) { console.error(e); } }
+  if (S.started) toast(on ? 'The world has gone OG: the classic look is back!' : 'The world is back to its new look.', ICONS.star);
+}
+async function adminOG(rest) {
+  if (!(await isAdmin())) { sys(net.on ? 'Only admins can use that command.' : 'Admin commands need you to be signed in and online.'); return; }
+  const w = (rest[0] || '').toLowerCase(), on = w === 'on' ? true : w === 'off' ? false : !ogOn;
+  await setTown('_look', { lvl: on ? 1 : 0, mayor_id: net.user.id, mayor_name: net.user.name });
+  sendNet('og', { on }); ogApply(on);
+  sys(`OG look ${on ? 'on' : 'off'} for everyone.${typeof ENG.setOG === 'function' ? '' : ' (The classic look itself is still being built, so nothing changes on screen yet.)'} Type /og again to switch.`);
 }
 async function adminGive(rest) {
   if (!(await isAdmin())) { sys(net.on ? 'Only admins can use that command.' : 'Admin commands need you to be signed in and online.'); return; }
@@ -1856,6 +1872,7 @@ function chatCommand(line) {
     learnSpell('azap'); sys('Admin Zap is on your hotbar. No cooldown: go wild.'); toast('You learned Admin Zap!', spellIcon('azap'), true); })(); return; }
   if (/^unwolf$/i.test(cmd)) { adminWolf(false); return; }
   if (/^remove$/i.test(cmd)) { adminRemove(rest); return; }
+  if (/^og$/i.test(cmd)) { adminOG(rest); return; }
   if (/^look$/i.test(cmd)) { adminLook(rest); return; }
   if (/^(who|online)$/i.test(cmd)) {
     if (!net.on) { sys('You are not online.'); return; }
@@ -1952,6 +1969,7 @@ function onNet(ev, m) {
   if (ev === 'bh' || ev === 'bs') { bossNet(ev, m); return; }
   if (ev === 'mh') { mobNet(m); return; }
   if (ev === 'es') { esNet(m); return; }
+  if (ev === 'og') { ogApply(!!m.on); return; }
   if (ev === 'ann') { const p = net.peers.get(from); annLine((p && p.name) || 'A hero', String(m.t || 'a boss').slice(0, 40), Array.isArray(m.h) ? m.h.map((x) => String(x).slice(0, 16)).slice(0, 5) : []); return; }
   if (ev === 'ea') { enemyAttackNet(m); return; }
   if (ev === 'hz') { hzNet(m); return; }
@@ -10126,6 +10144,7 @@ function liberateTown(T, quiet = false, remote = false) {
 }
 function townTick() { mayorTick(); }
 function syncTowns() {
+  { const lk = net.towns.get('_look'); ogApply(!!(lk && lk.lvl === 1)); }
   if (!player) return;
   for (const T of TOWNS) {
     const r = net.towns.get(T.id), mine = townMine(T.id);
