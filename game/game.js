@@ -161,7 +161,7 @@ const WEAPONS = {
   my_dawn: { type: 'ranged', name: 'Dawnbreaker', dmg: 46, reach: 20, cd: 0.55, price: 0, unique: true, mythic: true, model: 'crossbow_2handed', tint: '#fff6d0' },
   // the Dark Blade: sold by the Chapter 1 smith for 250,000 gold (Callum, Nov 24). The best and fastest sword in the game,
   // shorter and thicker in dark steel with a normal slash (v76).
-  my_dark: { type: 'melee', name: 'Dark Blade', dmg: 100, reach: 4.6, cd: 0.5, price: 250000, mythic: true, model: 'sword_2handed_color', tint: '#3c424a', big: 1.25, custom: 'darkblade' },
+  my_dark: { type: 'melee', name: 'Dark Blade', dmg: 100, reach: 4.6, cd: 0.5, price: 250000, mythic: true, model: 'sword_2handed_color', tint: '#3c424a', big: 1.1, custom: 'darkblade' },
   a_rattle: { type: 'ranged', name: "Rattlebones' Repeater", dmg: 12, reach: 14, cd: 0.55, price: 0, unique: true, model: 'crossbow_2handed', tint: '#9effa8' },
 };
 // Shields and armour add Defense on top of your Defense points.
@@ -4958,7 +4958,7 @@ function openSheet(mode) {
   if (mode === 'skills') mode = 'card'; // the hero sheet now lives on the hero card
   if (mode === 'craft') return; // crafting is switched off for now
   if (sheetMode === mode && !$('sheet').hidden) { closeSheet(); return; }
-  sheetMode = mode; $('sheet').hidden = false; renderSheet(); document.body.classList.add('sheet-open'); document.body.classList.toggle('sheet-bag', mode === 'bag');
+  sheetMode = mode; bagScrollTab = null; $('sheet').hidden = false; renderSheet(); document.body.classList.add('sheet-open'); document.body.classList.toggle('sheet-bag', mode === 'bag');
   for (const m of ['skills', 'bag', 'quests', 'craft', 'crew', 'look', 'opts']) $(`b-${m}`).setAttribute('aria-pressed', String(m === mode || (m === 'skills' && mode === 'card')));
 }
 function closeSheet() { document.body.classList.remove('sheet-open', 'sheet-bag'); $('sheet').hidden = true; sheetMode = null; for (const m of ['skills', 'bag', 'quests', 'craft', 'crew', 'look', 'opts']) $(`b-${m}`).setAttribute('aria-pressed', 'false'); }
@@ -8536,7 +8536,8 @@ function gfxTick(rawDt) {
   if (fpsT < 4) return;
   const fps = fpsN / fpsT; fpsT = 0; fpsN = 0;
   // two slow checks in a row (8 seconds under 40 frames a second) steps the graphics down one level
-  if (fps < 40) fpsSlow++; else fpsSlow = 0;
+  // (a really slow check, under 30, steps down straight away)
+  if (fps < 40) fpsSlow += fps < 30 ? 2 : 1; else fpsSlow = 0;
   if (fpsSlow >= 2) {
     fpsSlow = 0; const next = gfxLevel === 'high' ? 'medium' : 'low'; gfxApply(next);
     try { localStorage.setItem(GFX_KEY + '-auto', next); } catch (e) { /* ignore */ }
@@ -10717,7 +10718,11 @@ addEventListener('pointercancel', (e) => { if (drag && drag.on) dragEnd(e); else
 // a drag shouldn't also count as a click on what you dropped it on
 addEventListener('click', (e) => { if (performance.now() - dragJustEnded < 250) { e.stopPropagation(); e.preventDefault(); } }, true);
 
+let bagScrollTab = null;
 function renderBag(el) {
+  // v86.4: picking an item redraws the bag; keep the scroll where it was (it used to jump back to the top)
+  const keepScroll = bagScrollTab === bagTab, oldBody = el.querySelector('.bagbody'), sTop = el.scrollTop, bTop = oldBody ? oldBody.scrollTop : 0;
+  bagScrollTab = bagTab;
   const tabs = { gear: 'Gear', items: 'Bag', style: 'Looks & titles' };
   let body = '';
   if (bagTab === 'gear') {
@@ -10775,6 +10780,7 @@ function renderBag(el) {
       <p class="hint">Ranks: ${RANKS.map((r) => `<b style="color:${r.col}">${r.name}</b> (${r.min})`).join(' · ')}. Every rank gives +5% damage and health, a bigger aura and flashier charged attacks.</p>`;
   }
   el.innerHTML = `<h3>Inventory <small>${fmt(S.coins)} coins${S.bank ? ` · ${fmt(S.bank)} banked` : ''}</small></h3><div class="bagtabs">${Object.entries(tabs).map(([k, n]) => `<button data-btab="${k}" aria-pressed="${bagTab === k}">${n}</button>`).join('')}</div><div class="bagbody">${body}</div>${sheetHotbar()}`;
+  if (keepScroll) { el.scrollTop = sTop; const nb = el.querySelector('.bagbody'); if (nb) nb.scrollTop = bTop; }
   previewMount();
   el.querySelectorAll('[data-btab]').forEach((b) => { b.onclick = () => { bagTab = b.dataset.btab; renderSheet(); const sh = $('sheet'); if (sh) sh.scrollTop = 0; el.querySelectorAll('.bagbody, .bagsplit, #dlist').forEach((x) => { x.scrollTop = 0; }); }; });
   el.querySelectorAll('[data-dslot]').forEach((b) => { b.onclick = () => { dollSlot = b.dataset.dslot; bagTab = 'gear'; dollJustPicked = true; renderSheet(); }; });

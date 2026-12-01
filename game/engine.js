@@ -470,6 +470,8 @@ export function render() {
   if (!styled.on) { renderer.setRenderTarget(null); renderer.render(scene, camera); renderer.shadowMap.autoUpdate = true; return; }
   renderer.setRenderTarget(RT.color);
   renderer.render(scene, camera);
+  // v86.4 speed: every object's position was worked out again for each of the three passes; once a frame is enough
+  scene.matrixWorldAutoUpdate = false;
   sky.visible = false;
   const fog = scene.fog; scene.fog = null;
   scene.overrideMaterial = normalMat;
@@ -486,7 +488,7 @@ export function render() {
   FOLIAGE.normalPass.value = 0;
   renderer.shadowMap.autoUpdate = true;
   renderer.setClearColor(0x000000, 1);
-  scene.overrideMaterial = null; scene.fog = fog; sky.visible = true;
+  scene.overrideMaterial = null; scene.fog = fog; sky.visible = true; scene.matrixWorldAutoUpdate = true;
   showLayers();
   const u = postMat.uniforms;
   if (!noPlants) glowPass(postCam); // (Low graphics skips the glow)
