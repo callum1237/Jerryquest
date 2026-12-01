@@ -175,7 +175,7 @@ export async function connect(profile) {
   net.on = true;
   me = profile;
   await pollTowns();
-  setInterval(pollTowns, 20000);
+  setInterval(() => { if (!document.hidden) pollTowns(); }, 20000); // v93: no need to ask while the tab is hidden
   channel = sb.channel('world', { config: { presence: { key: net.user.id }, broadcast: { self: false } } });
   channel.on('broadcast', { event: 'p' }, ({ payload: p }) => {
     const peer = net.peers.get(p.id);
