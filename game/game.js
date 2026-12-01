@@ -1555,7 +1555,7 @@ async function adminHuman(on) {
 // It is painted in flat outfit colours by which bone each part follows (skin, gloves, boots, legs, sleeves, top)
 // and dressed with simple clean pieces: flared robes with a trim hem, tunics, tall boots, belts, small neat pads.
 let sbG = null, sbKkRest = null, sbRest = null, sbDt = 0.016;
-const SB_SCALE = 2.0, SB_HEADK = 0.94, SB_UP = -0.105;
+const SB_SCALE = 2.0, SB_HEADK = 0.94, SB_UP = 0.02;
 const sbRegion = (n) => /^(head|neck)/.test(n) ? 0 : /^(hand|index|middle|pinky|ring|thumb)/.test(n) ? 1 : /^(foot|ball)/.test(n) ? 2 : /^calf/.test(n) ? 3 : /^thigh/.test(n) ? 4 : /^(lowerarm)/.test(n) ? 5 : 6;
 function sbPaint(h, cols, glow = 0) {
   const C = cols.map((c) => new THREE.Color(c));
@@ -1575,6 +1575,12 @@ function sbPaint(h, cols, glow = 0) {
         let best = 0, bw = -1; for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k); if (w > bw) { bw = w; best = si.getComponent(i, k); } }
         reg[i] = sbRegion(o.skeleton.bones[best].name);
       }
+      // v97: only the upper neck is skin; its base belongs to the shirt, so the skin no longer fades down onto the
+      // chest in a pale diamond under the head
+      { const pa = g.attributes.position; let lo = 1e9, hi = -1e9; const nk = [];
+        for (let i = 0; i < si.count; i++) { let best = 0, bw = -1; for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k); if (w > bw) { bw = w; best = si.getComponent(i, k); } }
+          if (/^neck/.test(o.skeleton.bones[best].name)) { const y = pa.getY(i); nk.push([i, y]); lo = Math.min(lo, y); hi = Math.max(hi, y); } }
+        for (const [i, y] of nk) if (y < lo + (hi - lo) * 0.5) reg[i] = 6; }
       g.userData.sbReg = reg;
     }
     const reg = g.userData.sbReg;
@@ -1590,7 +1596,7 @@ function sbPaint(h, cols, glow = 0) {
     const col = new Float32Array(reg.length * 3), cloth = new Float32Array(reg.length);
     for (let i = 0; i < reg.length; i++) {
       const c = C[reg[i]], isSkin = c.equals(skinC); cloth[i] = isSkin ? 0 : 1;
-      const k = seam[i] && !isSkin ? 0.74 : 1;
+      const k = seam[i] && !isSkin ? 0.74 : reg[i] === 0 ? 0.84 : 1; // (the neck sits in the head's shadow)
       col[i * 3] = c.r * k; col[i * 3 + 1] = c.g * k; col[i * 3 + 2] = c.b * k;
     }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
@@ -3280,8 +3286,9 @@ function hairGroup(style, len = 'short', hairMats = HERO_HAIR) {
     r *= 1.45; h *= 1.08; out *= 1.05; // v88.2: chunkier clumps that overlap
     const k = `${r}|${h}`; if (!lockGeos[k]) {
       // v88.2: smoother locks that curl out a little at the tip, like painted storybook hair
-      const cg = new THREE.ConeGeometry(r, h, 12, 4).rotateX(Math.PI).translate(0, -h / 2, 0), cp = cg.attributes.position;
-      for (let i = 0; i < cp.count; i++) { const t = -cp.getY(i) / h; cp.setZ(i, cp.getZ(i) + 0.14 * h * t * t); }
+      // v97: rounded locks: full near the root, gently tapering to a soft rounded tip (not a sharp paper point)
+      const cg = new THREE.CylinderGeometry(r, r * 0.34, h, 12, 6).rotateX(Math.PI).translate(0, -h / 2, 0), cp = cg.attributes.position;
+      for (let i = 0; i < cp.count; i++) { const t = -cp.getY(i) / h, bul = 1 + Math.sin(t * Math.PI) * 0.18 - Math.pow(Math.max(0, t - 0.82) / 0.18, 2) * 0.55; cp.setX(i, cp.getX(i) * bul); cp.setZ(i, cp.getZ(i) * bul + 0.14 * h * t * t); }
       cg.computeVertexNormals(); lockGeos[k] = cg;
     }
     const holder = new THREE.Group();
@@ -3295,15 +3302,20 @@ function hairGroup(style, len = 'short', hairMats = HERO_HAIR) {
   const shell = (front = 0.42, side = -0.05, back = -0.78) => {
     const k = `${front}|${side}|${back}`;
     if (!shellGeos[k]) {
-      const src = new THREE.SphereGeometry(1, 48, 32), p = src.attributes.position;
+      const src = new THREE.SphereGeometry(1, 64, 40), p = src.attributes.position;
       for (let i = 0; i < p.count; i++) {
         const x = p.getX(i), y = p.getY(i), z = p.getZ(i), hz = Math.hypot(x, z);
         const f = hz > 1e-4 ? z / hz : 0; // +1 front, -1 back
         const az = Math.atan2(x, z);
         // v88.2: a scalloped hairline (little points of hair, not a straight cut) and soft clumps round the head
-        const hl = (f > 0 ? THREE.MathUtils.lerp(side, front, Math.pow(f, 1.6)) : THREE.MathUtils.lerp(side, back, Math.pow(-f, 0.8))) - Math.max(0, Math.sin(az * 11)) * 0.07;
+        const hl = (f > 0 ? THREE.MathUtils.lerp(side, front, Math.pow(f, 1.6)) : THREE.MathUtils.lerp(side, back, Math.pow(-f, 0.8))) - Math.sqrt(Math.abs(Math.sin(az * 8))) * 0.07; // v97: soft rounded lobes of hair at the hairline, not sharp teeth
         if (y < hl) { const r = Math.sqrt(Math.max(0, 1 - hl * hl)); p.setXYZ(i, hz > 1e-4 ? (x / hz) * r : 0, hl, hz > 1e-4 ? (z / hz) * r : 0); }
-        else if (y < 0.85) { const k = 1 + Math.sin(az * 26) * 0.012 * (0.85 - y); p.setXYZ(i, x * k, y, z * k); }
+        else if (y < 0.97) {
+          // v97: strands: soft ridges that sweep down from the crown and twist a little, so the shell reads as combed
+          // hair rather than a smooth cap (stronger at the back and sides, faint on top)
+          const sw = az * 9 + (0.97 - y) * 2.4, rid = Math.pow(1 - Math.abs(Math.sin(sw)), 3), fine = Math.sin(az * 31 + y * 5);
+          const k = 1 + (rid * 0.07 + fine * 0.01) * Math.min(1, (0.97 - y) * 1.6); p.setXYZ(i, x * k, y, z * k);
+        }
       }
       src.computeVertexNormals(); shellGeos[k] = src;
     }
@@ -3314,7 +3326,7 @@ function hairGroup(style, len = 'short', hairMats = HERO_HAIR) {
     if (kind === 'side') { for (let i = -3; i <= 3; i++) lock(i * 0.2, 0.8, 0.3 - Math.abs(i + 1) * 0.02, 0.16, 0.04, -0.35, 0.45); return; }
     if (kind === 'centre') { for (const i of [-3, -2, -1, 1, 2, 3]) lock(i * 0.2, 0.8, 0.3, 0.16, 0.04, Math.sign(i) * 0.3, 0.45); return; }
     if (kind === 'spiky') { for (let i = -3; i <= 3; i++) lock(i * 0.19, 0.82, 0.34 - (i % 2 ? 0.08 : 0), 0.15, 0.08, i * 0.12, 0.5); return; }
-    if (kind === 'swept') { for (let i = -3; i <= 3; i++) lock(i * 0.2 - 0.1, 0.84, 0.32 + (i > 0 ? 0.08 : 0), 0.17, 0.05, -0.7, 0.45); return; }
+    if (kind === 'swept') { for (let i = -3; i <= 2; i++) lock(i * 0.18 - 0.12, 0.84, 0.3 + (i > 0 ? 0.05 : 0), 0.15, -0.02, -0.3, 0.4, 0.96); return; } // v97: lies on the head, not a visor
   };
   const sidelocks = (h = 0.6) => { for (const s of [-1, 1]) lock(s * 1.0, 0.2, h, 0.12, 0.0, 0, 0.85, 1.03); };
   const LEN = { short: 0, chin: 0.28, shoulder: 0.55, long: 0.95, vlong: 1.4 }[len] || 0;
@@ -3335,7 +3347,7 @@ function hairGroup(style, len = 'short', hairMats = HERO_HAIR) {
     const sp = [[0.25, 1.05, 0.42], [-0.3, 1.05, 0.4], [1.0, 0.8, 0.38], [-1.0, 0.8, 0.38], [2.2, 0.6, 0.45], [-2.2, 0.6, 0.45], [Math.PI, 0.6, 0.5], [1.6, 0.45, 0.32], [-1.6, 0.45, 0.32]];
     for (const [az, el, h] of sp) lock(az, el, h, 0.17, 2.45 - el, 0, 0.7, 0.92);
   }
-  if (style === 'swept') { shell(0.38); bangs('swept'); lock(-0.8, 0.4, 0.42, 0.12, 0.05, -0.2, 0.6); }
+  if (style === 'swept') { shell(0.38); bangs('swept'); }
   if (style === 'bun') { shell(0.48, -0.05, -0.7); bangs('centre'); add(new THREE.SphereGeometry(0.25, 16, 12), HC.x, HC.y + HR.y * 0.95, HC.z - HR.z * 0.55); }
   if (style === 'long') {
     shell(0.45, -0.05, -0.72); bangs('centre');
@@ -3584,10 +3596,10 @@ const headGeo = (() => {
     // the lower face: longer, tapering to a defined jaw and a narrow, slightly squared chin
     if (v.y < 0) {
       const k = -v.y;
-      v.x *= 1 - 0.16 * Math.pow(k, 1.4) - 0.26 * Math.pow(k, 4);
-      v.z *= 1 - 0.08 * k * k;
-      if (v.z > 0) v.z += 0.08 * k * k * v.z;
-      v.y *= 1.16 + 0.34 * k * k;
+      // v97: a rounder U-shaped jaw (not a V), the chin tucked under rather than jutting forward
+      v.x *= 1 - 0.07 * Math.pow(k, 1.2) - 0.3 * Math.pow(k, 6);
+      v.z *= 1 - 0.14 * k * k;
+      v.y *= 1.12 + 0.22 * k * k;
     } else v.y *= 0.97;
     if (v.z < 0) v.z *= 0.92;
     // cheekbones just under and outside the eyes, a soft hollow below them
@@ -3601,7 +3613,7 @@ const headGeo = (() => {
       dz += bump(ax, y0, 0.4, 0.14, 0.2, 0.06) * 0.03;           // brow ridge
       dz -= bump(ax, y0, 0.44, -0.06, 0.13, 0.08) * 0.03;         // eye sockets
       dz += bump(x0, y0, 0, -0.62, 0.11, 0.05) * 0.02;            // lips
-      dz += bump(x0, y0, 0, -0.84, 0.13, 0.08) * 0.025;           // chin
+      dz += bump(x0, y0, 0, -0.84, 0.16, 0.08) * 0.012;           // chin
       v.z += dz * f;
     }
     p.setXYZ(i, v.x, v.y, v.z);
@@ -3611,7 +3623,7 @@ const headGeo = (() => {
 })();
 const earGeo = new THREE.ConeGeometry(0.13, 0.5, 10);
 const humanEarGeo = new THREE.SphereGeometry(1, 12, 10);
-const FW = 1024, FH = 512, FX = 256, EY = 268, ESEP = 76, EYE_K = 1.12; // v88: smaller storybook eyes (were big anime eyes, 1.32)
+const FW = 1024, FH = 512, FX = 256, EY = 268, ESEP = 70, EYE_K = 0.96; // v88: smaller storybook eyes (were big anime eyes, 1.32)
 function shade(hex, k) { return `#${new THREE.Color(hex).multiplyScalar(k).getHexString()}`; }
 // Lighter/darker sliders: -1 is much darker, +1 much lighter, 0 is the swatch colour.
 const _tc = new THREE.Color(), _tw = new THREE.Color('#ffffff'), _tk = new THREE.Color('#1c1216');
@@ -3678,8 +3690,8 @@ function drawEye(g, x, y, side, L, state) {
     // upper lash line: thin at the inner corner, heavy over the iris, a small wing at the outer corner
     g.fillStyle = ink; g.beginPath();
     g.moveTo(-37, 6); g.bezierCurveTo(-22, -25, 18, -31, 41, -7);
-    g.lineTo(female ? 52 : 47, female ? -15 : -11); g.lineTo(39, -1);
-    g.bezierCurveTo(16, -22, -20, -17, -37, 6); g.closePath(); g.fill();
+    g.lineTo(female ? 54 : 49, female ? -16 : -12); g.lineTo(39, 2);
+    g.bezierCurveTo(16, -17, -20, -12, -37, 8); // v97: a heavier lash line g.closePath(); g.fill();
     if (female) { g.strokeStyle = ink; g.lineWidth = 3; g.beginPath(); g.moveTo(34, -14); g.lineTo(44, -26); g.moveTo(24, -20); g.lineTo(31, -33); g.moveTo(13, -23); g.lineTo(17, -35); g.stroke(); }
     // lower lid: a soft line on the outer half and a tiny pink inner corner
     g.strokeStyle = shade(skin, 0.55); g.lineWidth = 2.4; g.beginPath(); g.moveTo(-18, 17); g.bezierCurveTo(2, 22, 24, 14, 38, -2); g.stroke();
@@ -3733,7 +3745,7 @@ function drawBrow(g, x, y, side, L) {
     g.stroke(); g.restore(); return;
   }
   // v90: a painted, tapered brow: full at the inner end, arching up, thinning to a fine tail
-  const t = female ? 0.7 : 1, lift = female ? -6 : 0;
+  const t = female ? 0.95 : 1.35, lift = female ? -6 : 0; // v97: fuller brows
   g.fillStyle = shade(hc, 0.58); g.beginPath();
   g.moveTo(-30, 6 * t + 4); g.bezierCurveTo(-14, -8 * t + lift, 14, -16 + lift, 40, -4 + lift * 0.5);
   g.bezierCurveTo(16, -9 + lift, -10, -2 + lift, -28, 13 * t + 4); g.closePath(); g.fill();
@@ -3804,7 +3816,7 @@ function paintFace(g, L, state) {
   for (const sx of [-1, 1]) { const rg = g.createRadialGradient(FX + sx * 120, EY + 86, 4, FX + sx * 120, EY + 86, 60); rg.addColorStop(0, 'rgba(120,55,40,0.14)'); rg.addColorStop(1, 'rgba(120,55,40,0)'); g.fillStyle = rg; g.fillRect(FX + sx * 120 - 64, EY + 22, 128, 128); }
   for (const [x, y, r, a] of [[FX, EY - 100, 70, 0.14], [FX, EY + 150, 26, 0.16], [FX + 58, EY + 32, 26, 0.1], [FX - 58, EY + 32, 26, 0.1]]) { const rg = g.createRadialGradient(x, y, 2, x, y, r); rg.addColorStop(0, `rgba(255,246,236,${a})`); rg.addColorStop(1, 'rgba(255,246,236,0)'); g.fillStyle = rg; g.fillRect(x - r, y - r, r * 2, r * 2); }
   for (const s of [-1, 1]) { drawEye(g, FX + s * ESEP, EY, s, L, state); drawBrow(g, FX + s * (ESEP - 4), EY - 62, s, L); }
-  drawMouth(g, FX, EY + 90, L, state);
+  drawMouth(g, FX, EY + 82, L, state);
   if (L.mark === 'freckles') { g.fillStyle = shade(skin, 0.58); for (const [dx, dy] of [[-120, 44], [-104, 56], [-92, 42], [-112, 66], [92, 42], [104, 56], [120, 44], [112, 66], [-12, 40], [14, 40], [-128, 60], [128, 60], [-98, 72], [98, 72]]) { g.beginPath(); g.arc(FX + dx, EY + dy, 4.6, 0, Math.PI * 2); g.fill(); } }
   if (L.mark === 'scar') { g.strokeStyle = shade(skin, 0.62); g.lineWidth = 6; g.lineCap = 'round'; g.beginPath(); g.moveTo(FX - 44, EY + 18); g.lineTo(FX + 36, EY + 58); g.stroke(); g.strokeStyle = '#ffd9cc'; g.lineWidth = 2; g.stroke(); }
   if (L.mark === 'paint') { g.fillStyle = '#d9483b'; for (const s of [-1, 1]) for (let i = 0; i < 2; i++) { g.beginPath(); g.moveTo(FX + s * 54, EY + 44 + i * 14); g.lineTo(FX + s * 112, EY + 36 + i * 14); g.lineTo(FX + s * 110, EY + 44 + i * 14); g.lineTo(FX + s * 56, EY + 52 + i * 14); g.closePath(); g.fill(); } }
@@ -3940,13 +3952,13 @@ function buildFace(a = player, L = S.look) {
   for (const sx of [-1, 1]) {
     const e = new THREE.Mesh(L.ears === 'elf' ? earGeo : humanEarGeo); registerMesh(e, skinMat); e.castShadow = true;
     if (L.ears === 'elf') { e.position.set(sx * (rx + 0.1), c.y - ry * 0.02, c.z - rz * 0.08); e.rotation.set(-0.3, 0, -sx * 1.12); e.scale.set(1, 1, 0.6); }
-    else { e.position.set(sx * rx * 0.97, c.y - ry * 0.08, c.z - rz * 0.06); e.scale.set(rx * 0.13, ry * 0.2, rz * 0.15); }
+    else { e.position.set(sx * rx * 0.88, c.y - ry * 0.24, c.z - rz * 0.08); e.scale.set(rx * 0.09, ry * 0.24, rz * 0.17); e.rotation.set(0, sx * 0.35, sx * 0.12); } // v97: flatter, taller ears
     e.visible = !L.hat; // a helmet covers the ears; otherwise they poke through its sides
     fg.add(e);
   }
   // the face group grows with the head bone, so shrink the neck by the head size or it pokes out of the collar
   const hsz = HEAD_SIZES[L.head] ? HEAD_SIZES[L.head][1] : 1.17, nk = 1.4 / hsz;
-  const neck = new THREE.Mesh(neckGeo); registerMesh(neck, skinMat); neck.position.set(c.x, c.y - ry * (0.78 + 0.12 * nk), c.z - rz * 0.05); neck.scale.set(rx * 0.42 * Math.min(1, nk * 1.1), ry * 0.45 * nk, rz * 0.42 * Math.min(1, nk * 1.1)); fg.add(neck);
+  const neck = new THREE.Mesh(neckGeo); registerMesh(neck, toon(shade(skinOf(L), 0.84))); neck.position.set(c.x, c.y - ry * (1.12 + 0.12 * nk), c.z - rz * 0.12); neck.scale.set(rx * 0.3 * Math.min(1, nk * 1.1), ry * 0.7 * nk, rz * 0.3 * Math.min(1, nk * 1.1)); fg.add(neck); // v97: a visible neck under the longer jaw, a shade darker (it sits in the chin's shadow)
   // lift the knight helmet so its visor clears the big eyes and the chin guard stops hanging over the chest
   a.root.traverse((o) => {
     if (o.name !== 'Knight_Helmet') return;
