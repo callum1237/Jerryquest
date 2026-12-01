@@ -8,6 +8,7 @@ import { terrainH, buildWorld, buildFlowers, buildMeadow, place, tentAt, S_PROP,
 import { LANDS, landPt, VALLEY_DOCK, buildLands, makeSnow, makeEmbers, MAGMA_FX, landRoads, coastOf, SANDS_FX, palmNode, roundNode } from './lands.js';
 import { ICONS } from './icons.js';
 import { HUMAN_ALIAS, HUMAN_LOOPS, makeHumanHair } from './human.js';
+import { EMOTE_MOVES, EMOTE_STOCK, buildEmoteClips } from './emotes.js';
 import { buildInteriors, INTERIORS, lavaPools, CAVE } from './interiors.js';
 import { unlockAudio, playMusic, sfx, setVolumes, fxMute } from './audio.js';
 import { net, resume, signIn, signOut, loadCloud, cloudSave, flushSave, refreshBoard, setTown, connect, updateProfile, sendPos, sendChat, cleanChat, sendNet, isAdmin, adminSend, adminInbox, adminFindPlayer } from './online.js';
@@ -801,6 +802,7 @@ async function main() {
   const loaded = await Promise.all(FILES.map((f) => loadModel(f).then((g) => { $('loadmsg').textContent = `${++n} of ${FILES.length} models`; $('ldfill').style.width = `${8 + 80 * n / FILES.length}%`; return g; })));
   FILES.forEach((f, i) => { G[f] = loaded[i]; });
   sbG = humanG = G.human; // v88 storybook bodies (also the /human body)
+  setupEmotes();
   $('loadmsg').textContent = 'building the world'; $('ldfill').style.width = '94%'; await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
   for (const c of G.world.scene.children) lib[c.name] = c;
   for (const c of G.nature.scene.children) lib[c.name] = c; // v81 painted nature kit
@@ -10469,24 +10471,43 @@ function tagHp(tag, h) {
 
 // ---------- emotes ----------
 // Press N for the wheel, then 1-9 or click. Your hero acts it out with a big face and a pop-up bubble.
-const EMOTES = [
-  { name: 'Wave', icon: '👋', anim: 'Interact', face: 'talk', say: 'Hi!' },
-  { name: 'Cheer', icon: '🎉', anim: 'Cheer', face: 'blink', say: 'Woo!' },
-  { name: 'Laugh', icon: '😆', anim: 'Cheer', speed: 1.7, face: 'blink', say: 'Ha ha!' },
-  { name: 'Angry', icon: '💢', anim: 'Unarmed_Melee_Attack_Kick', face: 'hurt', say: 'Grr!' },
-  { name: 'Sad', icon: '😢', anim: 'Sit_Floor_Idle', loop: true, face: 'hurt', say: 'Aww...' },
-  { name: 'Love', icon: '💖', anim: 'Spellcasting', face: 'blink', say: '' },
-  { name: 'Shock', icon: '❗', anim: 'Hit_A', face: 'hurt', say: 'Eek!' },
-  { name: 'Sleep', icon: '💤', anim: 'Lie_Idle', loop: true, face: 'blink', say: 'Zzz' },
-  { name: 'Taunt', icon: '😜', anim: 'Use_Item', speed: 1.4, face: 'talk', say: 'Nyah!' },
-];
+// v91 (Callum: better emotes, more body language, funny dances, a better menu): full-body moves for the storybook
+// body, built in code (emotes.js) plus the stock ones the human model has. Each emote is a clip called Emote_<key>:
+// the human body plays our move, and the KayKit body (seen on /og) plays a similar stock move, timed to match.
+const EMOTE_SAY = { 'em-bow': 'At your service!', 'em-salute': 'Sir, yes sir!', 'em-laugh': 'Ha ha ha!', 'em-shrug': 'Eh?', 'em-facepalm': 'Oh no...', 'em-angry': 'Hmph!', 'em-sad': 'Aww...', 'em-flex': 'Look at these!', 'em-jig': 'Hey ho!', 'em-noodle': 'Wiggle!', 'em-robot': 'Beep boop.', 'em-chicken': 'Bawk bawk!', 'em-disco': 'Oh yeah!', 'em-wave-dance': 'Woooo!', greeting: 'Hi!', victory: 'Woo!', 'sit-ground-idle': '', sleeping: 'Zzz', 'power-up': '' };
+const EMOTE_FACE = { 'em-laugh': 'blink', 'em-facepalm': 'hurt', 'em-angry': 'hurt', 'em-sad': 'hurt', 'em-shrug': 'talk', 'em-salute': 'talk', 'em-bow': 'blink', greeting: 'talk', sleeping: 'blink' };
+const EMOTE_KK = { 'em-bow': 'Interact', 'em-salute': 'Interact', 'em-laugh': 'Cheer', 'em-shrug': 'Interact', 'em-facepalm': 'Hit_A', 'em-angry': 'Unarmed_Melee_Attack_Kick', 'em-sad': 'Sit_Floor_Idle', 'em-flex': 'Cheer', 'em-jig': 'Cheer', 'em-noodle': 'Cheer', 'em-robot': 'Cheer', 'em-chicken': 'Cheer', 'em-disco': 'Cheer', 'em-wave-dance': 'Cheer' };
+const EMOTE_GROUPS = ['Hello', 'Feelings', 'Dances', 'Chill'];
+const EMOTES = [...EMOTE_STOCK.map((m) => ({ ...m, dur: 0 })), ...EMOTE_MOVES.map((m) => ({ key: m.key, name: m.name, icon: m.icon, group: m.group, loop: !!m.loop, dur: m.dur, kk: EMOTE_KK[m.key] || 'Cheer' }))]
+  .map((m) => ({ ...m, anim: `Emote_${m.key}`, say: EMOTE_SAY[m.key] ?? '', face: EMOTE_FACE[m.key] || 'blink' }))
+  .sort((a, b) => EMOTE_GROUPS.indexOf(a.group) - EMOTE_GROUPS.indexOf(b.group));
+function setupEmotes() {
+  try {
+    for (const c of buildEmoteClips(THREE, SkeletonUtils, G.human)) G.human.animations.push(c);
+  } catch (e) { console.error('emotes', e); }
+  const hc = new Set(G.human.animations.map((c) => c.name));
+  for (const m of EMOTES) {
+    if (!hc.has(m.key)) continue;
+    HUMAN_ALIAS[m.anim] = m.key; if (m.loop) HUMAN_LOOPS.add(m.key);
+    const hd = G.human.animations.find((c) => c.name === m.key).duration;
+    // every KayKit body gets a stock move under the emote's name, stretched to the same length
+    for (const f of ['knight', 'heroine', 'mage', 'archer', 'barbarian', 'skel_warrior', 'skel_minion', 'skel_mage']) {
+      const g = G[f]; if (!g || g.animations.some((c) => c.name === m.anim)) continue;
+      const base = g.animations.find((c) => c.name === m.kk) || g.animations.find((c) => c.name === 'Cheer') || g.animations.find((c) => c.name === 'Idle');
+      if (!base) continue;
+      const c = base.clone(); c.name = m.anim;
+      if (!m.loop && hd > 0 && c.duration > 0) { const k = hd / c.duration; for (const t of c.tracks) t.scale(k); c.duration = hd; }
+      g.animations.push(c);
+    }
+  }
+}
 let emoteEl = null, emoteBubble = null;
 const emoteWheelOpen = () => !!(emoteEl && !emoteEl.hidden);
 function toggleEmotes(force) {
   if (!emoteEl) {
     emoteEl = document.createElement('div'); emoteEl.id = 'emotewheel'; emoteEl.hidden = true;
-    emoteEl.innerHTML = `<div class="ew-ring">${EMOTES.map((m, i) => { const a = (i / EMOTES.length) * Math.PI * 2 - Math.PI / 2; return `<button data-i="${i}" style="left:calc(50% + ${Math.cos(a) * 112}px);top:calc(50% + ${Math.sin(a) * 112}px)" aria-label="${m.name} (${i + 1})"><span>${m.icon}</span><small>${i + 1} ${m.name}</small></button>`; }).join('')}<div class="ew-mid">Emotes<small>1-9 or click</small></div></div>`;
-    emoteEl.addEventListener('pointerdown', (e) => { const b = e.target.closest('button'); e.stopPropagation(); if (b) doEmote(+b.dataset.i); else toggleEmotes(false); });
+    emoteEl.innerHTML = `<div class="em-panel" role="dialog" aria-label="Emotes"><div class="em-head"><b>Emotes</b><small>Click one, or press 1-9. Moving stops a dance.</small></div>${EMOTE_GROUPS.map((g) => `<div class="em-group"><h4>${g}</h4><div class="em-grid">${EMOTES.map((m, i) => (m.group === g ? `<button type="button" data-i="${i}" title="${m.name}"><span>${m.icon}</span><small>${m.name}</small>${i < 9 ? `<i>${i + 1}</i>` : ''}${m.loop ? '<em>loop</em>' : ''}</button>` : '')).join('')}</div></div>`).join('')}</div>`;
+    emoteEl.addEventListener('pointerdown', (e) => { const b = e.target.closest('button'); e.stopPropagation(); if (b) doEmote(+b.dataset.i); else if (!e.target.closest('.em-panel')) toggleEmotes(false); });
     document.body.appendChild(emoteEl);
   }
   const show = force ?? emoteEl.hidden;
@@ -10497,14 +10518,16 @@ function doEmote(i) {
   toggleEmotes(false);
   const m = EMOTES[i]; if (!m || !player || player.dead || player.air) return;
   cancelTask(); moveTarget = null;
-  player.play(m.anim, m.loop ? { fade: 0.15 } : { once: true, fade: 0.1, speed: m.speed || 1, onFinish: () => { if (player.name === m.anim) player.play('Idle', { fade: 0.15 }); } });
-  player.busyUntil = now + 0.2; player.emoteUntil = now + 2.2; player.emoteFace = m.face;
+  const anim = player.clips[m.anim] ? m.anim : m.kk;
+  player.play(anim, m.loop ? { fade: 0.2 } : { once: true, fade: 0.15, onFinish: () => { if (player.name === anim) player.play('Idle', { fade: 0.2 }); } });
+  const len = m.loop ? 2.6 : Math.max(1.6, (player.clips[anim] || {}).duration || 2);
+  player.busyUntil = now + 0.2; player.emoteUntil = now + len; player.emoteFace = m.face;
   if (m.face === 'talk') player.talkUntil = now + 0.8;
   if (!emoteBubble) { emoteBubble = document.createElement('div'); emoteBubble.className = 'emotebubble'; document.body.appendChild(emoteBubble); }
   emoteBubble.innerHTML = `<span>${m.icon}</span>${m.say ? `<b>${m.say}</b>` : ''}`;
   emoteBubble.classList.remove('pop'); void emoteBubble.offsetWidth; emoteBubble.classList.add('pop');
   emoteBubble.dataset.until = String(now + 2.2);
-  burst(player.pos.clone().setY(3.2), m.face === 'hurt' ? '#ff8a6a' : '#ffe07a', 14, 3);
+  if (m.group === 'Dances') burst(player.pos.clone().setY(0.4), '#ffe07a', 10, 3);
 }
 function emoteTick() {
   if (!emoteBubble || !player) return;
@@ -11813,7 +11836,7 @@ function makeGagronFriend() {
   npcs.push(gagronFriend);
 }
 
-window.__jq = { darkBladeModel, sbSet, sbSpec, get sbG() { return sbG; }, openPerkPick, openAlloc, perksDue, defBlock, magBlock, magDiv, perkOn, statEffect, gapIn, gapOut, dogMe, dogSet, get dogOn() { return dogOn; }, journalTier, petLv, bossFirstWin, SPELL_FX, adminHuman, humanSet, get humanOn() { return humanOn; }, helpedUp, dailyGift, masteryLv, reviveTick, affixFx, partySet, get streak() { return streak; }, get together() { return together; }, dragonAttack, dodgedFx, popLoot, toast, wolfSet, get wolfOn() { return wolfOn; }, set wolfOn(v) { wolfOn = v; }, mobNet, netHeroesTick, esNet, enemyAttackNet, hzNet, bfxNet, pickTarget, heroesNear, get hazards() { return hazards; }, get netDrive() { return netDrive; }, shrinkMe, showStoryIntro, hurtPlayer, koSitOut, wakeUp, showLook, removeThing, giveThing, COS, ITEMS, GEAR, parseGive, chargedAttack, parseAmount, hitPeers, shotHitsPeer, showKeysNote, castSpell, learnSpell, spellCd, SPELLS, goonSneeze, goonDrips, goonFlop, setSlotBox, showSlots, get slotBox() { return slotBox; }, get guide() { return guide; }, bossNet, safeSpot, get PVP_LVL() { return PVP_LVL; }, goldNode, wbInfo, wbTick, get wb() { return wb; }, WB_SPOTS, tradeOpen, tradeNet, offerKey, get trade() { return trade; }, adv(s) { for (let t = 0; t < s; t += 0.05) { for (let i = timers.length - 1; i >= 0; i--) { timers[i].t -= 0.05; if (timers[i].t <= 0) { const f = timers[i].f; timers.splice(i, 1); f(); } } bossFxTick(0.05); } }, get party() { return party; }, BOSS_AI, PHASE_SETUP, get gulped() { return gulped; }, wriggle, toggleBigMap, spawnEnemy, openPathChoice, choosePath, startLanternNight, get lanterns() { return lanterns; }, duelOffer, duelPrize, onNet, chatCommand, canFight, openUpgrade, openBoard, boardToday, queueLetter, makeGagronFriend, net, peerActors, runeTick, bossFx, renderer, scene, openMayor, darkOmen, netWorth, liberateTown, setGolden, goldenCaught, pompArrive, get goldenE() { return goldenE; }, spinWheel, dayTick, get bossIntro() { return bossIntro; }, bossSkip, startBossScene, sailTo, regions, closeSheet, renderHotbar, crew, setCrewMode, TOWNS, liberateTown, chests, openChest, stopRoulette, enemies, startBossIntro, closeDialog, advanceDialog, dash, attackPress, craft, CRAFTS, openCreator, closeCreator, creator, rebuildHero, setZoom: (z) => { zoom = zoomGoal = z; }, hurtEnemy, goThrough, get where() { return where; }, INTERIORS, equipGear, spendPoint, giveHeroXp, heroLvl, stat, maxHp, defDiv, openWeaponShop, openKing, jump, eat, eatBest, openShop, swing, swingTarget, hitNode, projectiles, timers, get S() { return S; }, get player() { return player; }, enemies, nodes, npcs, startTask, doAction, giveXp, save, openSheet, openDialog };
+window.__jq = { toggleEmotes, doEmote, EMOTES, darkBladeModel, sbSet, sbSpec, get sbG() { return sbG; }, openPerkPick, openAlloc, perksDue, defBlock, magBlock, magDiv, perkOn, statEffect, gapIn, gapOut, dogMe, dogSet, get dogOn() { return dogOn; }, journalTier, petLv, bossFirstWin, SPELL_FX, adminHuman, humanSet, get humanOn() { return humanOn; }, helpedUp, dailyGift, masteryLv, reviveTick, affixFx, partySet, get streak() { return streak; }, get together() { return together; }, dragonAttack, dodgedFx, popLoot, toast, wolfSet, get wolfOn() { return wolfOn; }, set wolfOn(v) { wolfOn = v; }, mobNet, netHeroesTick, esNet, enemyAttackNet, hzNet, bfxNet, pickTarget, heroesNear, get hazards() { return hazards; }, get netDrive() { return netDrive; }, shrinkMe, showStoryIntro, hurtPlayer, koSitOut, wakeUp, showLook, removeThing, giveThing, COS, ITEMS, GEAR, parseGive, chargedAttack, parseAmount, hitPeers, shotHitsPeer, showKeysNote, castSpell, learnSpell, spellCd, SPELLS, goonSneeze, goonDrips, goonFlop, setSlotBox, showSlots, get slotBox() { return slotBox; }, get guide() { return guide; }, bossNet, safeSpot, get PVP_LVL() { return PVP_LVL; }, goldNode, wbInfo, wbTick, get wb() { return wb; }, WB_SPOTS, tradeOpen, tradeNet, offerKey, get trade() { return trade; }, adv(s) { for (let t = 0; t < s; t += 0.05) { for (let i = timers.length - 1; i >= 0; i--) { timers[i].t -= 0.05; if (timers[i].t <= 0) { const f = timers[i].f; timers.splice(i, 1); f(); } } bossFxTick(0.05); } }, get party() { return party; }, BOSS_AI, PHASE_SETUP, get gulped() { return gulped; }, wriggle, toggleBigMap, spawnEnemy, openPathChoice, choosePath, startLanternNight, get lanterns() { return lanterns; }, duelOffer, duelPrize, onNet, chatCommand, canFight, openUpgrade, openBoard, boardToday, queueLetter, makeGagronFriend, net, peerActors, runeTick, bossFx, renderer, scene, openMayor, darkOmen, netWorth, liberateTown, setGolden, goldenCaught, pompArrive, get goldenE() { return goldenE; }, spinWheel, dayTick, get bossIntro() { return bossIntro; }, bossSkip, startBossScene, sailTo, regions, closeSheet, renderHotbar, crew, setCrewMode, TOWNS, liberateTown, chests, openChest, stopRoulette, enemies, startBossIntro, closeDialog, advanceDialog, dash, attackPress, craft, CRAFTS, openCreator, closeCreator, creator, rebuildHero, setZoom: (z) => { zoom = zoomGoal = z; }, hurtEnemy, goThrough, get where() { return where; }, INTERIORS, equipGear, spendPoint, giveHeroXp, heroLvl, stat, maxHp, defDiv, openWeaponShop, openKing, jump, eat, eatBest, openShop, swing, swingTarget, hitNode, projectiles, timers, get S() { return S; }, get player() { return player; }, enemies, nodes, npcs, startTask, doAction, giveXp, save, openSheet, openDialog };
 window.addEventListener('error', (e) => { const m = $('loadmsg'); if (m) m.textContent = `Something went wrong: ${e.message}`; });
 main().catch((err) => {
   console.error(err);
