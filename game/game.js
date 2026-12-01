@@ -3670,35 +3670,32 @@ function stretchBlade(m) {
 // v76 (Callum, Nov 24): shorter and thicker, all dark steel, no red. A broad, straight double-edged blade of
 // gunmetal steel with bright honed edges and a dark fuller down the middle, a heavy squared crossguard, a wrapped
 // leather grip and a faceted pommel. Built along +Y from the pommel (0) to the tip (L).
+// v90 (Callum: "cool and simple"): a sleek black blade with one clean glowing violet edge, a plain bar guard,
+// a wrapped grip and a small glowing gem pommel. Few pieces, strong silhouette.
 function darkBladeModel(L0) {
   const L = L0 * 0.84, g = new THREE.Group();
   const mesh = (geo, mats) => { const m = new THREE.Mesh(geo, mats.std); registerMesh(m, mats); g.add(m); return m; };
-  const b0 = 0.24 * L, BL = L - b0, w = 0.078 * L, th = 0.018 * L;
-  // blade outline: straight, a slight swell a third of the way up, then a firm point
-  const hw = (t) => w * (1 + 0.08 * Math.sin(t * Math.PI * 1.2)) * (t > 0.82 ? Math.max(0, (1 - t) / 0.18) * 0.92 + 0.08 : 1);
-  const outline = (k) => {
-    const sh = new THREE.Shape(), N = 16, y = (t) => b0 + t * BL;
-    sh.moveTo(-hw(0) * k, y(0));
-    for (let i = 1; i <= N; i++) { const t = (i / N) * 0.98; sh.lineTo(-hw(t) * k, y(t)); }
-    sh.lineTo(0, y(1));
-    for (let i = N; i >= 0; i--) { const t = (i / N) * 0.98; sh.lineTo(hw(t) * k, y(t)); }
+  const b0 = 0.24 * L, BL = L - b0, w = 0.07 * L, th = 0.016 * L;
+  // straight back, a long angled cut to the point on the edge side
+  const blade = (k, dx = 0) => {
+    const sh = new THREE.Shape(), y = (t) => b0 + t * BL;
+    sh.moveTo(-w * k + dx, y(0)); sh.lineTo(-w * k + dx, y(0.97)); sh.lineTo(-w * 0.2 * k + dx, y(1));
+    sh.lineTo(w * k + dx, y(0.74)); sh.lineTo(w * k + dx, y(0)); sh.closePath();
     return sh;
   };
-  // the honed edge: a slightly wider, brighter steel blade behind the dark core, so a light rim shows all round
-  const edge = new THREE.ExtrudeGeometry(outline(1), { depth: th * 0.5, bevelEnabled: true, bevelThickness: th * 0.25, bevelSize: w * 0.06, bevelSegments: 1, curveSegments: 1 });
-  edge.translate(0, 0, -th * 0.25); mesh(edge, toon('#9aa3ad'));
-  const core = new THREE.ExtrudeGeometry(outline(0.8), { depth: th, bevelEnabled: true, bevelThickness: th * 0.35, bevelSize: w * 0.08, bevelSegments: 1, curveSegments: 1 });
-  core.translate(0, 0, -th / 2); mesh(core, toon('#3c424a'));
-  // a dark fuller groove down both faces
-  for (const z of [th * 0.86, -th * 0.86]) { const f = mesh(new THREE.BoxGeometry(w * 0.32, BL * 0.62, th * 0.2), toon('#22262c')); f.position.set(0, b0 + BL * 0.36, z); }
-  // heavy squared crossguard with flared ends
-  const guard = mesh(new THREE.BoxGeometry(w * 3.6, 0.05 * L, th * 4.2), toon('#2c3036')); guard.position.y = b0 - 0.012 * L;
-  for (const sx of [-1, 1]) { const e = mesh(new THREE.BoxGeometry(w * 0.55, 0.085 * L, th * 4.8), toon('#4a5058')); e.position.set(sx * w * 1.85, b0 - 0.012 * L, 0); }
-  const ricasso = mesh(new THREE.BoxGeometry(w * 1.2, 0.03 * L, th * 3), toon('#4a5058')); ricasso.position.y = b0 + 0.02 * L;
-  // thick leather grip with steel bands, and a faceted pommel
-  const grip = mesh(new THREE.CylinderGeometry(w * 0.42, w * 0.46, 0.19 * L, 8), toon('#2a2522')); grip.position.y = 0.115 * L;
-  for (const y of [0.04, 0.115, 0.19]) { const r = mesh(new THREE.CylinderGeometry(w * 0.5, w * 0.5, 0.014 * L, 8), toon('#4a5058')); r.position.y = y * L; }
-  const pom = mesh(new THREE.OctahedronGeometry(w * 0.78, 0), toon('#3c424a')); pom.position.y = 0.012 * L; pom.scale.set(1, 0.8, 1);
+  const core = new THREE.ExtrudeGeometry(blade(1), { depth: th, bevelEnabled: true, bevelThickness: th * 0.3, bevelSize: w * 0.05, bevelSegments: 1 });
+  core.translate(0, 0, -th / 2); mesh(core, toon('#2b2e38'));
+  // the glowing edge: a thin strip along the cutting side and up the angled tip
+  const edge = new THREE.Shape(), y = (t) => b0 + t * BL, e = w * 0.3;
+  edge.moveTo(w - e, y(0.02)); edge.lineTo(w + e * 0.6, y(0.02)); edge.lineTo(w + e * 0.6, y(0.74)); edge.lineTo(-w * 0.2, y(1.005)); edge.lineTo(-w * 0.28, y(0.985)); edge.lineTo(w - e, y(0.73)); edge.closePath();
+  const eg = new THREE.ExtrudeGeometry(edge, { depth: th * 1.5, bevelEnabled: false }); eg.translate(0, 0, -th * 0.75);
+  mesh(eg, toon('#d6b6ff', { emissive: '#9a5cff', emissiveIntensity: 1.6 }));
+  // plain bar guard and a dark wrapped grip
+  const guard = mesh(new THREE.BoxGeometry(w * 3.2, 0.045 * L, th * 3.6), toon('#2c2f38')); guard.position.y = b0 - 0.01 * L;
+  const grip = mesh(new THREE.CylinderGeometry(w * 0.4, w * 0.44, 0.2 * L, 8), toon('#1a1b20')); grip.position.y = 0.12 * L;
+  for (const yy of [0.06, 0.12, 0.18]) { const r = mesh(new THREE.CylinderGeometry(w * 0.47, w * 0.47, 0.012 * L, 8), toon('#3a3e48')); r.position.y = yy * L; }
+  // a small violet gem for a pommel
+  const pom = mesh(new THREE.OctahedronGeometry(w * 0.62, 0), toon('#d6b6ff', { emissive: '#9a5cff', emissiveIntensity: 1.6 })); pom.position.y = 0.01 * L; pom.scale.set(1, 1.25, 1);
   return g;
 }
 // put the custom model where the stock sword was: same length, same axis, pommel at the hand end
@@ -11816,7 +11813,7 @@ function makeGagronFriend() {
   npcs.push(gagronFriend);
 }
 
-window.__jq = { sbSet, sbSpec, get sbG() { return sbG; }, openPerkPick, openAlloc, perksDue, defBlock, magBlock, magDiv, perkOn, statEffect, gapIn, gapOut, dogMe, dogSet, get dogOn() { return dogOn; }, journalTier, petLv, bossFirstWin, SPELL_FX, adminHuman, humanSet, get humanOn() { return humanOn; }, helpedUp, dailyGift, masteryLv, reviveTick, affixFx, partySet, get streak() { return streak; }, get together() { return together; }, dragonAttack, dodgedFx, popLoot, toast, wolfSet, get wolfOn() { return wolfOn; }, set wolfOn(v) { wolfOn = v; }, mobNet, netHeroesTick, esNet, enemyAttackNet, hzNet, bfxNet, pickTarget, heroesNear, get hazards() { return hazards; }, get netDrive() { return netDrive; }, shrinkMe, showStoryIntro, hurtPlayer, koSitOut, wakeUp, showLook, removeThing, giveThing, COS, ITEMS, GEAR, parseGive, chargedAttack, parseAmount, hitPeers, shotHitsPeer, showKeysNote, castSpell, learnSpell, spellCd, SPELLS, goonSneeze, goonDrips, goonFlop, setSlotBox, showSlots, get slotBox() { return slotBox; }, get guide() { return guide; }, bossNet, safeSpot, get PVP_LVL() { return PVP_LVL; }, goldNode, wbInfo, wbTick, get wb() { return wb; }, WB_SPOTS, tradeOpen, tradeNet, offerKey, get trade() { return trade; }, adv(s) { for (let t = 0; t < s; t += 0.05) { for (let i = timers.length - 1; i >= 0; i--) { timers[i].t -= 0.05; if (timers[i].t <= 0) { const f = timers[i].f; timers.splice(i, 1); f(); } } bossFxTick(0.05); } }, get party() { return party; }, BOSS_AI, PHASE_SETUP, get gulped() { return gulped; }, wriggle, toggleBigMap, spawnEnemy, openPathChoice, choosePath, startLanternNight, get lanterns() { return lanterns; }, duelOffer, duelPrize, onNet, chatCommand, canFight, openUpgrade, openBoard, boardToday, queueLetter, makeGagronFriend, net, peerActors, runeTick, bossFx, renderer, scene, openMayor, darkOmen, netWorth, liberateTown, setGolden, goldenCaught, pompArrive, get goldenE() { return goldenE; }, spinWheel, dayTick, get bossIntro() { return bossIntro; }, bossSkip, startBossScene, sailTo, regions, closeSheet, renderHotbar, crew, setCrewMode, TOWNS, liberateTown, chests, openChest, stopRoulette, enemies, startBossIntro, closeDialog, advanceDialog, dash, attackPress, craft, CRAFTS, openCreator, closeCreator, creator, rebuildHero, setZoom: (z) => { zoom = zoomGoal = z; }, hurtEnemy, goThrough, get where() { return where; }, INTERIORS, equipGear, spendPoint, giveHeroXp, heroLvl, stat, maxHp, defDiv, openWeaponShop, openKing, jump, eat, eatBest, openShop, swing, swingTarget, hitNode, projectiles, timers, get S() { return S; }, get player() { return player; }, enemies, nodes, npcs, startTask, doAction, giveXp, save, openSheet, openDialog };
+window.__jq = { darkBladeModel, sbSet, sbSpec, get sbG() { return sbG; }, openPerkPick, openAlloc, perksDue, defBlock, magBlock, magDiv, perkOn, statEffect, gapIn, gapOut, dogMe, dogSet, get dogOn() { return dogOn; }, journalTier, petLv, bossFirstWin, SPELL_FX, adminHuman, humanSet, get humanOn() { return humanOn; }, helpedUp, dailyGift, masteryLv, reviveTick, affixFx, partySet, get streak() { return streak; }, get together() { return together; }, dragonAttack, dodgedFx, popLoot, toast, wolfSet, get wolfOn() { return wolfOn; }, set wolfOn(v) { wolfOn = v; }, mobNet, netHeroesTick, esNet, enemyAttackNet, hzNet, bfxNet, pickTarget, heroesNear, get hazards() { return hazards; }, get netDrive() { return netDrive; }, shrinkMe, showStoryIntro, hurtPlayer, koSitOut, wakeUp, showLook, removeThing, giveThing, COS, ITEMS, GEAR, parseGive, chargedAttack, parseAmount, hitPeers, shotHitsPeer, showKeysNote, castSpell, learnSpell, spellCd, SPELLS, goonSneeze, goonDrips, goonFlop, setSlotBox, showSlots, get slotBox() { return slotBox; }, get guide() { return guide; }, bossNet, safeSpot, get PVP_LVL() { return PVP_LVL; }, goldNode, wbInfo, wbTick, get wb() { return wb; }, WB_SPOTS, tradeOpen, tradeNet, offerKey, get trade() { return trade; }, adv(s) { for (let t = 0; t < s; t += 0.05) { for (let i = timers.length - 1; i >= 0; i--) { timers[i].t -= 0.05; if (timers[i].t <= 0) { const f = timers[i].f; timers.splice(i, 1); f(); } } bossFxTick(0.05); } }, get party() { return party; }, BOSS_AI, PHASE_SETUP, get gulped() { return gulped; }, wriggle, toggleBigMap, spawnEnemy, openPathChoice, choosePath, startLanternNight, get lanterns() { return lanterns; }, duelOffer, duelPrize, onNet, chatCommand, canFight, openUpgrade, openBoard, boardToday, queueLetter, makeGagronFriend, net, peerActors, runeTick, bossFx, renderer, scene, openMayor, darkOmen, netWorth, liberateTown, setGolden, goldenCaught, pompArrive, get goldenE() { return goldenE; }, spinWheel, dayTick, get bossIntro() { return bossIntro; }, bossSkip, startBossScene, sailTo, regions, closeSheet, renderHotbar, crew, setCrewMode, TOWNS, liberateTown, chests, openChest, stopRoulette, enemies, startBossIntro, closeDialog, advanceDialog, dash, attackPress, craft, CRAFTS, openCreator, closeCreator, creator, rebuildHero, setZoom: (z) => { zoom = zoomGoal = z; }, hurtEnemy, goThrough, get where() { return where; }, INTERIORS, equipGear, spendPoint, giveHeroXp, heroLvl, stat, maxHp, defDiv, openWeaponShop, openKing, jump, eat, eatBest, openShop, swing, swingTarget, hitNode, projectiles, timers, get S() { return S; }, get player() { return player; }, enemies, nodes, npcs, startTask, doAction, giveXp, save, openSheet, openDialog };
 window.addEventListener('error', (e) => { const m = $('loadmsg'); if (m) m.textContent = `Something went wrong: ${e.message}`; });
 main().catch((err) => {
   console.error(err);
