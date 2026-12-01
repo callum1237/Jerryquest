@@ -1875,6 +1875,8 @@ function chatCommand(line) {
   if (/^unwolf$/i.test(cmd)) { adminWolf(false); return; }
   if (/^remove$/i.test(cmd)) { adminRemove(rest); return; }
   if (/^og$/i.test(cmd)) { adminOG(rest); return; }
+  if (/^friends?$/i.test(cmd)) { friendCmd(rest); return; }
+  if (/^(msg|m|w|whisper|pm|tell)$/i.test(cmd)) { privateMsg(rest[0], rest.slice(1).join(' ')); return; }
   if (/^look$/i.test(cmd)) { adminLook(rest); return; }
   if (/^(who|online)$/i.test(cmd)) {
     if (!net.on) { sys('You are not online.'); return; }
@@ -1972,6 +1974,7 @@ function onNet(ev, m) {
   if (ev === 'mh') { mobNet(m); return; }
   if (ev === 'es') { esNet(m); return; }
   if (ev === 'og') { ogApply(!!m.on); return; }
+  if (ev === 'pm' || ev === 'fr') { friendNet(ev, from, m); return; }
   if (ev === 'ann') { const p = net.peers.get(from); annLine((p && p.name) || 'A hero', String(m.t || 'a boss').slice(0, 40), Array.isArray(m.h) ? m.h.map((x) => String(x).slice(0, 16)).slice(0, 5) : []); return; }
   if (ev === 'ea') { enemyAttackNet(m); return; }
   if (ev === 'hz') { hzNet(m); return; }
@@ -2675,6 +2678,98 @@ chatEl.form.addEventListener('submit', (e) => {
   if (matchMedia('(pointer: coarse)').matches) closeChat();
   else chatEl.inp.focus();
 });
+// ---------- v92: friends and private messages ----------
+// /friend name adds a friend, /friend remove name removes one, /friends (or L) opens the Friends menu.
+// /msg name text sends a private message (light blue). Friends are kept with your hero; anyone online can be messaged.
+const friendKey = (n) => String(n || '').trim().toLowerCase();
+const friendsList = () => (S.friends = Array.isArray(S.friends) ? S.friends : []);
+const friendPeer = (n) => { const k = friendKey(n); for (const [id, p] of net.peers) if (friendKey(p.name) === k) return { id, ...p }; return null; };
+const isFriend = (n) => friendsList().some((f) => friendKey(f) === friendKey(n));
+let lastPmFrom = '';
+function friendCmd(rest) {
+  const a = (rest[0] || '').toLowerCase();
+  if (!rest.length || a === 'list' || a === 'menu') { toggleFriends(true); return; }
+  if (a === 'remove' || a === 'rm' || a === 'delete') { friendRemove(rest.slice(1).join(' ')); return; }
+  friendAdd(rest.join(' '));
+}
+function friendAdd(name) {
+  name = String(name || '').trim().slice(0, 16);
+  if (!name) { sys('Add a friend with /friend name.'); return; }
+  if (friendKey(name) === friendKey(heroName()) || (net.user && friendKey(name) === friendKey(net.user.name))) { sys("You're already your own best friend!"); return; }
+  if (isFriend(name)) { sys(`${name} is already your friend.`); return; }
+  if (friendsList().length >= 50) { sys('Your friends list is full (50).'); return; }
+  const p = friendPeer(name), shown = p ? p.name : name;
+  friendsList().push(shown); save();
+  chatLine('', `${shown} is now on your friends list.`, 'pm');
+  if (p) sendNet('fr', { to: p.id, n: net.user ? net.user.name : heroName() });
+  renderFriends();
+}
+function friendRemove(name) {
+  const k = friendKey(name), L = friendsList(), i = L.findIndex((f) => friendKey(f) === k);
+  if (i < 0) { sys(name ? `${name} isn't on your friends list.` : 'Remove a friend with /friend remove name.'); return; }
+  const [gone] = L.splice(i, 1); save();
+  chatLine('', `${gone} was removed from your friends list.`, 'pm');
+  renderFriends();
+}
+const pmTimes = [];
+function privateMsg(name, text) {
+  if (!name && lastPmFrom) name = lastPmFrom;
+  const t = cleanChat(text);
+  if (!name || !t) { sys('Send a private message with /msg name your message.'); return; }
+  if (!net.on) { sys('Private messages need the game server.'); return; }
+  const p = friendPeer(name);
+  if (!p) { sys(`${name} isn't online right now.`); return; }
+  const ms = performance.now(); while (pmTimes.length && ms - pmTimes[0] > 8000) pmTimes.shift();
+  if (pmTimes.length >= 4) { sys('Slow down a little! Wait a few seconds.'); return; }
+  pmTimes.push(ms);
+  sendNet('pm', { to: p.id, n: net.user.name, t });
+  chatLine(`To ${p.name}`, t, 'pm');
+}
+function friendNet(ev, from, m) {
+  const p = net.peers.get(from), name = (p && p.name) || String(m.n || 'Someone').slice(0, 16);
+  if (ev === 'fr') { chatLine('', `${name} added you as a friend!${isFriend(name) ? '' : ` Type /friend ${name} to add them back.`}`, 'pm'); renderFriends(); return; }
+  const t = performance.now(), list = (chatSpam.get(`pm${from}`) || []).filter((x) => t - x < 8000);
+  if (list.length >= 5) return; list.push(t); chatSpam.set(`pm${from}`, list);
+  const text = cleanChat(m.t); if (!text) return;
+  lastPmFrom = name;
+  chatLine(`From ${name}`, text, 'pm pmin'); chatUnread++; chatBadge();
+  sfx('coin');
+}
+let friendsEl = null;
+const placeName = (w) => (w === 'out' ? 'Jerry Valley' : LANDS[w] ? LANDS[w].name : w ? 'indoors' : 'loading in');
+function toggleFriends(force) {
+  if (!friendsEl) {
+    friendsEl = document.createElement('div'); friendsEl.id = 'friendsui'; friendsEl.hidden = true;
+    friendsEl.addEventListener('pointerdown', (e) => { if (!e.target.closest('.fr-panel')) toggleFriends(false); });
+    friendsEl.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') toggleFriends(false); });
+    document.body.appendChild(friendsEl);
+  }
+  const show = force ?? friendsEl.hidden;
+  if (show && (!player || uiLock())) return;
+  friendsEl.hidden = !show;
+  if (show) renderFriends();
+}
+function renderFriends() {
+  if (!friendsEl || friendsEl.hidden) return;
+  const esc2 = (x) => esc(String(x));
+  const rows = friendsList().map((f) => { const p = friendPeer(f); return { f, p }; }).sort((a, b) => (!!b.p - !!a.p) || a.f.localeCompare(b.f));
+  const others = [...net.peers.values()].filter((p) => p.name && !isFriend(p.name)).slice(0, 20);
+  const on = rows.filter((r) => r.p).length;
+  friendsEl.innerHTML = `<div class="fr-panel" role="dialog" aria-label="Friends">
+    <div class="fr-head"><b>Friends</b><small>${on} of ${rows.length} online</small><button class="fr-x" data-fx type="button" aria-label="Close">✕</button></div>
+    <form class="fr-add"><input id="fr-name" maxlength="16" placeholder="Add a friend by name" autocomplete="off"><button class="primary" type="submit">Add</button></form>
+    ${rows.length ? `<div class="fr-list">${rows.map(({ f, p }) => `<div class="fr-row ${p ? 'on' : 'off'}"><i class="fr-dot"></i><div class="fr-who"><b>${esc2(p ? p.name : f)}</b><small>${p ? `Lv ${lvShow(p.lvl || 1)} · ${placeName(p.where)}` : 'Offline'}</small></div>
+      <div class="fr-acts">${p ? `<button data-fmsg="${esc2(p.name)}" type="button">Message</button><button data-fparty="${esc2(p.name)}" type="button">Party</button>` : ''}<button class="fr-rm" data-frm="${esc2(f)}" type="button" title="Remove">✕</button></div></div>`).join('')}</div>`
+      : '<p class="fr-empty">No friends yet. Add someone by name above, or from the players online below.</p>'}
+    ${others.length ? `<h4>Online now</h4><div class="fr-list">${others.map((p) => `<div class="fr-row on"><i class="fr-dot"></i><div class="fr-who"><b>${esc2(p.name)}</b><small>Lv ${lvShow(p.lvl || 1)} · ${placeName(p.where)}</small></div><div class="fr-acts"><button data-fadd="${esc2(p.name)}" type="button">Add friend</button></div></div>`).join('')}</div>` : ''}
+    <p class="fr-hint">${net.on ? 'Tip: /msg name message sends a private message. /friend remove name removes a friend.' : "You're offline: friends show as online when you play on the server."}</p></div>`;
+  friendsEl.querySelector('[data-fx]').onclick = () => toggleFriends(false);
+  friendsEl.querySelector('.fr-add').onsubmit = (e) => { e.preventDefault(); friendAdd($('fr-name').value); };
+  friendsEl.querySelectorAll('[data-frm]').forEach((b) => { b.onclick = () => friendRemove(b.dataset.frm); });
+  friendsEl.querySelectorAll('[data-fadd]').forEach((b) => { b.onclick = () => friendAdd(b.dataset.fadd); });
+  friendsEl.querySelectorAll('[data-fparty]').forEach((b) => { b.onclick = () => { toggleFriends(false); chatCommand(`/p ${b.dataset.fparty}`); }; });
+  friendsEl.querySelectorAll('[data-fmsg]').forEach((b) => { b.onclick = () => { toggleFriends(false); openChat(); chatEl.inp.value = `/msg ${b.dataset.fmsg} `; }; });
+}
 net.onChat = (m) => {
   const t = performance.now(), list = (chatSpam.get(m.id) || []).filter((x) => t - x < 8000);
   if (list.length >= 4 || !m.text) return;
@@ -6156,7 +6251,7 @@ const BIND_ACTIONS = [
   ['jump', 'Jump', ['Space', '']], ['interact', 'Talk / use / skip', ['KeyE', 'KeyF']],
   ['eat', 'Eat best food', ['KeyH', '']], ['map', 'Map', ['KeyM', '']],
   ['hero', 'Hero sheet', ['KeyP', '']], ['card', 'Hero card (your worth and towns)', ['Tab', '']], ['bag', 'Bag', ['KeyI', 'KeyB']], ['quests', 'Quests', ['KeyQ', '']],
-  ['emote', 'Emote wheel', ['KeyN', '']], ['full', 'Fullscreen', ['KeyO', '']],
+  ['emote', 'Emote wheel', ['KeyN', '']], ['friends', 'Friends', ['KeyL', '']], ['full', 'Fullscreen', ['KeyO', '']],
   ...[1, 2, 3, 4, 5, 6, 7, 8].map((i) => [`hot${i}`, `Hotbar slot ${i}`, [`Digit${i}`, '']]),
 ];
 const MOVE_KEY = { up: 'u', down: 'd', left: 'l', right: 'r', sprint: 'sprint' };
@@ -6227,6 +6322,7 @@ addEventListener('keydown', (e) => {
   else if (act === 'bag') { if (sheetMode !== 'bag') bagTab = 'items'; openSheet('bag'); }
   else if (act === 'quests') openSheet('quests');
   else if (act === 'emote') toggleEmotes();
+  else if (act === 'friends') toggleFriends();
   else if (act === 'full') toggleFull();
   else if (act.startsWith('hot') && typeof useHotbar === 'function') { if (e.repeat && breath) return; hotKeyCode = e.code; try { useHotbar(+act.slice(3) - 1); } finally { hotKeyCode = null; } }
 });
@@ -11843,7 +11939,7 @@ function makeGagronFriend() {
   npcs.push(gagronFriend);
 }
 
-window.__jq = { toggleEmotes, doEmote, EMOTES, darkBladeModel, sbSet, sbSpec, get sbG() { return sbG; }, openPerkPick, openAlloc, perksDue, defBlock, magBlock, magDiv, perkOn, statEffect, gapIn, gapOut, dogMe, dogSet, get dogOn() { return dogOn; }, journalTier, petLv, bossFirstWin, SPELL_FX, adminHuman, humanSet, get humanOn() { return humanOn; }, helpedUp, dailyGift, masteryLv, reviveTick, affixFx, partySet, get streak() { return streak; }, get together() { return together; }, dragonAttack, dodgedFx, popLoot, toast, wolfSet, get wolfOn() { return wolfOn; }, set wolfOn(v) { wolfOn = v; }, mobNet, netHeroesTick, esNet, enemyAttackNet, hzNet, bfxNet, pickTarget, heroesNear, get hazards() { return hazards; }, get netDrive() { return netDrive; }, shrinkMe, showStoryIntro, hurtPlayer, koSitOut, wakeUp, showLook, removeThing, giveThing, COS, ITEMS, GEAR, parseGive, chargedAttack, parseAmount, hitPeers, shotHitsPeer, showKeysNote, castSpell, learnSpell, spellCd, SPELLS, goonSneeze, goonDrips, goonFlop, setSlotBox, showSlots, get slotBox() { return slotBox; }, get guide() { return guide; }, bossNet, safeSpot, get PVP_LVL() { return PVP_LVL; }, goldNode, wbInfo, wbTick, get wb() { return wb; }, WB_SPOTS, tradeOpen, tradeNet, offerKey, get trade() { return trade; }, adv(s) { for (let t = 0; t < s; t += 0.05) { for (let i = timers.length - 1; i >= 0; i--) { timers[i].t -= 0.05; if (timers[i].t <= 0) { const f = timers[i].f; timers.splice(i, 1); f(); } } bossFxTick(0.05); } }, get party() { return party; }, BOSS_AI, PHASE_SETUP, get gulped() { return gulped; }, wriggle, toggleBigMap, spawnEnemy, openPathChoice, choosePath, startLanternNight, get lanterns() { return lanterns; }, duelOffer, duelPrize, onNet, chatCommand, canFight, openUpgrade, openBoard, boardToday, queueLetter, makeGagronFriend, net, peerActors, runeTick, bossFx, renderer, scene, openMayor, darkOmen, netWorth, liberateTown, setGolden, goldenCaught, pompArrive, get goldenE() { return goldenE; }, spinWheel, dayTick, get bossIntro() { return bossIntro; }, bossSkip, startBossScene, sailTo, regions, closeSheet, renderHotbar, crew, setCrewMode, TOWNS, liberateTown, chests, openChest, stopRoulette, enemies, startBossIntro, closeDialog, advanceDialog, dash, attackPress, craft, CRAFTS, openCreator, closeCreator, creator, rebuildHero, setZoom: (z) => { zoom = zoomGoal = z; }, hurtEnemy, goThrough, get where() { return where; }, INTERIORS, equipGear, spendPoint, giveHeroXp, heroLvl, stat, maxHp, defDiv, openWeaponShop, openKing, jump, eat, eatBest, openShop, swing, swingTarget, hitNode, projectiles, timers, get S() { return S; }, get player() { return player; }, enemies, nodes, npcs, startTask, doAction, giveXp, save, openSheet, openDialog };
+window.__jq = { toggleFriends, friendAdd, toggleEmotes, doEmote, EMOTES, darkBladeModel, sbSet, sbSpec, get sbG() { return sbG; }, openPerkPick, openAlloc, perksDue, defBlock, magBlock, magDiv, perkOn, statEffect, gapIn, gapOut, dogMe, dogSet, get dogOn() { return dogOn; }, journalTier, petLv, bossFirstWin, SPELL_FX, adminHuman, humanSet, get humanOn() { return humanOn; }, helpedUp, dailyGift, masteryLv, reviveTick, affixFx, partySet, get streak() { return streak; }, get together() { return together; }, dragonAttack, dodgedFx, popLoot, toast, wolfSet, get wolfOn() { return wolfOn; }, set wolfOn(v) { wolfOn = v; }, mobNet, netHeroesTick, esNet, enemyAttackNet, hzNet, bfxNet, pickTarget, heroesNear, get hazards() { return hazards; }, get netDrive() { return netDrive; }, shrinkMe, showStoryIntro, hurtPlayer, koSitOut, wakeUp, showLook, removeThing, giveThing, COS, ITEMS, GEAR, parseGive, chargedAttack, parseAmount, hitPeers, shotHitsPeer, showKeysNote, castSpell, learnSpell, spellCd, SPELLS, goonSneeze, goonDrips, goonFlop, setSlotBox, showSlots, get slotBox() { return slotBox; }, get guide() { return guide; }, bossNet, safeSpot, get PVP_LVL() { return PVP_LVL; }, goldNode, wbInfo, wbTick, get wb() { return wb; }, WB_SPOTS, tradeOpen, tradeNet, offerKey, get trade() { return trade; }, adv(s) { for (let t = 0; t < s; t += 0.05) { for (let i = timers.length - 1; i >= 0; i--) { timers[i].t -= 0.05; if (timers[i].t <= 0) { const f = timers[i].f; timers.splice(i, 1); f(); } } bossFxTick(0.05); } }, get party() { return party; }, BOSS_AI, PHASE_SETUP, get gulped() { return gulped; }, wriggle, toggleBigMap, spawnEnemy, openPathChoice, choosePath, startLanternNight, get lanterns() { return lanterns; }, duelOffer, duelPrize, onNet, chatCommand, canFight, openUpgrade, openBoard, boardToday, queueLetter, makeGagronFriend, net, peerActors, runeTick, bossFx, renderer, scene, openMayor, darkOmen, netWorth, liberateTown, setGolden, goldenCaught, pompArrive, get goldenE() { return goldenE; }, spinWheel, dayTick, get bossIntro() { return bossIntro; }, bossSkip, startBossScene, sailTo, regions, closeSheet, renderHotbar, crew, setCrewMode, TOWNS, liberateTown, chests, openChest, stopRoulette, enemies, startBossIntro, closeDialog, advanceDialog, dash, attackPress, craft, CRAFTS, openCreator, closeCreator, creator, rebuildHero, setZoom: (z) => { zoom = zoomGoal = z; }, hurtEnemy, goThrough, get where() { return where; }, INTERIORS, equipGear, spendPoint, giveHeroXp, heroLvl, stat, maxHp, defDiv, openWeaponShop, openKing, jump, eat, eatBest, openShop, swing, swingTarget, hitNode, projectiles, timers, get S() { return S; }, get player() { return player; }, enemies, nodes, npcs, startTask, doAction, giveXp, save, openSheet, openDialog };
 window.addEventListener('error', (e) => { const m = $('loadmsg'); if (m) m.textContent = `Something went wrong: ${e.message}`; });
 main().catch((err) => {
   console.error(err);

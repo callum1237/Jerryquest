@@ -208,7 +208,7 @@ export async function connect(profile) {
 }
 // ---------- player-to-player messages ----------
 // Parties (invite, accept, state, leave), duels (hit, knock-out, the winner's prize) and shared party XP.
-const NET_EVENTS = ['pi', 'pa', 'ps', 'pl', 'hit', 'ko', 'loot', 'px', 'ti', 'ta', 'to', 'tx', 'wb', 'bh', 'bs', 'spell', 'push', 'adm', 'mh', 'es', 'ea', 'hz', 'bfx', 'ann', 'og'];
+const NET_EVENTS = ['pi', 'pa', 'ps', 'pl', 'hit', 'ko', 'loot', 'px', 'ti', 'ta', 'to', 'tx', 'wb', 'bh', 'bs', 'spell', 'push', 'adm', 'mh', 'es', 'ea', 'hz', 'bfx', 'ann', 'og', 'pm', 'fr'];
 export function sendNet(ev, payload = {}) {
   if (!channel || !net.on || !NET_EVENTS.includes(ev)) return;
   channel.send({ type: 'broadcast', event: ev, payload: { ...payload, id: net.user.id } });
