@@ -5175,7 +5175,7 @@ function giveHeroXp(amount, at) {
     if (!fighting) S.hp = maxHp();
     toast(`Level ${lvShow(after)}! Spend your new points on your Hero card (Tab).`, ICONS.star, true);
     unlockNotes(before, after);
-    levelFanfare('#ffd84a');
+    levelFanfare('#ffd84a'); petCheer();
     const el = $('banner'); el.textContent = `Level up! Hero ${lvShow(after)}`; el.classList.add('lvl'); el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); zoneNow = null; setTimeout(() => el.classList.remove('lvl'), 3300);
     burst(player.pos.clone().setY(1.5), '#ffd23f', 60, 7, 1.5);
     if (!player.task && now > player.busyUntil && !player.dead) { player.play('Cheer', { once: true, onFinish: () => player.play('Idle') }); player.busyUntil = now + 1.2; }
@@ -6629,7 +6629,7 @@ function openTalk(npc) {
 function finishQuest(id, npc) {
   const q = QUESTS[id], st = S.quests[id];
   for (const [k, n] of Object.entries(q.need)) if (!QUEST_COUNTERS.includes(k)) takeItem(k, n);
-  st.state = 'done'; S.coins += q.reward.coins || 0;
+  st.state = 'done'; S.coins += q.reward.coins || 0; petKill(5); // v97.1: your pet learns from quests too
   for (const [k, v] of Object.entries(q.reward.xp || {})) { if (k === 'hero') giveHeroXp(v); else giveXp(k, v); }
   for (const [k, n] of Object.entries(q.reward.items || {})) { addItem(k, n); popLoot(player.pos.clone(), k, 0.2); }
   if (S.track === id) S.track = null;
@@ -7681,13 +7681,13 @@ function journalKill(e) {
     floatText(player.pos.clone().setY(4.4), `${nm} Hunter ${ROMAN[tier]}!`, 'crit'); sfx('win');
   }
 }
-function petKill() {
+function petKill(n = 1) {
   const id = S.cos && S.cos.eq && S.cos.eq.pet; if (!id || !PETS[id]) return;
   const was = petLv(id);
-  S.petXp = { ...(S.petXp || {}), [id]: ((S.petXp || {})[id] || 0) + 1 };
+  S.petXp = { ...(S.petXp || {}), [id]: ((S.petXp || {})[id] || 0) + n };
   const lv = petLv(id);
   if (lv > was) {
-    toast(`${PETS[id].name} grew to level ${lv}! Its bonus is now ${Math.round(100 * (1 + 0.1 * lv))}% as strong.`, ICONS.star, true);
+    toast(`${petName(id)} grew to level ${lv}! Its bonus is now ${Math.round(100 * (1 + 0.1 * lv))}% as strong.${lv === PET_FIGHT_LV ? ` It will help you fight now!` : ''}`, ICONS.star, true); petCheer();
     if (player.pet) { burst(player.pet.actor.root.position.clone().setY(1), '#ffe07a', 24, 3, 1); player.pet.actor.root.scale.setScalar(PETS[id].s * (1 + 0.03 * lv)); }
   }
 }
@@ -7833,7 +7833,7 @@ function hurtEnemy(e, dmg, src = null, power = 1) {
     if (e.T.elite) { S.champKills = (S.champKills || 0) + 1; const bd = boardToday(); bd.champs = (bd.champs || 0) + 1; }
     if (!crewHitting && !W().fist && MASTERY[mKey(W())]) masteryKill(mKey(W()));
     if (!e.T.boss && !e.temp) journalKill(e);
-    if (!e.temp) petKill();
+    if (!e.temp) petKill(e.T.boss ? 20 : e.T.elite ? 5 : 1);
     if (e.T.boss && !e.temp) bossFirstWin(e, coins);
     if (streak > (S.bestStreak || 0)) S.bestStreak = streak;
     for (const k of Object.keys(QUESTS)) if (S.quests[k].state === 'active' && QUESTS[k].need.kills !== undefined && (!QUESTS[k].land || QUESTS[k].land === e.inside)) S.quests[k].kills++;
@@ -11409,16 +11409,28 @@ COS.pet = {
   gagjr: { name: 'Gagron Jr.', r: 3, how: 'Defeat Gagron', model: 'drake', drake: 'gagron', s: 0.58, col: '#6aa84a', dmg: 0.05, bonus: '+5% damage' },
   ember: { name: 'Ember', r: 4, how: 'drop', model: 'drake', drake: 'magma', s: 0.6, col: '#ff7a2a', dmg: 0.08, bonus: '+8% damage' },
   hatchling: { name: 'Little Pyrrhax', r: 5, how: 'drop', model: 'drake', drake: 'pyrrhax', s: 0.65, col: '#b0182a', dmg: 0.1, hp: 0.05, bonus: '+10% damage, +5% health' },
+  // v97.1: puppies (the free dog model)
+  biscuit: { name: 'Biscuit', r: 1, how: 'Reach level 15', model: 'dog', s: 0.42, col: '#d8a868', hp: 0.04, coins: 0.03, bonus: '+4% health, +3% coins' },
+  frostpaw: { name: 'Frostpaw', r: 3, how: 'Defeat Queen Frostwhisker', model: 'dog', s: 0.44, tint: '#cfeeff', col: '#cfeeff', def: 0.06, xp: 0.03, bonus: '+6% defense, +3% XP' },
+  midnight: { name: 'Midnight', r: 4, how: 'drop', model: 'dog', s: 0.46, tint: '#3a3450', col: '#5a4a8a', dmg: 0.07, xp: 0.04, bonus: '+7% damage, +4% XP' },
 };
+// v97.1: what each kind of pet does in a fight (pets join in from pet level 2)
+const PET_MOVE = { dog: ['Bite', 'dashes in and bites'], drake: ['Fire puff', 'puffs a little fireball'], slime: ['Belly flop', 'bounces onto the foe'], bat: ['Swoop', 'swoops down and nips'], skel_minion: ['Bone bonk', 'bonks with a bone'] };
+const PET_FIGHT_LV = 2;
+const petXpFor = (lv) => 10 * lv * lv; // pet XP needed for a level (level 10 at 1,000)
+const petName = (id) => ((S.petNames || {})[id]) || (COS.pet[id] && COS.pet[id].name) || 'Pet';
 PETS = COS.pet;
 function petSet(a, id) {
   if (!a || (a.pet && a.pet.id === id) || (!a.pet && !id)) return;
   if (a.pet) { scene.remove(a.pet.actor.root); a.pet = null; }
-  const P = id && COS.pet[id]; if (!P || !G[P.model]) return;
-  const pa = new Actor(G[P.model], { scale: P.s * (1 + 0.03 * (a === player ? petLv(id) : 0)), hide: P.model === 'skel_minion' ? SKEL_HIDE : [] });
+  const P = id && COS.pet[id]; if (!P) return;
+  const GM = P.model === 'dog' ? dogG : G[P.model];
+  if (!GM) { if (P.model === 'dog') loadDog(); return; }
+  const pa = new Actor(GM, { scale: P.s * (1 + 0.03 * (a === player ? petLv(id) : 0)), hide: P.model === 'skel_minion' ? SKEL_HIDE : [] });
   if (P.model === 'drake') { pa.alias = DRAKE_ALIAS; drakeLook(pa, P.drake); }
   else if (P.model === 'slime') pa.alias = ENEMY_TYPES.bog_slime.alias;
   else if (P.model === 'bat') pa.alias = ENEMY_TYPES.mire_bat.alias;
+  else if (P.model === 'dog') pa.alias = DOG_ALIAS;
   if (P.tint) pa.root.traverse((o) => { if (o.isMesh && !/Eye/i.test((o.userData.mats && o.userData.mats.std.name) || (o.material && o.material.name) || '')) tinted(o, P.tint); });
   const [ox, oz] = petSpot(a, 1);
   pa.root.position.set(a.root.position.x + ox, 0, a.root.position.z + oz);
@@ -11433,9 +11445,15 @@ function petTick(a, dt) {
   const fx = Math.sin(a.root.rotation.y);
   if (fx > 0.5) p.side = -1; else if (fx < -0.5) p.side = 1; else p.side ||= 1;
   const r = p.actor.root, home = a.root.position, [ox, oz] = petSpot(a, p.side);
-  const tx = home.x + ox, tz = home.z + oz, dx = tx - r.position.x, dz = tz - r.position.z, d = Math.hypot(dx, dz);
+  if (a === player) petBrain(p);
+  const go = p.lunge && p.lunge.e.hp > 0 ? p.lunge : null;
+  const tx = go ? go.e.pos.x - Math.sin(go.ang) * (1.1 + (go.e.T.boss ? 1.6 : 0)) : home.x + ox, tz = go ? go.e.pos.z - Math.cos(go.ang) * (1.1 + (go.e.T.boss ? 1.6 : 0)) : home.z + oz;
+  const dx = tx - r.position.x, dz = tz - r.position.z, d = Math.hypot(dx, dz);
   r.visible = a.root.visible;
-  if (d > 14) { r.position.x = tx; r.position.z = tz; }
+  if (go && (d < 0.5 || now - go.t0 > 0.9)) petStrike(p);
+  else if (p.lunge && !go) p.lunge = null;
+  if (go) { const sp = 13; if (d > 0.05) { r.position.x += (dx / d) * Math.min(d, sp * dt); r.position.z += (dz / d) * Math.min(d, sp * dt); r.rotation.y = Math.atan2(go.e.pos.x - r.position.x, go.e.pos.z - r.position.z); } if (!p.moving) { p.moving = true; p.actor.play('Running_A', { fade: 0.1 }); } }
+  else if (d > 14) { r.position.x = tx; r.position.z = tz; }
   else if (d > 0.35) {
     const sp = Math.min(10, 1.5 + d * 3.2);
     r.position.x += (dx / d) * sp * dt; r.position.z += (dz / d) * sp * dt;
@@ -11443,8 +11461,56 @@ function petTick(a, dt) {
     if (!p.moving) { p.moving = true; p.actor.play('Running_A', { fade: 0.15 }); }
   } else if (p.moving) { p.moving = false; p.actor.play('Idle', { fade: 0.25 }); }
   else r.rotation.y += Math.atan2(Math.sin(a.root.rotation.y - r.rotation.y), Math.cos(a.root.rotation.y - r.rotation.y)) * Math.min(1, dt * 3);
-  r.position.y = p.P.fly ? p.P.fly + Math.sin(now * 3) * 0.2 : 0;
+  const hop = p.hopT ? Math.max(0, Math.sin(Math.min(1, (now - p.hopT) / 0.45) * Math.PI)) * 0.9 : 0;
+  if (p.hopT && now - p.hopT > 0.45) p.hopT = p.hops > 1 ? (p.hops--, now) : 0;
+  if (p.spinT && now - p.spinT < 0.6) r.rotation.y += dt * 10.5;
+  r.position.y = (p.P.fly ? p.P.fly + Math.sin(now * 3) * 0.2 : 0) + hop;
   p.actor.mixer.update(dt);
+}
+// v97.1: your pet's little brain. In a fight it joins in now and then; when you stand about it plays, and it
+// cheers with you when you level up or beat a boss.
+function petBrain(p) {
+  const lv = petLv(p.id), moving = keys.size > 0 || !!moveTarget;
+  if (moving || inCombat()) p.idleSince = now; else p.idleSince ||= now;
+  if (!p.lunge && lv >= PET_FIGHT_LV && now > (p.fightAt || 0) && !player.dead && inCombat()) {
+    let best = null, bd = 7.5;
+    for (const e of enemies) {
+      if (e.hp <= 0 || e.state === 'dead' || e.state === 'gone' || e.state === 'rising' || e.inside !== where || e.under || bossLocked(e)) continue;
+      const dd = Math.hypot(e.pos.x - player.pos.x, e.pos.z - player.pos.z) - (e.T.boss ? 2 : 0);
+      if (dd < bd && (e.state === 'chase' || e.state === 'attack' || now - (e.barAt || -9) < 4)) { bd = dd; best = e; }
+    }
+    if (best) {
+      const r = p.actor.root;
+      p.lunge = { e: best, t0: now, ang: Math.atan2(best.pos.x - r.position.x, best.pos.z - r.position.z) };
+      p.fightAt = now + Math.max(3.5, 6 - lv * 0.25);
+    } else p.fightAt = now + 0.5;
+  }
+  // bored: a little trick every so often (after 5 s of standing about)
+  if (!p.lunge && now - (p.idleSince || now) > 5 && now > (p.trickAt || 0)) { p.trickAt = now + 7 + Math.random() * 6; petTrick(p); }
+}
+function petStrike(p) {
+  const { e } = p.lunge; p.lunge = null;
+  if (e.hp <= 0) return;
+  const lv = petLv(p.id), dmg = Math.max(1, Math.round(heroDamage(true) * (0.2 + 0.02 * lv)));
+  const r = p.actor.root, at = r.position.clone().setY(0.8 + (p.P.fly || 0));
+  const m = p.P.model;
+  if (m === 'drake') { burst(at.clone().lerp(e.pos.clone().setY(1), 0.5), '#ff8a3a', 14, 2.5, 0.6); burst(e.pos.clone().setY(1.2), '#ffcf5a', 10, 2, 0.5); }
+  else if (m === 'slime') { p.hopT = now; p.hops = 1; burst(e.pos.clone().setY(0.4), p.P.col || '#9fe07a', 12, 3, 0.6); }
+  else burst(e.pos.clone().setY(1), p.P.col || '#ffffff', 8, 2.2, 0.5);
+  if (!p.actor.play(m === 'dog' ? 'Attack' : '1H_Melee_Attack_Chop', { once: true, fade: 0.08, onFinish: () => { p.moving = false; p.actor.play('Idle', { fade: 0.2 }); } })) { p.moving = false; p.actor.play('Idle'); }
+  hurtEnemy(e, dmg, r.position.clone(), 0.6);
+}
+function petTrick(p) {
+  const m = p.P.model, at = p.actor.root.position.clone().setY(1.4 + (p.P.fly || 0));
+  if (m === 'dog' && Math.random() < 0.6) { p.actor.play(Math.random() < 0.5 ? 'Idle_2' : 'Eating', { once: true, fade: 0.2, onFinish: () => p.actor.play('Idle', { fade: 0.3 }) }); }
+  else if (Math.random() < 0.5) { p.hopT = now; p.hops = 2; } else p.spinT = now;
+  if (Math.random() < 0.5) petHeart(at);
+}
+function petHeart(at) { floatText(at, '♥', 'heart'); }
+function petCheer() {
+  const p = player && player.pet; if (!p) return;
+  p.hopT = now; p.hops = 3; p.spinT = now + 0.9;
+  petHeart(p.actor.root.position.clone().setY(1.6 + (p.P.fly || 0)));
 }
 function myPetTick(dt) {
   if (petOwner && petOwner !== player) petSet(petOwner, null);
@@ -11485,6 +11551,8 @@ function cosEarned() {
   if (l >= 20) out.add('trail:sparkle');
   if ((S.champKills || 0) >= 25) out.add('pet:rattles');
   if (beaten('boss_gagron')) out.add('pet:gagjr');
+  if (l >= 30) out.add('pet:biscuit');
+  if (beaten('boss_frost')) out.add('pet:frostpaw');
   if (l >= 40) out.add('cape:royal');
   if (l >= 80) out.add('aura:royal');
   if (l >= 110) { out.add('hat:crown'); out.add('cape:gold'); }
@@ -11795,6 +11863,33 @@ function previewTick() {
     if (B) { if (bp) bp.add(B); B.position.copy(bx); B.rotation.y = bry; B.visible = bvis; sbHead(player); }
   }
 }
+// v97.1: the pet page. A card for each pet: its level and how close the next one is, its bonus, what it does in
+// a fight, how to find it, and a name you can choose.
+let petRenaming = null;
+function petCards(C) {
+  const got = C.got, ids = Object.keys(COS.pet).sort((x, y) => (!!got[`pet:${y}`] - !!got[`pet:${x}`]) || (COS.pet[x].r - COS.pet[y].r));
+  const card = (k) => {
+    const c = COS.pet[k], have = got[`pet:${k}`], on = C.eq.pet === k, R = RARITY[c.r || 0];
+    const xp = (S.petXp || {})[k] || 0, lv = petLv(k), lo = petXpFor(lv), hi = petXpFor(lv + 1), pc = lv >= 10 ? 100 : Math.round(((xp - lo) / (hi - lo)) * 100);
+    const move = PET_MOVE[c.model] || ['Tackle', 'joins in'];
+    const name = have ? esc(petName(k)) : c.name;
+    const ren = petRenaming === k ? `<span class="petren"><input id="petnm" maxlength="16" value="${esc(petName(k))}" aria-label="Pet name"><button data-petsave="${k}" class="primary">Save</button></span>` : '';
+    return `<div class="petcard ${R.id}${have ? '' : ' locked'}${on ? ' on' : ''}">
+      <span class="petpic" style="--pc:${c.col || '#e8a93a'}">${PET_ICON[c.model] || '🐾'}</span>
+      <div class="petinfo"><b>${name}${have && petName(k) !== c.name ? ` <small>(${c.name})</small>` : ''}</b> <i class="rar">${R.name}</i>
+        ${have ? `<div class="petlv"><span>Level ${lv}${lv >= 10 ? ' (max)' : ''}</span><i style="--p:${pc}%"></i><small>${lv >= 10 ? 'Fully grown' : `${fmt(xp - lo)}/${fmt(hi - lo)} to level ${lv + 1}`}</small></div>` : ''}
+        <small class="petbon">${c.bonus}${have ? ` · now ${Math.round(100 * (1 + 0.1 * lv) * (perkOn('petbond') ? 1.5 : 1))}% strength` : ''}</small>
+        <small class="petmove">${move[0]}: ${lv >= PET_FIGHT_LV || !have ? `in a fight it ${move[1]}` : `learns this at level ${PET_FIGHT_LV}`}</small>
+        ${have ? '' : `<small class="pethow">${cosLabel(c)}</small>`}${ren}</div>
+      ${have ? `<div class="petbtns"><button data-cos="pet:${k}" aria-pressed="${on}" class="${on ? '' : 'primary'}">${on ? 'With you' : 'Bring along'}</button>${petRenaming === k ? '' : `<button data-petname="${k}">Rename</button>`}</div>` : ''}
+    </div>`;
+  };
+  const n = ids.filter((k) => got[`pet:${k}`]).length;
+  return `<h4 class="sub">Pets <small>${n} of ${ids.length} found</small></h4>
+    <p class="hint">Pets grow by helping you: every monster you beat gives them 1 pet XP, Champions and quests 5, and bosses 20. Each level makes their bonus 10% stronger, and from level ${PET_FIGHT_LV} they join in your fights.</p>
+    <div class="petlist">${C.eq.pet ? '<button class="cosrow" data-cos="pet:">Leave your pet at home</button>' : ''}${ids.map(card).join('')}</div>`;
+}
+const PET_ICON = { slime: '🟢', bat: '🦇', skel_minion: '💀', drake: '🐉', dog: '🐶' };
 const SLOT_NAMES = { weapon: 'Weapon', shield: 'Shield', armour: 'Armour', gadget: 'Gadget' };
 function gearDelta(g, cur) {
   if (g.slot === 'weapon') { const d = Math.round((g.dmg - (cur ? cur.dmg : 0)) * 10) / 10; return d ? `<em class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '+' : ''}${d} dmg</em>` : ''; }
@@ -11805,6 +11900,7 @@ function dollList() {
   const C = cosState();
   if (dollSlot.startsWith('cos:')) {
     const sl = dollSlot.slice(4), got = C.got;
+    if (sl === 'pet') return petCards(C);
     const rows = Object.entries(COS[sl]).sort((x, y) => (y[1].r || 0) - (x[1].r || 0)).map(([k, c]) => {
       const have = got[`${sl}:${k}`], on = C.eq[sl] === k, R = RARITY[c.r || 0];
       return `<button class="cosrow ${R.id} ${have ? '' : 'locked'}" data-cos="${sl}:${k}" aria-pressed="${on}" ${have ? '' : 'disabled'}><span class="swatch" style="--sw:${c.col || c.body || '#e8a93a'}${c.trim ? `;--sw2:${c.trim}` : ''}"></span><b>${c.name}</b><i class="rar">${R.name}</i><small>${c.bonus ? `${sl === 'pet' && have ? `Lv ${petLv(k)} · ` : ''}${c.bonus}${sl === 'pet' && petLv(k) ? ` (×${(1 + 0.1 * petLv(k)).toFixed(1)})` : ''} · ` : ''}${have ? (on ? (sl === 'pet' ? 'With you' : 'Wearing') : (sl === 'pet' ? 'Tap to bring along' : 'Tap to wear')) : `Locked: ${cosLabel(c)}`}</small></button>`;
@@ -12032,6 +12128,11 @@ function renderBag(el) {
   el.querySelectorAll('[data-pin]').forEach((b) => { b.onclick = () => { pinToHotbar(b.dataset.pin); renderSheet(); }; });
   el.querySelectorAll('[data-gear]').forEach((b) => { b.onclick = () => { const g = GEAR[b.dataset.gear]; S.equip[g.slot] = g.slot === 'gadget' && S.equip.gadget === b.dataset.gear ? null : b.dataset.gear; cancelTask(); equipGear(); buildGearBar(); updateTitle(); save(); renderSheet(); burst(player.pos.clone().setY(1.6), '#ffe07a', 20, 4); sfx('equip'); }; });
   el.querySelectorAll('[data-cos]').forEach((b) => { b.onclick = () => { const [sl, k] = b.dataset.cos.split(':'); const C = cosState(); const wasSkel = heroSkel(); C.eq[sl] = k && C.eq[sl] !== k ? k : null; if (sl === 'outfit' && wasSkel !== heroSkel()) { rebuildHero(); if (net.on) profileKey = ''; } else if (sl === 'cape' || sl === 'outfit') { applyLook(); if (sl === 'outfit') equipGear(); } heroFlair(); save(); renderSheet(); burst(player.pos.clone().setY(1.6), '#ffe07a', 24, 4); }; });
+  el.querySelectorAll('[data-petname]').forEach((b) => { b.onclick = () => { petRenaming = b.dataset.petname; renderSheet(); const i = $('petnm'); if (i) { i.focus(); i.select(); } }; });
+  el.querySelectorAll('[data-petsave]').forEach((b) => {
+    const done = () => { const k = b.dataset.petsave, v = ($('petnm').value || '').replace(/[<>]/g, '').trim().slice(0, 16); S.petNames = { ...(S.petNames || {}) }; if (v && v !== COS.pet[k].name) S.petNames[k] = v; else delete S.petNames[k]; petRenaming = null; save(); renderSheet(); };
+    b.onclick = done; const i = $('petnm'); if (i) i.onkeydown = (ev) => { ev.stopPropagation(); if (ev.key === 'Enter') done(); if (ev.key === 'Escape') { petRenaming = null; renderSheet(); } };
+  });
   el.querySelectorAll('[data-title]').forEach((b) => { b.onclick = () => { S.title = b.dataset.title; save(); renderSheet(); }; });
   if ($('helmtog')) $('helmtog').onclick = () => { S.look.helmOff = !S.look.helmOff; applyLook(); save(); renderSheet(); };
   if ($('b-appear')) $('b-appear').onclick = () => { closeSheet(); openCreator('edit'); };

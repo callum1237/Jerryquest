@@ -376,6 +376,27 @@
   @keyframes vighit { 0% { opacity: 0.85; } 100% { opacity: 0; } }
   @keyframes viglow { 0%, 100% { opacity: 0.4; } 50% { opacity: 0.85; } }
   @media (prefers-reduced-motion: reduce) { #vignette.low { animation: none; opacity: 0.35; } }
+  .float.heart { font-size: 24px; color: #ff7ab0; }
+  /* v97.1: pet page */
+  .petlist { display: grid; gap: 8px; }
+  .petcard { display: grid; grid-template-columns: 48px 1fr auto; gap: 10px; align-items: center; background: #f2e2bd; border: 2px solid var(--ink); border-radius: 12px; padding: 8px 10px; }
+  .petcard.on { outline: 3px solid #8f62d8; outline-offset: 0; background: #f7ead0; }
+  .petcard.locked { opacity: .6; border-style: dashed; }
+  .petpic { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; font-size: 26px; background: radial-gradient(circle at 35% 30%, #fff8, transparent 60%), var(--pc); border: 2px solid var(--ink); box-shadow: inset 0 -4px 0 rgb(0 0 0 / .15); }
+  .petcard.locked .petpic { filter: grayscale(.8); }
+  .petinfo { min-width: 0; display: grid; gap: 2px; }
+  .petinfo b { font: 700 15px var(--display); }
+  .petinfo b small { font: 700 11px var(--body); color: var(--ink-soft); }
+  .petinfo small { font-size: 12px; font-weight: 700; color: var(--ink-soft); line-height: 1.3; }
+  .petinfo .petbon { color: #2f6a2a; }
+  .petlv { display: grid; grid-template-columns: auto 1fr; gap: 1px 8px; align-items: center; font: 700 12px var(--body); }
+  .petlv i { display: block; height: 7px; border-radius: 4px; background: linear-gradient(90deg, var(--gold) var(--p), #e3c48a var(--p)); box-shadow: inset 0 0 0 1px rgb(74 42 23 / .25); }
+  .petlv small { grid-column: 1 / -1; }
+  .petbtns { display: grid; gap: 4px; }
+  .petbtns button { font-size: 12.5px; padding: 4px 10px; min-height: 0; }
+  .petren { display: flex; gap: 6px; margin-top: 4px; }
+  .petren input { flex: 1; min-width: 0; font: 700 13px var(--body); padding: 4px 8px; border: 2px solid var(--ink); border-radius: 8px; background: #fffaf0; }
+  @media (max-width: 520px) { .petcard { grid-template-columns: 40px 1fr; } .petbtns { grid-column: 1 / -1; display: flex; } .petpic { width: 40px; height: 40px; font-size: 22px; } }
   .float.crit { font-size: 36px; color: #ffe04a; animation-name: popbig; letter-spacing: 0.02em; }
   @keyframes popbig {
     0% { opacity: 0; transform: translate(-50%, -30%) scale(.4); }
