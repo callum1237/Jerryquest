@@ -10909,9 +10909,15 @@ function previewTick() {
   // the see-through silhouettes only make sense behind trees, so they stay out of the portrait
   const sils = prev.sils || (prev.sils = []); sils.length = 0;
   R.traverse((o) => { if (o.userData.isSil && o.visible) { sils.push(o); o.visible = false; } });
+  // v88: the hero's visible body is a second model (see sbPose); it comes along, moved and turned the same way
+  const B = player.sb && player.sb.root, bp = B && B.parent, bx = B && B.position.clone(), bry = B ? B.rotation.y : 0, bvis = B ? B.visible : false;
   prev.scene.add(R); R.position.set(0, 0, 0); R.rotation.y = prev.yaw; R.visible = true;
-  prev.cam.position.set(0, 2.3, 8.6); prev.cam.lookAt(0, 1.6, 0);
-  try { prev.r.render(prev.scene, prev.cam); } finally { if (parent) parent.add(R); R.position.set(px, py, pz); R.rotation.y = ry; R.visible = vis; for (const o of sils) o.visible = true; }
+  if (B) { prev.scene.add(B); B.position.set(0, 0, 0); B.rotation.y = prev.yaw; B.visible = true; sbHead(player); }
+  prev.cam.position.set(0, 2.5, 9.6); prev.cam.lookAt(0, 1.95, 0);
+  try { prev.r.render(prev.scene, prev.cam); } finally {
+    if (parent) parent.add(R); R.position.set(px, py, pz); R.rotation.y = ry; R.visible = vis; for (const o of sils) o.visible = true;
+    if (B) { if (bp) bp.add(B); B.position.copy(bx); B.rotation.y = bry; B.visible = bvis; sbHead(player); }
+  }
 }
 const SLOT_NAMES = { weapon: 'Weapon', shield: 'Shield', armour: 'Armour', gadget: 'Gadget' };
 function gearDelta(g, cur) {
