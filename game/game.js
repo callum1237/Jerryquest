@@ -60,7 +60,7 @@ const HERO_MAX = 200, HXT = [0, 0];
 const heroLevelOf = (xp) => { let l = 1; while (l < HERO_MAX && xp >= HXT[l + 1]) l++; return l; };
 
 // ---------- the hero: one level, four stats ----------
-// Every level gives +1 Attack, Defense, Health and Magic for free, plus 3 points to spend anywhere.
+// Every inside level gives +1 Attack, Defense, Health and Magic for free, plus 3 points (so +2 and 6 per shown level, see v87).
 const STATS = { atk: ['Attack', 'melee'], def: ['Defense', 'shield'], hp: ['Health', 'heart'], mag: ['Magic', 'magic'] };
 const AUTO_PER_LEVEL = 1, FREE_PER_LEVEL = 3;
 // Attack multiplies sword, axe and bow damage. Magic multiplies staff and spell damage and is your magic defense.
@@ -161,7 +161,7 @@ const WEAPONS = {
   my_dawn: { type: 'ranged', name: 'Dawnbreaker', dmg: 46, reach: 20, cd: 0.55, price: 0, unique: true, mythic: true, model: 'crossbow_2handed', tint: '#fff6d0' },
   // the Dark Blade: sold by the Chapter 1 smith for 250,000 gold (Callum, Nov 24). The best and fastest sword in the game,
   // shorter and thicker in dark steel with a normal slash (v76).
-  my_dark: { type: 'melee', name: 'Dark Blade', dmg: 100, reach: 4.6, cd: 0.5, price: 250000, mythic: true, model: 'sword_2handed_color', tint: '#3c424a', big: 1.1, custom: 'darkblade' },
+  my_dark: { type: 'melee', name: 'Dark Blade', dmg: 100, reach: 4.6, cd: 0.5, price: 250000, mythic: true, model: 'sword_2handed_color', tint: '#3c424a', big: 0.95, custom: 'darkblade' },
   a_rattle: { type: 'ranged', name: "Rattlebones' Repeater", dmg: 12, reach: 14, cd: 0.55, price: 0, unique: true, model: 'crossbow_2handed', tint: '#9effa8' },
 };
 // Shields and armour add Defense on top of your Defense points.
@@ -561,10 +561,12 @@ function parseSave(d) {
       // v85: rested bonus. Time away fills a pool of bonus XP (about a quarter of a level per 8 hours, up to 1.5 levels)
       // that doubles the XP from monsters until it's used up.
       if (d.seenAt && S.started) {
-        const hrs = (Date.now() - d.seenAt) / 3.6e6, L = heroLvl(), span = (HXT[L + 1] || HXT[L]) - HXT[L];
+        const hrs = (Date.now() - d.seenAt) / 3.6e6, span = shownSpan();
         if (hrs >= 1 && span > 0) { const add = Math.round(span * 0.25 * Math.min(hrs, 48) / 8); S.rested = Math.min(Math.round(span * 1.5), (S.rested || 0) + add); S.restedNew = add; }
       }
       // v80: stats were reworked (Magic, 3 points a level, new levels), so everyone gets their points back once
+      // v87: perks moved to levels 10, 25, 40, 50, then 60, 75, 90, 100 (inside levels 20, 50, 80, 100, 120...)
+      if (!d.v87) { S.v87 = 1; if (S.started && S.hero.xp > 0) S.v87Note = 1; const mv = { 25: 20, 75: 80, 125: 120, 175: 180 }; for (const key of ['perks', 'perkBan']) if (S[key]) { const o = {}; for (const [k, v] of Object.entries(S[key])) o[mv[k] || k] = v; S[key] = o; } }
       if (!d.v80) { S.v80 = 1; if (Object.values(S.hero.alloc).some((v) => v > 0)) { S.hero.alloc = { atk: 0, def: 0, hp: 0, mag: 0 }; S.v80Refund = 1; } }
       S.owned = S.owned.filter((k) => GEAR[k]);
       for (const sl of ['weapon', 'shield', 'armour']) if (!GEAR[S.equip[sl]]) S.equip[sl] = f.equip[sl];
@@ -583,7 +585,16 @@ function save() {
   if (net.on) { slotBox.slots[slotBox.cur] = S; cloudSave(slotBox, { name: heroName(), level: heroLvl(), worth: netWorth().total }); }
 }
 const lvl = (k) => levelOf(S.xp[k]);
-const heroLvl = () => heroLevelOf(S.hero.xp);
+// v87 (Callum: cap at 100, every 2 old levels is 1 new level): the game still counts power on the old 1-200 scale
+// inside, so monsters, damage and stats are unchanged; each level you see is two old ones. heroLvl() is that inside
+// power level (always even, 1 at the very start) and lvShow() turns any inside level into the one shown on screen.
+const LV_CAP = 100;
+const lvShow = (L) => Math.max(1, Math.ceil(L / 2));
+const heroShown = () => lvShow(heroLevelOf(S.hero.xp));
+const heroLvl = () => { const n = heroShown(); return n === 1 ? 1 : 2 * n; };
+// the XP where a shown level starts
+const shownXp = (n) => (n <= 1 ? 0 : HXT[Math.min(HERO_MAX, 2 * n - 1)]);
+const shownSpan = () => { const n = heroShown(); return n >= LV_CAP ? shownXp(LV_CAP) - shownXp(LV_CAP - 1) : shownXp(n + 1) - shownXp(n); };
 // a stat = 1 at level 1, +1 every level, plus whatever points you spent on it
 const stat = (k) => heroLvl() * AUTO_PER_LEVEL + (S.hero.alloc[k] || 0);
 const freePoints = () => (heroLvl() - 1) * FREE_PER_LEVEL - Object.values(S.hero.alloc).reduce((a, b) => a + b, 0);
@@ -618,9 +629,9 @@ const mKey = (w) => (/^axe/.test(w.model || '') && w.type === 'melee' ? 'axe' : 
 const mIcon = (t) => (t === 'axe' ? ICONS.woodcutting : ICONS[t]);
 const masteryLv = (t) => Math.min(10, Math.floor(Math.sqrt(((S.mastery || {})[t] || 0) / 8)));
 // ---------- v80: perks ----------
-// At levels 25, 50, 75 and 100 (then every 25 levels) you pick one perk from three. Each tier has eight,
+// At shown levels 10, 25, 40, 50, 60, 75, 90 and 100 you pick one perk from three. Each tier has eight,
 // and later tiers are stronger. The Point Allocation trainer can swap them for coins.
-const PERK_AT = [25, 50, 75, 100, 125, 150, 175, 200];
+const PERK_AT = [20, 50, 80, 100, 120, 150, 180, 200]; // inside levels: shown as 10, 25, 40, 50, 60, 75, 90, 100
 const PERKS = [
   { // tier 1, level 25
     lifesteal: ['Lifesteal', 'Heal 3% of the damage you deal.'],
@@ -869,7 +880,7 @@ function showTitle(had, begin) {
   if (!S.started) return showPick(begin);
   const l = heroLvl();
   titleShell(`<h2>Welcome back, ${heroName()}!</h2>
-    <p class="tsub">Level ${l} · ${chapterNow().tag}: ${chapterNow().name}</p>
+    <p class="tsub">Level ${lvShow(l)} · ${chapterNow().tag}: ${chapterNow().name}</p>
     <button id="t-play" class="primary big" type="button">Play</button>
     ${net.on ? '<button id="t-switch" class="linky" type="button">Not you? Log out</button>' : '<button id="t-new" class="linky" type="button">Start a new hero</button>'}`);
   $('t-play').onclick = () => { unlockAudio(); begin(); };
@@ -918,7 +929,7 @@ function showSlots(begin) {
   const card = (d, i) => {
     const inf = slotInfo(d);
     if (!inf) return `<div class="slotcard empty"><b>Slot ${i + 1}</b><span>Empty</span><button class="primary" data-slot="${i}" type="button">New hero</button></div>`;
-    return `<div class="slotcard"><img src="${portrait(inf.look)}" alt=""><b>Slot ${i + 1} · Level ${inf.lvl}</b><span>${inf.ch.tag}: ${inf.ch.name}</span><small>${fmt(inf.coins)} coins</small>
+    return `<div class="slotcard"><img src="${portrait(inf.look)}" alt=""><b>Slot ${i + 1} · Level ${lvShow(inf.lvl)}</b><span>${inf.ch.tag}: ${inf.ch.name}</span><small>${fmt(inf.coins)} coins</small>
       <button class="primary" data-slot="${i}" type="button">Play</button><button class="linky" data-erase="${i}" type="button">Erase</button></div>`;
   };
   titleShell(`<h2>Choose your hero</h2><p class="tsub">Logged in as ${esc(net.user ? net.user.name : '')}. Each slot is its own adventure.</p>
@@ -1048,7 +1059,7 @@ function peersTick(dt) {
     if (v.z > 1 || bossIntro) { setShown(pa.tag, false); continue; }
     setShown(pa.tag, true);
     pin(pa.tag, v);
-    const txt = `${p.name || 'Friend'} · Lv ${p.lvl || 1}`, col = tagColour(p.lvl || 1), tt = (p.look && p.look.ti) || '';
+    const txt = `${p.name || 'Friend'} · Lv ${lvShow(p.lvl || 1)}`, col = tagColour(p.lvl || 1), tt = (p.look && p.look.ti) || '';
     if (pa.tag.dataset.t !== txt + col + tt) { pa.tag.dataset.t = txt + col + tt; pa.tag.querySelector('b').textContent = txt; pa.tag.style.setProperty('--tc', col); setTagTitle(pa.tag, tt, p.look && p.look.tc); }
     // everyone's health shows under their name (they send it with their position)
     if (pa.tag.dataset.h !== (p.h || '')) { pa.tag.dataset.h = p.h || ''; tagHp(pa.tag, p.h); }
@@ -1063,7 +1074,7 @@ function peersTick(dt) {
 // and can't hurt each other unless the leader turns party damage on.
 // Outside the villages and indoors, players level 10 and up can fight each other.
 // The whole Chapter 1 starting area around Jerry Village is always safe.
-const PARTY_MAX = 6, PVP_LVL = 15;
+const PARTY_MAX = 6, PVP_LVL = 20; // inside level (shown level 10)
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 let party = null; // { leader, members: [{ id, name }], dmg }
 const invites = new Map(); // id we invited -> time
@@ -1251,7 +1262,7 @@ function showLook(row, online) {
   el.innerHTML = `<div class="panel lookpanel">
     <button class="sh-x" aria-label="Close">✕</button>
     <div class="lk-head"><img class="lk-face" src="${P.look ? portrait(P.look) : ''}" alt="">
-      <div><h3>${esc(row.name)}</h3><p>Level ${row.level} · ${online ? '<b class="lk-on">Online now</b>' : `last saved ${seen < 2 ? 'just now' : seen < 120 ? `${seen} minutes ago` : `${Math.round(seen / 60)} hours ago`}`}</p>
+      <div><h3>${esc(row.name)}</h3><p>Level ${lvShow(row.level || 1)} · ${online ? '<b class="lk-on">Online now</b>' : `last saved ${seen < 2 ? 'just now' : seen < 120 ? `${seen} minutes ago` : `${Math.round(seen / 60)} hours ago`}`}</p>
       <div class="lk-money"><span><img src="${ICONS.coins}" alt="">${fmt(P.coins || 0)} carried</span><span><img src="${ICONS.chest}" alt="">${fmt(P.bank || 0)} banked</span><span>Net worth ${fmt(row.net_worth || 0)}</span></div></div></div>
     <h4>Wearing</h4><div class="lk-row">${['weapon', 'shield', 'armour', 'gadget'].map((sl) => gearChip(eq[sl])).join('') || '<small>Nothing</small>'}${cosNames}</div>
     <h4>Bag</h4><div class="lk-bag">${bag || '<small>Empty</small>'}</div>
@@ -1555,7 +1566,7 @@ function chatCommand(line) {
   if (/^(who|online)$/i.test(cmd)) {
     if (!net.on) { sys('You are not online.'); return; }
     const place = (w) => (w === 'out' ? 'Jerry Valley' : LANDS[w] ? LANDS[w].name : w ? `indoors (${w})` : 'loading in');
-    const list = [...net.peers.values()].map((p) => `${p.name || 'Someone'} (Lv ${p.lvl || 1}, ${place(p.where)}${p.where === where ? ', near you' : ''})`);
+    const list = [...net.peers.values()].map((p) => `${p.name || 'Someone'} (Lv ${lvShow(p.lvl || 1)}, ${place(p.where)}${p.where === where ? ', near you' : ''})`);
     sys(list.length ? `Online now: ${list.join(', ')}. You only see players in the same land and the same building as you.` : 'Nobody else is online right now.');
     return;
   }
@@ -1718,8 +1729,8 @@ function pvpWhyNot(id) {
   if (now < pvpWhyAt) return; const p = net.peers.get(id); if (!p || !player) return;
   let why = '';
   if (inParty(id) && !party.dmg) why = `${p.name || 'They'} is in your party. The leader can turn on /p damage on.`;
-  else if (heroLvl() < PVP_LVL) why = `You can fight other players from level ${PVP_LVL}.`;
-  else if ((p.lvl || 1) < PVP_LVL) why = `${p.name || 'They'} is under level ${PVP_LVL}, so you can't fight them yet.`;
+  else if (heroLvl() < PVP_LVL) why = `You can fight other players from level ${lvShow(PVP_LVL)}.`;
+  else if ((p.lvl || 1) < PVP_LVL) why = `${p.name || 'They'} is under level ${lvShow(PVP_LVL)}, so you can't fight them yet.`;
   else if (safeSpot(player.pos.x, player.pos.z, where) || safeSpot(p.x, p.z, p.where)) why = 'No fighting here: indoors and the spawn square in Jerry Village are safe.';
   if (why) { pvpWhyAt = now + 6; toast(why, ICONS.star); }
 }
@@ -1866,7 +1877,7 @@ function wbTick() {
     if (wbDmg > 0) {
       S.wbKills = (S.wbKills || 0) + 1; S.wbDone = { [wbSlot]: 1 };
       const c = 200 + heroLvl() * 60; S.coins += c;
-      giveHeroXp(Math.round((HXT[Math.min(HERO_MAX, heroLvl() + 1)] - HXT[heroLvl()]) * 0.35), player.pos.clone().setY(4.4));
+      giveHeroXp(Math.round(shownSpan() * 0.35), player.pos.clone().setY(4.4));
       toast(`King Wobblegut is beaten! You helped and earned ${fmt(c)} coins.`, ICONS.coins, true);
     } else toast('King Wobblegut was beaten by other heroes. Hit it next time to share the reward!', ICONS.star);
     refreshUI(); save();
@@ -2180,7 +2191,7 @@ function peerMenu(id, anchor) {
   const p = net.peers.get(id); if (!p) return;
   const el = peerMenuEl = document.createElement('div'); el.className = 'peermenu panel';
   el.innerHTML = `<b></b><button type="button" data-a="trade">Trade</button><button type="button" data-a="party">Invite to party</button><button type="button" data-a="x">Close</button>`;
-  el.querySelector('b').textContent = `${p.name || 'Friend'} · Lv ${p.lvl || 1}`;
+  el.querySelector('b').textContent = `${p.name || 'Friend'} · Lv ${lvShow(p.lvl || 1)}`;
   const r = anchor.getBoundingClientRect();
   el.style.left = `${Math.max(8, Math.min(innerWidth - 180, r.left + r.width / 2 - 85))}px`; el.style.top = `${Math.max(8, r.top - 128)}px`;
   el.addEventListener('pointerdown', (ev) => ev.stopPropagation());
@@ -3457,9 +3468,9 @@ function buildGearBar() {
 }
 function updateTitle() {
   $('pname').textContent = heroName();
-  $('pclass').textContent = `Level ${heroLvl()} · ${stat('atk')} atk · ${totalDef()} def`;
+  $('pclass').textContent = `Level ${heroShown()} · ${stat('atk')} atk · ${totalDef()} def`;
   $('badgeicon').src = portrait(S.look); $('badgeicon').classList.add('face');
-  $('badgelvl').textContent = heroLvl();
+  $('badgelvl').textContent = heroShown();
 }
 
 // ---------- gathering nodes ----------
@@ -3663,7 +3674,7 @@ function buildNpcs() {
       look: { skin: 'bronze', eyes: 'gold', eyeStyle: 'sharp', mouth: 'grin', hair: 'mohawk', hairCol: 'ginger', beard: 'stache' } },
     { id: 'cinder', name: 'Old Cinder', model: 'mage', x: LANDS.magma.village.x - 6, z: LANDS.magma.village.z + 5, hide: [], tint: '#c86a4a', inside: 'magma',
       look: { skin: 'tan', eyes: 'red', eyeStyle: 'sleepy', mouth: 'calm', hair: 'none', beard: 'long', hairCol: 'snow', hat: true },
-      lines: ['These caverns are not on any quest map, hero. Folk only come here to get rich... or get roasted.', 'The skeletons here burn forever. Their bones are hot enough to cook an egg on. Do not ask how I know.', 'Dragons nest in the Roost to the north-west. The really old ones sleep in the Molten Heart. Level 80 and up. Do not poke them.', 'Mind the lava pools. They will not kill you on the spot, but they will make you dance.'] },
+      lines: ['These caverns are not on any quest map, hero. Folk only come here to get rich... or get roasted.', 'The skeletons here burn forever. Their bones are hot enough to cook an egg on. Do not ask how I know.', 'Dragons nest in the Roost to the north-west. The really old ones sleep in the Molten Heart. Level 40 and up. Do not poke them.', 'Mind the lava pools. They will not kill you on the spot, but they will make you dance.'] },
     { id: 'tinkerwell', name: 'Professor Tinkerwell', model: 'mage', x: LANDS.sands.elder.x, z: LANDS.sands.elder.z, hide: [], tint: '#d8a850', inside: 'sands',
       look: { skin: 'bronze', eyes: 'sky', eyeStyle: 'round', mouth: 'grin', hair: 'none', beard: 'long', hairCol: 'snow', head: 'chibi' } },
     { id: 'gizmo', name: 'Gizmo the Gearsmith', model: 'heroine', x: LANDS.sands.village.x - 7, z: LANDS.sands.village.z + 6, hide: [], shop: 'sands', tint: '#e0a050', inside: 'sands',
@@ -4126,10 +4137,10 @@ function giveHeroXp(amount, at) {
     // levelling up heals you fully, but not in the middle of a fight (that made fights too easy)
     const fighting = player && (inCombat() || !$('bossbar').hidden);
     if (!fighting) S.hp = maxHp();
-    toast(`Level ${after}! Spend your new points on your Hero card (Tab).`, ICONS.star, true);
+    toast(`Level ${lvShow(after)}! Spend your new points on your Hero card (Tab).`, ICONS.star, true);
     unlockNotes(before, after);
     levelFanfare('#ffd84a');
-    const el = $('banner'); el.textContent = `Level up! Hero ${after}`; el.classList.add('lvl'); el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); zoneNow = null; setTimeout(() => el.classList.remove('lvl'), 3300);
+    const el = $('banner'); el.textContent = `Level up! Hero ${lvShow(after)}`; el.classList.add('lvl'); el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); zoneNow = null; setTimeout(() => el.classList.remove('lvl'), 3300);
     burst(player.pos.clone().setY(1.5), '#ffd23f', 60, 7, 1.5);
     if (!player.task && now > player.busyUntil && !player.dead) { player.play('Cheer', { once: true, onFinish: () => player.play('Idle') }); player.busyUntil = now + 1.2; }
     buildGearBar();
@@ -4147,7 +4158,8 @@ function perkNudge() {
 // v80: one-time note after the level and stat rework
 function v80Note() {
   if (S.restedNew) { toast(`Well rested! Your next ${fmt(S.rested)} XP from monsters is doubled.`, ICONS.star, true); delete S.restedNew; }
-  if (S.v80Refund) { delete S.v80Refund; toast('Big update: levels and stats are reworked, with a new Magic stat and 3 points a level. All your stat points are refunded, so spend them again on your Hero card (Tab).', ICONS.star, true); save(); }
+  if (S.v80Refund) { delete S.v80Refund; toast('Big update: levels and stats are reworked, with a new Magic stat and 6 points a level. All your stat points are refunded, so spend them again on your Hero card (Tab).', ICONS.star, true); save(); }
+  if (S.v87Note) { delete S.v87Note; later(2, () => toast(`Levels are now out of 100 instead of 200: each level counts double, so you're level ${heroShown()}. Your stats and strength haven't changed.`, ICONS.star, true)); save(); }
   if (perksDue().length) later(4, () => toast(`You can choose a perk! Open your Hero card (Tab).`, ICONS.star, true));
 }
 // v83.2: + buttons for 1, 5, 10 or all your points at once
@@ -4180,17 +4192,17 @@ function statEffect() {
 function perksHtml() {
   const due = perksDue(), got = PERK_AT.filter((L) => (S.perks || {})[L]);
   const next = PERK_AT.find((L) => heroLvl() < L);
-  return `<h4 class="sub">Perks <small>pick one at level 25, 50, 75, 100, then every 25 levels</small></h4>
-    ${due.length ? `<button class="primary perkready" data-perkpick="1" type="button">★ Choose your level ${PERK_AT[due[0]]} perk</button>` : ''}
-    ${got.length ? `<div class="perklist">${got.map((L) => { const id = S.perks[L], P = perkInfo(id); return P ? `<div class="perkrow"><img src="${ICONS[PERK_ICON[id]] || ICONS.star}" alt=""><b>${P[0]}</b><small>Lv ${L} · ${P[1]}</small></div>` : ''; }).join('')}</div>` : due.length ? '' : `<p class="hint">Your first perk comes at level 25.</p>`}
-    ${next && !due.length && got.length ? `<p class="hint">Next perk at level ${next}.</p>` : ''}`;
+  return `<h4 class="sub">Perks <small>pick one at level 10, 25, 40, 50, then 60, 75, 90 and 100</small></h4>
+    ${due.length ? `<button class="primary perkready" data-perkpick="1" type="button">★ Choose your level ${lvShow(PERK_AT[due[0]])} perk</button>` : ''}
+    ${got.length ? `<div class="perklist">${got.map((L) => { const id = S.perks[L], P = perkInfo(id); return P ? `<div class="perkrow"><img src="${ICONS[PERK_ICON[id]] || ICONS.star}" alt=""><b>${P[0]}</b><small>Lv ${lvShow(L)} · ${P[1]}</small></div>` : ''; }).join('')}</div>` : due.length ? '' : `<p class="hint">Your first perk comes at level 25.</p>`}
+    ${next && !due.length && got.length ? `<p class="hint">Next perk at level ${lvShow(next)}.</p>` : ''}`;
 }
 // pick one of three perks for the earliest tier you have reached
 function openPerkPick(after) {
   const due = perksDue(); if (!due.length) return;
   const i = due[0], L = PERK_AT[i], ch = perkChoices(i), d = $('dialog');
   talking = null;
-  d.innerHTML = `<h3>Choose a perk <small>Level ${L}</small></h3><p>Pick one. It lasts forever (Master Orrin in Jerry Village can swap it later for coins).</p>
+  d.innerHTML = `<h3>Choose a perk <small>Level ${lvShow(L)}</small></h3><p>Pick one. It lasts forever (Master Orrin in Jerry Village can swap it later for coins).</p>
     <div class="perkcards">${ch.map((id) => { const P = perkInfo(id); return `<button class="perkcard" data-perk="${id}" type="button"><img src="${ICONS[PERK_ICON[id]] || ICONS.star}" alt=""><b>${P[0]}</b><span>${P[1]}</span></button>`; }).join('')}</div>
     <div class="row"><button id="perklater" type="button">Decide later</button></div>`;
   d.querySelectorAll('[data-perk]').forEach((b) => { b.onclick = () => {
@@ -4214,8 +4226,8 @@ function openAlloc(npc) {
   d.innerHTML = `<h3>${npc.name}</h3><p>Point Allocation! Spent your points badly? I can take them all back so you can spend them again. I can swap your perks too.</p>
     <div class="allocrow">${Object.entries(STATS).map(([k, [nm, ic]]) => `<span><img src="${ICONS[ic]}" alt="">${nm} <b>+${A[k] || 0}</b></span>`).join('')}</div>
     <div class="row"><button id="areset" class="primary" type="button" ${!spent || S.coins < cost ? 'disabled' : ''}>Reset my ${spent} points (${fmt(cost)} coins)</button></div>
-    ${due.length ? `<div class="row"><button id="apick" class="primary" type="button">★ Choose my level ${PERK_AT[due[0]]} perk</button></div>` : ''}
-    ${got.length ? `<h4 class="sub">Swap a perk</h4><div class="perklist">${got.map((L) => { const id = S.perks[L], P = perkInfo(id) || ['?', '']; return `<div class="perkrow"><img src="${ICONS[PERK_ICON[id]] || ICONS.star}" alt=""><b>${P[0]}</b><small>Lv ${L}</small><button data-swap="${L}" type="button" ${S.coins < perkSwapCost(L) ? 'disabled' : ''}>Swap (${fmt(perkSwapCost(L))})</button></div>`; }).join('')}</div><p class="hint">Swapping gives you three fresh choices for that level.</p>` : '<p class="hint">Perks come at level 25, 50, 75 and 100, then every 25 levels.</p>'}
+    ${due.length ? `<div class="row"><button id="apick" class="primary" type="button">★ Choose my level ${lvShow(PERK_AT[due[0]])} perk</button></div>` : ''}
+    ${got.length ? `<h4 class="sub">Swap a perk</h4><div class="perklist">${got.map((L) => { const id = S.perks[L], P = perkInfo(id) || ['?', '']; return `<div class="perkrow"><img src="${ICONS[PERK_ICON[id]] || ICONS.star}" alt=""><b>${P[0]}</b><small>Lv ${lvShow(L)}</small><button data-swap="${L}" type="button" ${S.coins < perkSwapCost(L) ? 'disabled' : ''}>Swap (${fmt(perkSwapCost(L))})</button></div>`; }).join('')}</div><p class="hint">Swapping gives you three fresh choices for that level.</p>` : '<p class="hint">Perks come at level 10, 25, 40 and 50, then again at 60, 75, 90 and 100.</p>'}
     <div class="row"><button id="abye" type="button">Bye</button></div>`;
   $('areset').onclick = () => {
     if (S.coins < cost || !spent) return;
@@ -4433,7 +4445,7 @@ function floatText(p, text, cls = '') {
 const npcName = (id) => npcs.find((n) => n.id === id).name;
 // how a monster's level compares to yours: grey = easy, white = fair, orange = tough, red = deadly
 function lvClass(L) { const d = L - heroLvl(); return d <= -8 ? 'easy' : d <= 3 ? 'fair' : d <= 12 ? 'tough' : 'deadly'; }
-function lvTagSet(el, L, elite) { const c = lvClass(L); setText(el, elite ? `★ ${typeof elite === 'string' ? `${elite} ` : ''}Champion · Lv ${L}` : `Lv ${L}`); if (!!elite !== !!el._e) { el._e = !!elite; el.classList.toggle('elite', !!elite); } if (el._c !== c) { if (el._c) el.classList.remove(el._c); el.classList.add(c); el._c = c; } }
+function lvTagSet(el, L, elite) { const c = lvClass(L); setText(el, elite ? `★ ${typeof elite === 'string' ? `${elite} ` : ''}Champion · Lv ${lvShow(L)}` : `Lv ${lvShow(L)}`); if (!!elite !== !!el._e) { el._e = !!elite; el.classList.toggle('elite', !!elite); } if (el._c !== c) { if (el._c) el.classList.remove(el._c); el.classList.add(c); el._c = c; } }
 function bossUi() {
   if (!player) return;
   const b = $('sheet').hidden ? enemies.find((e) => e.T.boss && e.inside === where && e.hp > 0 && (e.state === 'chase' || e.state === 'slam') && Math.hypot(e.pos.x - player.pos.x, e.pos.z - player.pos.z) < 32) : null;
@@ -4727,7 +4739,7 @@ function openSail(npc) {
   d.innerHTML = '<h3></h3><p></p><div class="row"></div>';
   d.querySelector('h3').textContent = npc.name; d.querySelector('p').textContent = text;
   const row = d.querySelector('.row');
-  for (const to of dests) { const go = document.createElement('button'); go.className = 'primary'; go.textContent = to === 'out' ? 'Sail home' : LANDS[to].optional ? `Sail to ${LANDS[to].name} (Lv 55+ monsters!)` : `Sail to ${LANDS[to].name}`; go.onclick = () => { closeDialog(); sailTo(to); }; row.appendChild(go); }
+  for (const to of dests) { const go = document.createElement('button'); go.className = 'primary'; go.textContent = to === 'out' ? 'Sail home' : LANDS[to].optional ? `Sail to ${LANDS[to].name} (Lv 28+ monsters!)` : `Sail to ${LANDS[to].name}`; go.onclick = () => { closeDialog(); sailTo(to); }; row.appendChild(go); }
   const no = document.createElement('button'); no.textContent = 'Not yet'; no.onclick = closeDialog; row.appendChild(no);
   showDialog(d, { talky: true });
   npc.actor.face(player.pos.x, player.pos.z);
@@ -4800,7 +4812,7 @@ function refreshUI() {
   const mh = maxHp(); if (S.hp > mh) S.hp = mh;
   $('hpfill').style.width = `${Math.max(0, (S.hp / mh) * 100)}%`;
   $('hptext').textContent = `${Math.max(0, Math.ceil(S.hp))} / ${mh}`;
-  { const L = heroLvl(), lo = HXT[L] || 0, hi = HXT[L + 1], max = L >= HERO_MAX || hi == null;
+  { const L = heroShown(), lo = shownXp(L), hi = shownXp(L + 1), max = L >= LV_CAP;
     const k = max ? 1 : Math.max(0, Math.min(1, (S.hero.xp - lo) / (hi - lo)));
     $('xpfill').style.width = `${(k * 100).toFixed(1)}%`;
     $('xptext').textContent = max ? `Level ${L} · max level` : `Level ${L} · ${Math.floor(S.hero.xp - lo).toLocaleString()} / ${(hi - lo).toLocaleString()} XP`; }
@@ -4834,14 +4846,14 @@ function renderSheet() {
   if (sheetMode === 'crew') { renderCrew(el); return; }
   if (sheetMode === 'card') { renderCard(el); return; }
   if (sheetMode === 'skills') {
-    const L = heroLvl(), cur = HXT[L], next = HXT[Math.min(HERO_MAX, L + 1)], free = freePoints();
-    const pct = L >= HERO_MAX ? 100 : ((S.hero.xp - cur) / (next - cur)) * 100;
+    const L = heroShown(), cur = shownXp(L), next = shownXp(Math.min(LV_CAP, L + 1)), free = freePoints();
+    const pct = L >= LV_CAP ? 100 : ((S.hero.xp - cur) / (next - cur)) * 100;
     const effect = statEffect();
     const w = W();
     el.innerHTML = `<h3>Hero <small>Level ${L}</small></h3>
-      <div class="herolvl"><div class="xp"><i style="width:${pct}%"></i></div><small>${Math.floor(S.hero.xp - cur)} / ${next - cur} XP to level ${L + 1}</small></div>
+      <div class="herolvl"><div class="xp"><i style="width:${pct}%"></i></div><small>${L >= LV_CAP ? 'Max level' : `${Math.floor(S.hero.xp - cur)} / ${next - cur} XP to level ${L + 1}`}</small></div>
       <div class="stats">${Object.entries(STATS).map(([k, [nm, ic]]) => `<div class="stat"><img src="${ICONS[ic]}" alt=""><span class="nm">${nm}</span><span class="lv">${stat(k)}</span><small>${effect[k]}</small>${free > 0 ? plusBtns(k, nm, free) : ''}</div>`).join('')}</div>
-      <p class="hint">${free > 0 ? `<b>${free} point${free > 1 ? 's' : ''} to spend.</b> ` : ''}You get ${FREE_PER_LEVEL} more points each level. Master Orrin in Jerry Village resets them for coins.</p>${perksHtml()}
+      <p class="hint">${free > 0 ? `<b>${free} point${free > 1 ? 's' : ''} to spend.</b> ` : ''}You get ${FREE_PER_LEVEL * 2} more points each level (and +2 to every stat). Master Orrin in Jerry Village resets them for coins.</p>${perksHtml()}
       <h4 class="sub">Weapon</h4><div class="gearbtn now"><b><img src="${ICONS[w.type]}" alt="">${w.name}</b><span>${gearStats(w)}</span></div>
       <h4 class="sub">Gathering</h4><div class="skills">${SKILLS.filter(([k]) => k !== 'crafting').map(([k, nm]) => {
       const l = lvl(k), c0 = XPT[l], n0 = XPT[Math.min(99, l + 1)];
@@ -4924,6 +4936,8 @@ function renderSheet() {
       <h4>Graphics</h4>
       <div class="seg" id="o-gfx">${[['auto', 'Auto'], ['high', 'High'], ['medium', 'Medium'], ['low', 'Low']].map(([k, nm]) => `<button data-gfx="${k}" aria-pressed="${gfxMode === k}">${nm}</button>`).join('')}</div>
       <p class="hint">${gfxMode === 'auto' ? `Auto picks for your computer (now ${gfxLevel === 'high' ? 'High' : gfxLevel === 'medium' ? 'Medium' : 'Low'}).` : 'Low is smoothest on older computers and laptops.'}</p>
+      <button id="o-full" aria-pressed="${isFull()}">Fullscreen: ${isFull() ? 'On' : 'Off'} <small>(${keyOf('full')})</small></button>
+      <button id="o-fps" aria-pressed="${fpsShow}">Frame counter: ${fpsShow ? 'On' : 'Off'}</button>
       <h4>Time of day</h4>
       <div class="seg" id="o-tod">${[['cycle', 'Day and night'], ['day', 'Day'], ['golden', 'Golden hour'], ['night', 'Night']].map(([k, nm]) => `<button data-tod="${k}" aria-pressed="${(S.tod || 'cycle') === k}">${nm}</button>`).join('')}</div>
       <h4>Sound</h4>
@@ -4938,6 +4952,8 @@ function renderSheet() {
       <p class="hint">${net.on ? 'Your progress saves online, so it follows you to any computer.' : 'Progress saves in this browser.'}</p></div>`;
     $('o-style').onclick = () => { setStyled(!styled.on); renderSheet(); };
     $('o-guide').onclick = () => { S.guideOn = S.guideOn === false; save(); renderSheet(); };
+    $('o-full').onclick = () => toggleFull();
+    $('o-fps').onclick = () => { fpsShow = !fpsShow; try { localStorage.setItem('jq-fps', fpsShow ? '1' : ''); } catch (e) { /* private window */ } fpsMeter(0); renderSheet(); };
     el.querySelectorAll('[data-gfx]').forEach((b) => { b.onclick = () => { gfxSet(b.dataset.gfx); renderSheet(); }; });
     el.querySelectorAll('[data-bind]').forEach((b) => { b.onclick = () => { bindCapture = { act: b.dataset.bind, slot: +b.dataset.slot }; renderSheet(); }; });
     const vols = () => { S.vol = { music: +$('o-music').value, sfx: +$('o-sfx').value }; setVolumes(S.vol.music, S.vol.sfx); save(); };
@@ -5686,7 +5702,7 @@ const BIND_ACTIONS = [
   ['jump', 'Jump', ['Space', '']], ['interact', 'Talk / use / skip', ['KeyE', 'KeyF']],
   ['eat', 'Eat best food', ['KeyH', '']], ['map', 'Map', ['KeyM', '']],
   ['hero', 'Hero sheet', ['KeyP', '']], ['card', 'Hero card (your worth and towns)', ['Tab', '']], ['bag', 'Bag', ['KeyI', 'KeyB']], ['quests', 'Quests', ['KeyQ', '']],
-  ['emote', 'Emote wheel', ['KeyN', '']],
+  ['emote', 'Emote wheel', ['KeyN', '']], ['full', 'Fullscreen', ['KeyO', '']],
   ...[1, 2, 3, 4, 5, 6, 7, 8].map((i) => [`hot${i}`, `Hotbar slot ${i}`, [`Digit${i}`, '']]),
 ];
 const MOVE_KEY = { up: 'u', down: 'd', left: 'l', right: 'r', sprint: 'sprint' };
@@ -5757,6 +5773,7 @@ addEventListener('keydown', (e) => {
   else if (act === 'bag') { if (sheetMode !== 'bag') bagTab = 'items'; openSheet('bag'); }
   else if (act === 'quests') openSheet('quests');
   else if (act === 'emote') toggleEmotes();
+  else if (act === 'full') toggleFull();
   else if (act.startsWith('hot') && typeof useHotbar === 'function') { if (e.repeat && breath) return; hotKeyCode = e.code; try { useHotbar(+act.slice(3) - 1); } finally { hotKeyCode = null; } }
 });
 addEventListener('keyup', (e) => {
@@ -8530,14 +8547,37 @@ function gfxSet(mode) {
   gfxMode = mode; try { localStorage.setItem(GFX_KEY, mode); } catch (e) { /* private window */ }
   if (mode !== 'auto') gfxApply(mode); else { try { gfxApply(localStorage.getItem(GFX_KEY + '-auto') || 'high'); } catch (e) { gfxApply('high'); } }
 }
+// v87: fullscreen (Options button or O). Safari still uses the older webkit names.
+const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+function toggleFull() {
+  const d = document, el = d.documentElement;
+  try {
+    if (isFull()) { (d.exitFullscreen || d.webkitExitFullscreen).call(d); return; }
+    const go = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (!go) { toast("This browser can't go fullscreen.", ICONS.star); return; }
+    const r = go.call(el, { navigationUI: 'hide' }); if (r && r.catch) r.catch(() => toast("Fullscreen was blocked. Try the button in Options.", ICONS.star));
+  } catch (e) { toast("Fullscreen was blocked. Try the button in Options.", ICONS.star); }
+}
+for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => { if (!$('sheet').hidden && sheetMode === 'opts') renderSheet(); });
+// v87: an optional frame counter (Options), so you can see how smooth the game is running
+let fpsShow = false; try { fpsShow = !!localStorage.getItem('jq-fps'); } catch (e) { /* private window */ }
+let fpsMT = 0, fpsMN = 0;
+function fpsMeter(rawDt) {
+  let el = $('fpsc');
+  if (!fpsShow) { if (el) el.hidden = true; return; }
+  if (!el) { el = document.createElement('div'); el.id = 'fpsc'; document.body.appendChild(el); }
+  el.hidden = false; fpsMT += rawDt; fpsMN++;
+  if (fpsMT >= 0.5) { const f = Math.round(fpsMN / fpsMT); el.textContent = `${f} fps · ${gfxLevel === 'high' ? 'High' : gfxLevel === 'medium' ? 'Medium' : 'Low'}`; el.className = f >= 50 ? 'ok' : f >= 30 ? 'meh' : 'bad'; fpsMT = 0; fpsMN = 0; }
+}
 function gfxTick(rawDt) {
+  fpsMeter(rawDt);
   if (gfxMode !== 'auto' || !player || creator.open || document.hidden || gfxLevel === 'low') return;
   fpsT += rawDt; fpsN++;
   if (fpsT < 4) return;
   const fps = fpsN / fpsT; fpsT = 0; fpsN = 0;
-  // two slow checks in a row (8 seconds under 40 frames a second) steps the graphics down one level
+  // two slow checks in a row (8 seconds under 48 frames a second) steps the graphics down one level
   // (a really slow check, under 30, steps down straight away)
-  if (fps < 40) fpsSlow += fps < 30 ? 2 : 1; else fpsSlow = 0;
+  if (fps < 48) fpsSlow += fps < 30 ? 2 : 1; else fpsSlow = 0;
   if (fpsSlow >= 2) {
     fpsSlow = 0; const next = gfxLevel === 'high' ? 'medium' : 'low'; gfxApply(next);
     try { localStorage.setItem(GFX_KEY + '-auto', next); } catch (e) { /* ignore */ }
@@ -9956,7 +9996,7 @@ function heroTag() {
   if (v.z > 1) { setShown(heroTagEl, false); return; }
   setShown(heroTagEl, true);
   pin(heroTagEl, v);
-  const l = heroLvl(), txt = `${heroName()} · Lv ${l}`, col = tagColour(l), t = heroTitle(), tt = t ? t.name : '';
+  const l = heroLvl(), txt = `${heroName()} · Lv ${lvShow(l)}`, col = tagColour(l), t = heroTitle(), tt = t ? t.name : '';
   if (heroTagEl.dataset.t !== txt + col + tt) { heroTagEl.dataset.t = txt + col + tt; heroTagEl.querySelector('b').textContent = txt; heroTagEl.style.setProperty('--tc', col); setTagTitle(heroTagEl, tt, t ? t.col : ''); }
   const hs = `${Math.max(0, Math.round(S.hp))}/${maxHp()}`; if (heroTagEl.dataset.h !== hs) { heroTagEl.dataset.h = hs; tagHp(heroTagEl, hs); }
 }
@@ -10126,9 +10166,9 @@ function goldenCaught(e) {
 // you earn only by playing (beating bosses, reaching ranks, catching golden monsters, freeing towns).
 const RANKS = [
   { min: 1, name: 'Rookie', col: '#9a9aa8' },
-  { min: 15, name: 'Adventurer', col: '#5fbf6a' },
+  { min: 20, name: 'Adventurer', col: '#5fbf6a' },
   { min: 40, name: 'Veteran', col: '#4f9ae8' },
-  { min: 75, name: 'Champion', col: '#b06ae8' },
+  { min: 80, name: 'Champion', col: '#b06ae8' },
   { min: 110, name: 'Legend', col: '#ffb02e' },
   { min: 140, name: 'Mythic', col: '#ff4a6a' },
 ];
@@ -10142,7 +10182,7 @@ const COS = {
     horns: { name: 'Viking horns', r: 2, how: 'Defeat Bonecrusher' }, tricorn: { name: 'Pirate tricorn', r: 2, how: 'Defeat Rattlebones' }, wizard: { name: 'Starry wizard hat', r: 2, how: 'Defeat Harold the Grotesque' },
     witch: { name: 'Witch hat', r: 2, how: 'drop' }, plume: { name: 'Knight plume', r: 2, how: 'drop' },
     tiara: { name: 'Ice tiara', r: 3, how: 'Defeat Queen Frostwhisker' }, frog: { name: 'Frog hat', r: 3, how: 'Defeat the Gobbler' }, tophat: { name: 'Dapper top hat', r: 3, how: 'Defeat Pompington' }, halo: { name: 'Golden halo', r: 3, how: 'drop' },
-    goggles: { name: 'Brass goggles', r: 4, how: 'Defeat the Brassbolt Colossus' }, crown: { name: 'Royal crown', r: 4, how: 'Reach level 70 (Legend)' }, flame: { name: 'Crown of flames', r: 4, how: 'drop' },
+    goggles: { name: 'Brass goggles', r: 4, how: 'Defeat the Brassbolt Colossus' }, crown: { name: 'Royal crown', r: 4, how: 'Reach level 55 (Legend)' }, flame: { name: 'Crown of flames', r: 4, how: 'drop' },
     star: { name: 'Starfall diadem', r: 5, how: 'drop' },
   },
   outfit: {
@@ -10179,31 +10219,31 @@ const COS = {
   },
   cape: {
     crimson: { name: 'Crimson cape', r: 0, col: '#c8323a', how: 'drop' }, sky: { name: 'Sky cape', r: 0, col: '#6ab4f0', how: 'drop' },
-    royal: { name: 'Royal purple cape', r: 1, col: '#7a3ac8', how: 'Reach level 25 (Veteran)' }, sunset: { name: 'Sunset cape', r: 1, col: '#ff8a5a', how: 'drop' }, lavender: { name: 'Lavender cape', r: 1, col: '#c8a4ff', how: 'drop' },
+    royal: { name: 'Royal purple cape', r: 1, col: '#7a3ac8', how: 'Reach level 20 (Veteran)' }, sunset: { name: 'Sunset cape', r: 1, col: '#ff8a5a', how: 'drop' }, lavender: { name: 'Lavender cape', r: 1, col: '#c8a4ff', how: 'drop' },
     wood: { name: "Woodcutter's cape", r: 2, col: '#3f9a3e', how: 'Reach Woodcutting 50' }, mine: { name: "Miner's cape", r: 2, col: '#c8733a', how: 'Reach Mining 50' }, fish: { name: "Angler's cape", r: 2, col: '#3a8ae0', how: 'Reach Fishing 50' },
     ember: { name: 'Ember cape', r: 2, col: '#ff6a2a', how: 'Defeat Gagron' }, obsidian: { name: 'Obsidian cape', r: 2, col: '#22202c', how: 'drop' },
     midnight: { name: 'Midnight cape', r: 3, col: '#2a2a6a', glow: 0.15, how: 'Defeat Sir Soggington' }, starry: { name: 'Starry night cape', r: 3, col: '#1e2a6a', glow: 0.35, how: 'drop' },
-    gold: { name: 'Cloth-of-gold cape', r: 4, col: '#ffc83a', glow: 0.25, how: 'Reach level 70 (Legend)' }, phoenix: { name: 'Phoenix cape', r: 4, col: '#ff7a1a', glow: 0.45, how: 'drop' },
+    gold: { name: 'Cloth-of-gold cape', r: 4, col: '#ffc83a', glow: 0.25, how: 'Reach level 55 (Legend)' }, phoenix: { name: 'Phoenix cape', r: 4, col: '#ff7a1a', glow: 0.45, how: 'drop' },
     prism: { name: 'Prism cape', r: 5, col: '#ff6ad5', glow: 0.4, shimmer: true, how: 'drop' },
   },
   aura: {
     leaf: { name: 'Leafy aura', r: 0, col: '#8ad86a', how: 'drop' }, bubble: { name: 'Bubble aura', r: 1, col: '#9ae8ff', how: 'drop' },
     gold: { name: 'Golden harvest aura', r: 2, col: '#ffe08a', how: 'Gather from 10 golden trees or rocks' }, sakura: { name: 'Sakura aura', r: 2, col: '#ff9ac8', how: 'drop' }, jelly: { name: 'Royal jelly aura', r: 2, col: '#ffd84a', how: 'drop' },
-    frost: { name: 'Frost aura', r: 3, col: '#7fe8ff', how: 'Defeat Queen Frostwhisker' }, royal: { name: 'Royal aura', r: 3, col: '#b06ae8', how: 'Reach level 45 (Champion)' }, storm: { name: 'Storm aura', r: 3, col: '#a8c8ff', how: 'drop' },
+    frost: { name: 'Frost aura', r: 3, col: '#7fe8ff', how: 'Defeat Queen Frostwhisker' }, royal: { name: 'Royal aura', r: 3, col: '#b06ae8', how: 'Reach level 40 (Champion)' }, storm: { name: 'Storm aura', r: 3, col: '#a8c8ff', how: 'drop' },
     rose: { name: 'Rose aura', r: 4, col: '#ff5a9a', how: 'Be worth 100,000 coins' }, sun: { name: 'Sunfire aura', r: 4, col: '#ffa02e', how: 'Defeat the Brassbolt Colossus' }, inferno: { name: 'Inferno aura', r: 4, col: '#ff5a1a', how: 'drop' },
     dark: { name: 'Dark aura', r: 4, col: '#8a3aff', dark: true, how: 'drop' },
-    void: { name: 'Void aura', r: 5, col: '#7a3aff', how: 'Reach level 90 (Mythic)' }, prism: { name: 'Prism aura', r: 5, col: '#ff6ad5', shimmer: true, how: 'drop' },
+    void: { name: 'Void aura', r: 5, col: '#7a3aff', how: 'Reach level 70 (Mythic)' }, prism: { name: 'Prism aura', r: 5, col: '#ff6ad5', shimmer: true, how: 'drop' },
   },
   trail: {
     leaves: { name: 'Leaf trail', r: 0, col: '#8ad86a', how: 'drop' }, sparkle: { name: 'Sparkle trail', r: 1, col: '#fff2a0', how: 'Reach level 10' }, petals: { name: 'Petal trail', r: 1, col: '#ffb0d8', how: 'drop' },
     ember: { name: 'Ember trail', r: 2, col: '#ff8a3a', how: 'Defeat Gagron' }, frost: { name: 'Snowflake trail', r: 2, col: '#dff6ff', how: 'Defeat Grumblefrost' }, bubbles: { name: 'Bubble trail', r: 2, col: '#b8ffd8', how: 'Defeat Mother Mire' },
     hearts: { name: 'Heart trail', r: 3, col: '#ff8ac8', how: 'drop' }, stars: { name: 'Star trail', r: 3, col: '#ffe27a', how: 'drop' },
-    shadow: { name: 'Shadow trail', r: 4, col: '#6a3aa8', how: 'Reach level 90 (Mythic)' }, rainbow: { name: 'Rainbow trail', r: 5, col: '#ff6ad5', shimmer: true, how: 'drop' },
+    shadow: { name: 'Shadow trail', r: 4, col: '#6a3aa8', how: 'Reach level 70 (Mythic)' }, rainbow: { name: 'Rainbow trail', r: 5, col: '#ff6ad5', shimmer: true, how: 'drop' },
   },
 };
 // v71: pets. A little monster friend follows you around and gives one small bonus. Friends online see it too.
 COS.pet = {
-  slimy: { name: 'Jelly', r: 1, how: 'Reach level 5', model: 'slime', s: 0.42, tint: '#ff8ac8', col: '#ff8ac8', hp: 0.05, bonus: '+5% health' },
+  slimy: { name: 'Jelly', r: 1, how: 'Reach level 3', model: 'slime', s: 0.42, tint: '#ff8ac8', col: '#ff8ac8', hp: 0.05, bonus: '+5% health' },
   honey: { name: 'Honeydrop', r: 1, how: 'drop', model: 'slime', s: 0.42, tint: '#ffc83a', col: '#ffc83a', coins: 0.06, bonus: '+6% coins from monsters' },
   flit: { name: 'Flit', r: 2, how: 'drop', model: 'bat', s: 0.42, tint: '#8a6ac8', col: '#8a6ac8', fly: 1.3, xp: 0.05, bonus: '+5% XP from monsters' },
   rattles: { name: 'Rattles', r: 2, how: 'Defeat 25 Champions', model: 'skel_minion', s: 0.65, col: '#e8e0d0', def: 0.05, bonus: '+5% defense' },
@@ -10283,12 +10323,12 @@ const beaten = (t) => !!((S.beat || {})[t] || (S.letters || {})[t]);
 function cosEarned() {
   const out = new Set(), l = heroLvl();
   for (const [t, ids] of Object.entries(COS_BOSS)) if (beaten(t)) ids.forEach((i) => out.add(i));
-  if (l >= 5) out.add('pet:slimy');
-  if (l >= 15) out.add('trail:sparkle');
+  if (l >= 6) out.add('pet:slimy');
+  if (l >= 20) out.add('trail:sparkle');
   if ((S.champKills || 0) >= 25) out.add('pet:rattles');
   if (beaten('boss_gagron')) out.add('pet:gagjr');
   if (l >= 40) out.add('cape:royal');
-  if (l >= 75) out.add('aura:royal');
+  if (l >= 80) out.add('aura:royal');
   if (l >= 110) { out.add('hat:crown'); out.add('cape:gold'); }
   if (l >= 140) { out.add('aura:void'); out.add('trail:shadow'); }
   if ((S.goldenN || 0) > 0) out.add('trail:hearts');
@@ -10321,7 +10361,7 @@ function cosTick() {
 // titles shown over your name tag
 function titleList() {
   const l = heroLvl(), T = [];
-  RANKS.forEach((r, i) => T.push({ id: `rank${i}`, name: r.name, how: `Reach level ${r.min}`, ok: l >= r.min, col: r.col }));
+  RANKS.forEach((r, i) => T.push({ id: `rank${i}`, name: r.name, how: `Reach level ${lvShow(r.min)}`, ok: l >= r.min, col: r.col }));
   const extra = [
     ['dragon', 'Dragon Tamer', 'Defeat Gagron', beaten('boss_gagron')], ['frostbane', 'Frostbane', 'Defeat Queen Frostwhisker', beaten('boss_frost')],
     ['gulper', 'Gobbler Gulper', 'Defeat the Gobbler', beaten('boss_gobbler')], ['riddler', 'Riddle Master', 'Answer the Sphinx Engine', S.quests.st_sphinx && S.quests.st_sphinx.state === 'done'],
@@ -10731,7 +10771,7 @@ function renderBag(el) {
     const cslot = (sl) => { const id = C.eq[sl], c = id && COS[sl][id]; return `<button class="dslot cos ${c ? RARITY[c.r || 0].id : 'empty'}" data-dslot="cos:${sl}" aria-pressed="${dollSlot === `cos:${sl}`}">${c ? `<span class="swatch" style="--sw:${c.col || c.body || '#e8a93a'}"></span>` : '<i></i>'}<small>${c ? c.name : COS_SLOTS[sl]}</small></button>`; };
     body = `<div class="doll" style="--rank:${R.col}">
       <div class="dcol">${slot('weapon')}${slot('shield')}${slot('armour')}${slot('gadget')}${cslot('trail')}</div>
-      <div class="dfig"><div class="dprev" title="Drag to turn your hero"></div><b>${esc(heroName())}</b><span class="drank">${R.name} · Lv ${heroLvl()}</span>${t && !t.id.startsWith('rank') ? `<em>${esc(t.name)}</em>` : ''}</div>
+      <div class="dfig"><div class="dprev" title="Drag to turn your hero"></div><b>${esc(heroName())}</b><span class="drank">${R.name} · Lv ${heroShown()}</span>${t && !t.id.startsWith('rank') ? `<em>${esc(t.name)}</em>` : ''}</div>
       <div class="dcol">${cslot('hat')}${cslot('outfit')}${cslot('cape')}${cslot('aura')}${cslot('pet')}</div></div>
       <div class="dstats"><div><img src="${ICONS[w.type]}" alt=""><span>Hit</span><b>${Math.round(w.dmg * dmgMult() * pathDmg())}</b></div><div><img src="${ICONS.shield}" alt=""><span>Defense</span><b>${totalDef()}</b></div><div><img src="${ICONS.heart}" alt=""><span>Health</span><b>${maxHp()}</b></div><div><img src="${ICONS.star}" alt=""><span>Renown</span><b>+${Math.round((renown() - 1) * 100)}%</b></div></div>
       ${(() => { const oc = COS.outfit[C.eq.outfit || '']; return oc && oc.helm ? `<button id="helmtog" class="helmtog" aria-pressed="${!S.look.helmOff}">${S.look.helmOff ? 'Show helmet' : 'Hide helmet'}</button>` : ''; })()}
@@ -10777,7 +10817,7 @@ function renderBag(el) {
     const total = Object.values(COS).reduce((a, s) => a + Object.keys(s).length, 0), have = Object.keys(C.got).length;
     body = `<button id="b-appear" class="primary">Change appearance (face, hair, body)</button><h4 class="sub">Title <small>shown over your name</small></h4><div class="titles">${T.map((t) => `<button class="titlebtn${t.ok ? '' : ' locked'}" data-title="${t.id}" aria-pressed="${cur && cur.id === t.id}" ${t.ok ? '' : 'disabled'} style="--tc:${t.col}" title="${t.how}">${t.name}${t.ok ? '' : `<small>${t.how}</small>`}</button>`).join('')}</div>
       <h4 class="sub">Looks <small>${have} of ${total} found</small></h4><div class="cosgrid">${Object.entries(COS_SLOTS).map(([sl, nm]) => { const c = C.eq[sl] && COS[sl][C.eq[sl]]; return `<button class="dslot cos ${c ? RARITY[c.r || 0].id : 'empty'}" data-dslot="cos:${sl}"><span class="swatch" style="--sw:${c ? c.col || c.body || '#e8a93a' : '#d8c8a8'}"></span><small>${nm}</small></button>`; }).join('')}</div>
-      <p class="hint">Ranks: ${RANKS.map((r) => `<b style="color:${r.col}">${r.name}</b> (${r.min})`).join(' · ')}. Every rank gives +5% damage and health, a bigger aura and flashier charged attacks.</p>`;
+      <p class="hint">Ranks: ${RANKS.map((r) => `<b style="color:${r.col}">${r.name}</b> (${lvShow(r.min)})`).join(' · ')}. Every rank gives +5% damage and health, a bigger aura and flashier charged attacks.</p>`;
   }
   el.innerHTML = `<h3>Inventory <small>${fmt(S.coins)} coins${S.bank ? ` · ${fmt(S.bank)} banked` : ''}</small></h3><div class="bagtabs">${Object.entries(tabs).map(([k, n]) => `<button data-btab="${k}" aria-pressed="${bagTab === k}">${n}</button>`).join('')}</div><div class="bagbody">${body}</div>${sheetHotbar()}`;
   if (keepScroll) { el.scrollTop = sTop; const nb = el.querySelector('.bagbody'); if (nb) nb.scrollTop = bTop; }
@@ -10887,12 +10927,12 @@ const upgradeCost = (T, l) => Math.round(TOWN_LEVELS[l].cost * T.stars * townMul
 // Tab: a hero card with your look, level, gold, net worth and the towns you run
 function renderCard(el) {
   const nw = netWorth(), mine = TOWNS.filter((T) => townMine(T.id)), rk = rankOf(heroLvl()), R = RANKS[rk], t = heroTitle(), ch = chapterNow();
-  const L = heroLvl(), cur = HXT[L], next = HXT[Math.min(HERO_MAX, L + 1)], pct = L >= HERO_MAX ? 100 : ((S.hero.xp - cur) / (next - cur)) * 100;
+  const L = heroShown(), cur = shownXp(L), next = shownXp(Math.min(LV_CAP, L + 1)), pct = L >= LV_CAP ? 100 : ((S.hero.xp - cur) / (next - cur)) * 100;
   el.innerHTML = `<h3>${esc(heroName())} <small>${ch.tag}</small></h3>
     <div class="herocard" style="--rank:${R.col}">
       <div class="dfig"><div class="dprev" title="Drag to turn your hero"></div><span class="drank">${R.name}</span>${t && t.name !== R.name ? `<em>${esc(t.name)}</em>` : ''}</div>
       <div class="hcstats">
-        <div class="hclvl"><b>Level ${L}</b><div class="hcbar"><i style="width:${pct.toFixed(1)}%"></i></div><small>${L >= HERO_MAX ? 'Max level' : `${fmt(S.hero.xp - cur)} / ${fmt(next - cur)} XP`}</small></div>
+        <div class="hclvl"><b>Level ${L}</b><div class="hcbar"><i style="width:${pct.toFixed(1)}%"></i></div><small>${L >= LV_CAP ? 'Max level' : `${fmt(S.hero.xp - cur)} / ${fmt(next - cur)} XP`}</small></div>
         <div class="hcrow"><img src="${ICONS.coins}" alt=""><span>Gold</span><b>${fmt(nw.coins)}</b></div>
         ${nw.bank ? `<div class="hcrow"><img src="${ICONS.coins}" alt=""><span>In the bank</span><b>${fmt(nw.bank)}</b></div>` : ''}
         <div class="hcrow"><img src="${ICONS.star}" alt=""><span>Items</span><b>${fmt(nw.items)}</b></div>
@@ -10916,7 +10956,7 @@ function heroStatsHtml() {
   const effect = statEffect();
   return `<h4 class="sub">Stats ${free > 0 ? `<small><b>${free} point${free > 1 ? 's' : ''} to spend</b></small>` : ''}</h4>
       <div class="stats">${Object.entries(STATS).map(([k, [nm, ic]]) => `<div class="stat"><img src="${ICONS[ic]}" alt=""><span class="nm">${nm}</span><span class="lv">${stat(k)}</span><small>${effect[k]}</small>${free > 0 ? plusBtns(k, nm, free) : ''}</div>`).join('')}</div>
-      <p class="hint">You get ${FREE_PER_LEVEL} more points each level. Master Orrin in Jerry Village resets them for coins.</p>
+      <p class="hint">You get ${FREE_PER_LEVEL * 2} more points each level (and +2 to every stat). Master Orrin in Jerry Village resets them for coins.</p>
       ${perksHtml()}
       <h4 class="sub">Weapon mastery</h4><div class="stats">${Object.entries(MASTERY).map(([t, nm]) => { const l = masteryLv(t), k = (S.mastery || {})[t] || 0, next = l < 10 ? 8 * (l + 1) ** 2 : 0; return `<div class="stat"><img src="${mIcon(t)}" alt=""><span class="nm">${nm}</span><span class="lv">${l}</span><small>${l ? `+${(l * 1.5).toFixed(1).replace(/\.0$/, '')}% damage · ` : ''}${next ? `${fmt(k)} / ${fmt(next)} monsters` : 'Mastered!'}</small></div>`; }).join('')}</div>
       <p class="hint">Beat monsters with a kind of weapon to master it, up to +15% damage.</p>

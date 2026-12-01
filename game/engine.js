@@ -446,7 +446,7 @@ addEventListener('resize', () => {
 // high: sharp, smooth edges, big soft shadows. medium: normal sharpness, lighter edge smoothing, smaller shadows.
 // low: renders at a lower resolution, no edge smoothing, simple shadows that update every other frame.
 export const QUALITY = {
-  high: { pr: Math.min(window.devicePixelRatio || 1, 1.5), samples: 4, shadow: 2048, soft: true, shadowEvery: 1 },
+  high: { pr: Math.min(window.devicePixelRatio || 1, 1.25), samples: 4, shadow: 2048, soft: true, shadowEvery: 1 },
   medium: { pr: Math.min(window.devicePixelRatio || 1, 1), samples: 2, shadow: 1024, soft: true, shadowEvery: 1 },
   low: { pr: Math.min(window.devicePixelRatio || 1, 1) * 0.75, samples: 0, shadow: 1024, soft: false, shadowEvery: 2, noPlants: true }, // low also hides the little grass tufts and flowers
 };
