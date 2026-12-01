@@ -478,6 +478,51 @@
   .qdone ul { margin: 6px 0 0; padding-left: 18px; font-size: 13px; color: var(--ink-soft); columns: 2; }
   .quest .chapter { display: block; margin: 0; }
   h4.sub { font-family: var(--display); color: var(--plum); margin: 12px 0 6px; font-size: 15px; }
+  /* v92.2: quest journal (list + page), objective bars, and quest rewards in the talk box */
+  body.sheet-quests #sheet { width: 700px; }
+  body.sheet-quests .herotag, body.sheet-quests .ebar, body.sheet-quests .lvtag { visibility: hidden; }
+  .qjournal { display: grid; grid-template-columns: 250px 1fr; gap: 14px; align-items: start; }
+  .qlist { display: grid; gap: 6px; }
+  .qgroup summary { cursor: pointer; font: 700 14px var(--display); color: var(--plum); padding: 2px 2px 4px; list-style: none; }
+  .qgroup summary::-webkit-details-marker { display: none; }
+  .qgroup summary::before { content: '▸ '; } .qgroup[open] summary::before { content: '▾ '; }
+  .qgroup summary small { font: 800 11px var(--body); color: var(--ink-soft); }
+  .qrow { display: flex; align-items: center; gap: 6px; width: 100%; text-align: left; margin: 0 0 4px; padding: 6px 8px; min-height: 0; border-radius: 10px; font: 700 13px var(--body); background: #f2e2bd; box-shadow: none; }
+  .qrow .qnm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .qrow .tag { margin-left: 0; flex: none; font-size: 10px; }
+  .qrow.story { background: linear-gradient(180deg, #f6e3b0, #ecd28f); }
+  .qrow.done { opacity: .72; }
+  .qrow.sel { outline: 3px solid #8f62d8; outline-offset: 0; }
+  .qrow .qpin { color: #8f62d8; font-size: 12px; }
+  .qdetail { min-width: 0; }
+  .qpage { background: #f6e8c6; border: 2px solid var(--ink); border-radius: 14px; padding: 12px 14px; }
+  .qpage.story { background: linear-gradient(180deg, #f8e7b8, #efd69a); box-shadow: inset 0 0 0 2px #b98a3a; }
+  .qpage h4 { margin: 2px 0 6px; font: 700 20px var(--display); color: var(--ink); text-wrap: balance; }
+  .qpage .chapter { display: block; font: 700 11px var(--display); letter-spacing: .06em; text-transform: uppercase; color: #8a5a10; }
+  .qpage .chapter.side { color: var(--plum); }
+  .qmeta { display: flex; flex-wrap: wrap; gap: 4px 14px; font: 800 12px var(--body); color: var(--ink-soft); }
+  .qpage blockquote { margin: 10px 0; padding: 6px 10px; border-left: 3px solid var(--parch-deep); font-style: italic; font-size: 13.5px; line-height: 1.45; color: #5a3a22; }
+  .qstep { margin: 0 0 10px; font-size: 14px; line-height: 1.4; }
+  .qneeds { display: grid; gap: 6px; margin: 8px 0; }
+  .qneeds em, .qrew em { font: 700 11px var(--display); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-soft); font-style: normal; }
+  .qobj { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; font: 700 13px var(--body); }
+  .qobj b { font-variant-numeric: tabular-nums; }
+  .qobj i, .trkobj i { grid-column: 1 / -1; display: block; height: 7px; border-radius: 4px; background: linear-gradient(90deg, var(--leaf) var(--p), #e3c48a var(--p)); box-shadow: inset 0 0 0 1px rgb(74 42 23 / .25); }
+  .qobj.ok span { color: #2f7a2a; }
+  .qrew.big { flex-wrap: wrap; gap: 6px 12px; margin: 10px 0 4px; align-items: center; }
+  .qrew.big em { flex-basis: 100%; }
+  .qrew.big span { background: rgb(255 255 255 / .45); border: 1.5px solid rgb(74 42 23 / .3); border-radius: 999px; padding: 2px 9px 2px 4px; }
+  .qrew.big img { width: 18px; height: 18px; }
+  .qpage .row { margin-top: 10px; }
+  #dialog .qtitle { display: block; margin: 8px 0 2px; font: 700 12px var(--display); letter-spacing: .05em; text-transform: uppercase; color: var(--plum); }
+  #dialog .qrew { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 6px 0 2px; align-items: center; font-size: 13px; }
+  #dialog .qrew em { font-style: normal; }
+  #dialog .qrew img { width: 18px; height: 18px; }
+  #dialog .qneeds { max-width: 360px; }
+  #tracker .trkobj { display: grid; grid-template-columns: 1fr auto; gap: 1px 8px; font-size: 12px; margin-top: 3px; }
+  #tracker .trkobj i { height: 5px; }
+  #tracker .trkobj.ok span { color: #2f7a2a; }
+  @media (max-width: 760px) { body.sheet-quests #sheet { width: auto; left: 16px; } .qjournal { grid-template-columns: 1fr; } .qdetail { order: -1; } }
   .gearlist { display: grid; gap: 6px; }
   .gearbtn b { display: flex; align-items: center; gap: 6px; }
   .gearbtn b img { width: 22px; height: 22px; }

@@ -333,6 +333,77 @@ const QUESTS = {
   },
 };
 
+// v92.2: more side quests. Folk who used to only chat now have jobs for you, a few people have a second job once
+// the first is done, and many rewards include items. A giver hands out their side quests one at a time, in order.
+Object.assign(QUESTS, {
+  trout_supper: {
+    name: 'Fish Pie Friday', giver: 'bertha',
+    intro: "It's fish pie night and the lake's been stingy with me! Catch me 4 trout and I'll bake you a pie or two for the road.",
+    ready: 'Look at the size of them! Pies coming right up.', done: 'Best fish pie in the kingdom, if I say so myself. And I do.',
+    need: { trout: 4 }, reward: { coins: 120, xp: { fishing: 400 }, items: { fish_pie: 2 } }, desc: 'Catch 4 trout and bring them to Bertha at the inn.',
+  },
+  crier_voice: {
+    name: 'A Voice for the Crier', giver: 'crier',
+    intro: "Hear ye... *cough*... hear ye! I've shouted my voice to bits. Granny says warm pie fixes anything. Fetch me 2 apple pies from Marta's stall in the market?",
+    ready: 'HEAR YE! Ha! It is back! Thank you, hero!', done: 'HEAR YE! The kingdom thanks you! Mostly me. I thank you.',
+    need: { pie: 2 }, reward: { coins: 90, xp: { hero: 350 }, items: { stew: 1 } }, desc: 'Buy 2 apple pies at Marta\'s stall and bring them to Bertram the Town Crier.',
+  },
+  lumi_wisps: {
+    name: 'Supper for the Wisps', giver: 'lumi',
+    intro: 'My wisps have gone dim, poor things. They feed on bone dust, the grey powder monsters drop. Bring me 4 and they will glow for a week.',
+    ready: 'Oh, listen to them hum! Thank you. Take this. It was hidden in the moss.', done: 'The wisps say hello. Well, they hum it.',
+    need: { bone_dust: 4 }, reward: { coins: 200, xp: { hero: 600 }, items: { silver_ring: 1 } }, desc: 'Bring Lumi in Glimmerwood 4 bone dust (monsters drop it).',
+  },
+  dot_iron: {
+    name: "Dot's Big Dig", giver: 'dot',
+    intro: 'I struck a seam so rich I fainted. Twice. My pick broke on the second faint. Dig me 5 iron ore while I fix it, and I will share the best thing I found.',
+    ready: 'That is good, honest iron! Here. I found it in a rock shaped like a potato.', done: 'Keep your pick sharp and your knees bent!',
+    need: { iron_ore: 5 }, reward: { coins: 220, xp: { mining: 500, hero: 400 }, items: { ruby: 1 } }, desc: 'Mine 5 iron ore and bring it to Prospector Dot in the Grumble Crags.',
+  },
+  mort_rest: {
+    name: 'Back to Bed, Bones', giver: 'mort', land: 'out',
+    intro: 'The skeletons keep climbing out of their graves and they never tidy up. Put 10 of the valley monsters back to sleep, would you? Skeletons, ghosts, I am not fussy.',
+    ready: 'Ten! The graveyard has not been this quiet in years. Here, a dead man left this map. He will not miss it.', done: 'Quiet as the grave. Which is the right amount of quiet.',
+    need: { kills: 10 }, reward: { coins: 260, xp: { hero: 900 }, items: { treasure_map: 1 } }, desc: 'Defeat 10 monsters in the valley for Gravekeeper Mort in Haunted Hollow.',
+  },
+  snow_hats: {
+    name: 'The Snowmen\'s Hats', giver: 'snowkid', land: 'frost',
+    intro: 'The skeletons stole all my snowmen\'s hats! Now the snowmen look sad. Well, sadder. Knock down 8 of the frosty skeletons and I bet the hats come back!',
+    ready: 'The hats are back! The snowmen are smiling! I drew the smiles, but still!', done: 'Snowman Hills is happy again. Thank you!',
+    need: { kills: 8 }, reward: { coins: 400, xp: { hero: 3500 }, items: { frost_gem: 1 } }, desc: 'Defeat 8 monsters in Frostwhisker Peaks for Pip Snowdrift.',
+  },
+  snow_silver: {
+    name: 'A Shiny Present', giver: 'snowkid',
+    intro: 'Granny\'s birthday is soon and I want to make her a ring. A real one! Can you mine me 4 frostsilver ore? I will give you my best treasure.',
+    ready: 'It is so shiny! Granny will love it. Here, my best treasure. It is mostly a ring.', done: 'Granny cried. Happy crying!',
+    need: { frostsilver_ore: 4 }, reward: { coins: 500, xp: { mining: 1500, hero: 2000 }, items: { silver_ring: 2 } }, desc: 'Mine 4 frostsilver ore in Frostwhisker Peaks for Pip Snowdrift.',
+  },
+  tad_wellies: {
+    name: 'Revenge for the Wellies', giver: 'tadpole', land: 'marsh',
+    intro: 'The Gobbler ate my wellies, and the bog monsters laughed at me! Teach 10 of them a lesson. Please. For the wellies.',
+    ready: 'They will never laugh at wellies again! Here, I found this in the mud.', done: 'I have new wellies now. Yellow ones!',
+    need: { kills: 10 }, reward: { coins: 700, xp: { hero: 9000 }, items: { ruby: 1 } }, desc: 'Defeat 10 monsters in Gobbler Marsh for Tadpole Tim.',
+  },
+  tad_bogwood: {
+    name: 'A Raft for Tim', giver: 'tadpole',
+    intro: 'I am building a raft to find my old wellies at the bottom of the Deep Pool. I need 5 bogwood logs. Grandpa says you need Woodcutting 30.',
+    ready: 'A raft! An actual raft! You can have my lucky stew. I did not lick it. Much.', done: 'The raft floats! Mostly.',
+    need: { bogwood_logs: 5 }, reward: { coins: 900, xp: { woodcutting: 4000, hero: 4000 }, items: { stew: 3 } }, desc: 'Chop 5 bogwood logs in Gobbler Marsh for Tadpole Tim.',
+  },
+  dun_goods: {
+    name: 'Dunstan\'s Desert Goods', giver: 'dunstan',
+    intro: 'Hats for statues, sunstone for tourists. Business is booming, but my shelves are empty! Bring me 4 palm logs and 2 sunstone, and I will pay you in something shiny.',
+    ready: 'Splendid stock! Here, a tiny crown. A statue would not wear it anyway.', done: 'Shop is full! Tell your friends. And their statues.',
+    need: { palm_logs: 4, sunstone_ore: 2 }, reward: { coins: 1500, xp: { hero: 15000 }, items: { golden_crown: 1 } }, desc: 'Bring Dusty Dunstan 4 palm logs and 2 sunstone (mine it in daylight).',
+  },
+  cinder_shards: {
+    name: 'Old Cinder\'s Forge', giver: 'cinder',
+    intro: 'My old forge has gone cold, and that is a shame down here. Six magma shards would light it again. Dig them out or win them off the fire beasts.',
+    ready: 'Feel that heat! Here. I made this skull out of obsidian when I was bored. I am often bored.', done: 'The forge is roaring. So am I, a bit.',
+    need: { magma_shard: 6 }, reward: { coins: 2500, xp: { hero: 22000 }, items: { obsidian_skull: 1 } }, desc: 'Bring Old Cinder 6 magma shards in the Magma Caverns.',
+  },
+});
+
 // ---------- main story (optional: never locks you in, but it's the main path) ----------
 // Chapter 1, "The Seal Breaks". More chapters and, far in the future, the Dark King himself.
 Object.assign(QUESTS, {
@@ -4794,6 +4865,24 @@ function questReady(id) {
   if (st.state !== 'active') return false;
   return Object.entries(q.need).every(([k, n]) => needHave(k, st) >= n);
 }
+// v92.2: a giver's side quests come one at a time, in order. Returns the one they're on now (or null when all are done).
+const sideQuestOf = (nid) => Object.keys(QUESTS).find((k) => QUESTS[k].giver === nid && !QUESTS[k].story && S.quests[k] && S.quests[k].state !== 'done') || null;
+// every reward as [icon, text] pairs: coins, XP and items
+function rewardList(q) {
+  const r = q.reward || {}, out = [];
+  if (r.coins) out.push([ICONS.coins, `${fmt(r.coins)} coins`]);
+  for (const [k, v] of Object.entries(r.xp || {})) out.push([k === 'hero' ? ICONS.star : (ICONS[k] || ICONS.star), `${fmt(v)} ${k === 'hero' ? 'XP' : `${SKILL_NAME[k]} XP`}`]);
+  for (const [k, n] of Object.entries(r.items || {})) out.push([ICONS[k] || ICONS.chest || ICONS.star, `${n > 1 ? `${n} × ` : ''}${ITEMS[k] || k}`]);
+  return out;
+}
+// what a quest asks for, one line per objective: { label, have, n }
+function questNeeds(id) {
+  const q = QUESTS[id], st = S.quests[id];
+  return Object.entries(q.need).map(([k, n]) => ({
+    key: k, n, have: Math.min(n, needHave(k, st)),
+    label: k === 'kills' ? (q.prefer === 'skel' ? 'Skeletons defeated' : 'Monsters defeated') : k === 'boss' ? `Defeat ${q.bossType === 'boss_twin_a' ? 'the Avalanche Twins' : ENEMY_TYPES[q.bossType].name}` : k === 'lanterns' ? 'Lanterns lit' : k === 'choice' ? 'Choose your path' : k === 'riddles' ? 'Riddles answered' : k === 'crates' ? 'Crates found' : k === 'castle' ? 'Reach the lookout' : ITEMS[k],
+  }));
+}
 // ---------- quest guide arrow ----------
 // The followed quest: the one you picked, or else the first one you're on.
 function trackedQuest() {
@@ -4922,8 +5011,8 @@ function guideTick() {
 // The tracker line: what to do and where (from the quest's description), plus a counter when there is something to count.
 function trackLine(id) {
   const q = QUESTS[id], goal = q.desc.replace(/,? then (return|bring|come back)[^.]*\./i, '.').replace(/\.$/, '');
-  const counted = Object.values(q.need).some((n) => n > 1);
-  return `<span class="trkgoal">${goal}</span>${counted ? `<br>${questProgress(id)}` : ''}`;
+  const objs = questNeeds(id).filter((o) => o.n > 1);
+  return `<span class="trkgoal">${goal}</span>${objs.map((o) => `<span class="trkobj${o.have >= o.n ? ' ok' : ''}"><span>${o.label}</span><b>${o.have}/${o.n}</b><i style="--p:${(o.have / o.n * 100).toFixed(0)}%"></i></span>`).join('')}`;
 }
 function questProgress(id) {
   const q = QUESTS[id], st = S.quests[id];
@@ -4934,7 +5023,7 @@ function questProgress(id) {
 }
 
 // ---------- UI ----------
-let sheetMode = null;
+let sheetMode = null, questSel = null;
 // Little messages at the top. The same message again just bumps a "×2" on the one already showing,
 // and no more than two stack up at once, so the screen never fills with notes.
 function toast(text, icon, big = false) {
@@ -5359,9 +5448,9 @@ function refreshUI() {
     if (n.shop || n.bank) { n.marker.userData.draw('$'); continue; }
     if (n.king) { const st = storyStep().filter((k) => QUESTS[k].giver === 'king'); n.marker.userData.draw(st.some(questReady) ? '?' : st.some((q) => S.quests[q].state === 'todo') ? '!' : '♛'); continue; }
     if (n.id === 'cogsworth' && S.quests.st_sphinx && S.quests.st_sphinx.state === 'active' && !questReady('st_sphinx')) { n.marker.userData.draw('?'); continue; }
-    if (n.lines) { n.marker.userData.draw(''); continue; }
+    if (n.lines && !sideQuestOf(n.id)) { n.marker.userData.draw(''); continue; }
     if (n.sail) { n.marker.userData.draw('⚓'); continue; }
-    let qid = Object.keys(QUESTS).find((k) => QUESTS[k].giver === n.id && !QUESTS[k].story);
+    let qid = sideQuestOf(n.id);
     if (!qid) qid = Object.keys(QUESTS).find((k) => QUESTS[k].giver === n.id && storyOpen(k) && S.quests[k].state !== 'done');
     if (!qid) { n.marker.userData.draw(''); continue; }
     const st = S.quests[qid].state;
@@ -5413,27 +5502,45 @@ function renderSheet() {
     el.querySelectorAll('[data-pin]').forEach((b) => { b.onclick = () => { pinToHotbar(b.dataset.pin); renderSheet(); }; });
     el.querySelectorAll('[data-gear]').forEach((b) => { b.onclick = () => { const g = GEAR[b.dataset.gear]; S.equip[g.slot] = g.slot === 'gadget' && S.equip.gadget === b.dataset.gear ? null : b.dataset.gear; cancelTask(); equipGear(); buildGearBar(); updateTitle(); save(); renderSheet(); burst(player.pos.clone().setY(1.6), '#ffe07a', 20, 4); }; });
   } else if (sheetMode === 'quests') {
-    // a cleaner quest log: the main story up top, then what you're doing, what's on offer, and what's done
-    const all = Object.entries(QUESTS).filter(([k, q]) => !q.story || storyOpen(k) || S.quests[k].state !== 'todo');
+    // v92.2: a two-page quest journal. The list on the left (story, in progress, on offer, done),
+    // the chosen quest on the right with who gave it, where, each objective with a bar, and the rewards.
     const st = (k) => S.quests[k].state, tracked = trackedQuest();
-    const story = all.filter(([k, q]) => q.story && st(k) !== 'done');
-    const doing = all.filter(([k, q]) => !q.story && st(k) === 'active');
-    const offered = all.filter(([k, q]) => !q.story && st(k) === 'todo');
-    const done = all.filter(([k]) => st(k) === 'done');
-    const reward = (q) => { const r = q.reward || {}, bits = []; if (r.coins) bits.push(`<span><img src="${ICONS.coins}" alt="">${fmt(r.coins)}</span>`); { const hx = (r.xp && r.xp.hero) || r.hxp || r.heroXp; if (hx) bits.push(`<span><img src="${ICONS.star}" alt="">${fmt(hx)} XP</span>`); } return bits.length ? `<div class="qrew">${bits.join('')}</div>` : '<div></div>'; };
-    const card = ([k, q]) => {
-      const s0 = st(k), ready = questReady(k), on = tracked === k;
-      const tag = ready ? '<span class="tag ready">Hand in</span>' : s0 === 'active' ? '<span class="tag active">Active</span>' : '<span class="tag todo">New</span>';
-      const body = s0 === 'todo' ? `Talk to ${npcName(q.giver)}.` : ready ? `Return to ${npcName(q.giver)}.` : `${q.desc} <b>${questProgress(k)}</b>`;
-      return `<div class="quest${q.story ? ' story' : ''}${on ? ' on' : ''}">${q.story ? `<small class="chapter">Main story · ${q.chapter}</small>` : ''}<h4>${q.name}${tag}</h4><p>${body}</p>
-        <div class="qfoot">${reward(q)}<button class="trackbtn" data-track="${k}" aria-pressed="${on}">${on ? '&#10148; Following' : 'Follow'}</button></div></div>`;
-    };
-    el.innerHTML = `<h3>Quests <small>${done.length} done</small></h3>
-      ${story.map(card).join('')}
-      ${doing.length ? `<h4 class="sub">In progress</h4>${doing.map(card).join('')}` : ''}
-      ${offered.length ? `<h4 class="sub">On offer <small>talk to them to start</small></h4>${offered.map(card).join('')}` : ''}
-      ${!story.length && !doing.length && !offered.length ? '<p class="hint">No quests right now. Explore and talk to people!</p>' : ''}
-      ${done.length ? `<details class="qdone"><summary>Completed (${done.length})</summary><ul>${done.map(([, q]) => `<li>${q.story ? '&#9733; ' : ''}${q.name}</li>`).join('')}</ul></details>` : ''}`;
+    const giverLand = (q) => { const n = npcs.find((m) => m.id === q.giver); const w = n && n.inside; return w && LANDS[w] ? w : 'out'; };
+    // side quests in far lands only show up once you've got that far (the story has taken you there, or you're there now)
+    const nearLand = (w) => w === 'out' || where === w || Object.keys(QUESTS).some((k) => QUESTS[k].story && QUESTS[k].land === w && st(k) !== 'todo');
+    const all = Object.keys(QUESTS).filter((k) => QUESTS[k].story ? storyOpen(k) || st(k) !== 'todo' : st(k) !== 'todo' || nearLand(giverLand(QUESTS[k])));
+    const story = all.filter((k) => QUESTS[k].story && st(k) !== 'done');
+    const doing = all.filter((k) => !QUESTS[k].story && st(k) === 'active');
+    const offered = all.filter((k) => !QUESTS[k].story && st(k) === 'todo' && sideQuestOf(QUESTS[k].giver) === k);
+    const done = all.filter((k) => st(k) === 'done').reverse();
+    if (!questSel || !all.includes(questSel)) questSel = tracked && all.includes(tracked) ? tracked : story[0] || doing[0] || offered[0] || done[0] || null;
+    const status = (k) => st(k) === 'done' ? ['done', 'Done'] : questReady(k) ? ['ready', 'Hand in'] : st(k) === 'active' ? ['active', (() => { const o = questNeeds(k), h = o.reduce((a, x) => a + x.have, 0), n = o.reduce((a, x) => a + x.n, 0); return n > 1 ? `${h}/${n}` : 'Active'; })()] : ['todo', 'New'];
+    const row = (k) => { const q = QUESTS[k], [c, t] = status(k); return `<button class="qrow ${c}${q.story ? ' story' : ''}${k === questSel ? ' sel' : ''}" data-q="${k}" aria-pressed="${k === questSel}">${k === tracked ? '<b class="qpin" title="Following">&#10148;</b>' : ''}<span class="qnm">${q.name}</span><span class="tag ${c}">${t}</span></button>`; };
+    const group = (title, ks, open = true) => ks.length ? `<details class="qgroup"${open ? ' open' : ''}><summary>${title} <small>${ks.length}</small></summary>${ks.map(row).join('')}</details>` : '';
+    let detail = '<p class="hint">No quests right now. Explore and talk to people with a <b>!</b> over their head.</p>';
+    if (questSel) {
+      const k = questSel, q = QUESTS[k], s0 = st(k), ready = questReady(k), on = tracked === k;
+      const land = q.land && q.land !== 'out' ? q.land : giverLand(q);
+      const objs = questNeeds(k).map((o) => { const ok = s0 === 'done' || o.have >= o.n; return `<div class="qobj${ok ? ' ok' : ''}"><span>${ok ? '&#10003; ' : ''}${o.label}</span><b>${s0 === 'done' ? o.n : o.have}/${o.n}</b><i style="--p:${s0 === 'done' ? 100 : (o.have / o.n * 100).toFixed(0)}%"></i></div>`; }).join('');
+      const step = s0 === 'todo' ? `Talk to <b>${npcName(q.giver)}</b> to start this quest.` : ready ? `All done! Return to <b>${npcName(q.giver)}</b> for your reward.` : s0 === 'done' ? 'Completed.' : q.desc;
+      const quote = s0 === 'done' ? q.done : s0 === 'todo' || !ready ? q.intro : q.ready;
+      detail = `<div class="qpage${q.story ? ' story' : ''}">
+        ${q.story ? `<small class="chapter">Main story · ${q.chapter}</small>` : '<small class="chapter side">Side quest</small>'}
+        <h4>${q.name}</h4>
+        <div class="qmeta"><span>&#128100; ${npcName(q.giver)}</span><span>&#128205; ${landName(land)}</span></div>
+        <blockquote>${quote}</blockquote>
+        <p class="qstep">${step}</p>
+        ${objs ? `<div class="qneeds"><em>Objectives</em>${objs}</div>` : ''}
+        <div class="qrew big"><em>Rewards</em>${rewardList(q).map(([ic, t]) => `<span><img src="${ic}" alt="">${t}</span>`).join('')}</div>
+        ${s0 !== 'done' ? `<div class="row"><button class="trackbtn${on ? '' : ' primary'}" data-track="${k}" aria-pressed="${on}">${on ? '&#10148; Following' : 'Follow with the arrow'}</button></div>` : ''}
+      </div>`;
+    }
+    el.innerHTML = `<h3>Quest journal <small>${done.length} done</small></h3>
+      <div class="qjournal"><div class="qlist">
+        ${group('&#9733; Main story', story)}${group('In progress', doing)}${group('On offer', offered)}${group('Completed', done, false)}
+        ${!all.length ? '<p class="hint">Nothing yet!</p>' : ''}
+      </div><div class="qdetail">${detail}</div></div>`;
+    el.querySelectorAll('[data-q]').forEach((b) => { b.onclick = () => { questSel = b.dataset.q; renderSheet(); }; });
     el.querySelectorAll('[data-track]').forEach((b) => { b.onclick = () => { S.track = b.dataset.track; refreshUI(); save(); renderSheet(); }; });
   } else if (sheetMode === 'look') {
     const sw = (part, set = LOOK_COLOURS) => Object.entries(set).map(([k, [nm, c]]) => `<button class="swatch" data-part="${part}" data-col="${k}" title="${nm}" aria-label="${nm}" aria-pressed="${S.look[part] === k}" style="background:${c}"></button>`).join('');
@@ -5504,10 +5611,10 @@ function openSheet(mode) {
   if (mode === 'skills') mode = 'card'; // the hero sheet now lives on the hero card
   if (mode === 'craft') return; // crafting is switched off for now
   if (sheetMode === mode && !$('sheet').hidden) { closeSheet(); return; }
-  sheetMode = mode; bagScrollTab = null; $('sheet').hidden = false; renderSheet(); document.body.classList.add('sheet-open'); document.body.classList.toggle('sheet-bag', mode === 'bag');
+  sheetMode = mode; bagScrollTab = null; $('sheet').hidden = false; renderSheet(); document.body.classList.add('sheet-open'); document.body.classList.toggle('sheet-bag', mode === 'bag'); document.body.classList.toggle('sheet-quests', mode === 'quests');
   for (const m of ['skills', 'bag', 'quests', 'craft', 'crew', 'look', 'opts']) $(`b-${m}`).setAttribute('aria-pressed', String(m === mode || (m === 'skills' && mode === 'card')));
 }
-function closeSheet() { document.body.classList.remove('sheet-open', 'sheet-bag'); $('sheet').hidden = true; sheetMode = null; for (const m of ['skills', 'bag', 'quests', 'craft', 'crew', 'look', 'opts']) $(`b-${m}`).setAttribute('aria-pressed', 'false'); }
+function closeSheet() { document.body.classList.remove('sheet-open', 'sheet-bag', 'sheet-quests'); $('sheet').hidden = true; sheetMode = null; for (const m of ['skills', 'bag', 'quests', 'craft', 'crew', 'look', 'opts']) $(`b-${m}`).setAttribute('aria-pressed', 'false'); }
 for (const m of ['skills', 'bag', 'quests', 'craft', 'crew', 'look', 'opts']) $(`b-${m}`).addEventListener('click', () => { document.body.classList.remove('menu-open'); $('menutoggle').setAttribute('aria-expanded', 'false'); if (m === 'look') openCreator('edit'); else openSheet(m); });
 $('menutoggle').addEventListener('click', () => { const open = document.body.classList.toggle('menu-open'); $('menutoggle').setAttribute('aria-expanded', String(open)); if (!open) closeSheet(); });
 
@@ -6081,8 +6188,10 @@ function openTalk(npc) {
 function finishQuest(id, npc) {
   const q = QUESTS[id], st = S.quests[id];
   for (const [k, n] of Object.entries(q.need)) if (!QUEST_COUNTERS.includes(k)) takeItem(k, n);
-  st.state = 'done'; S.coins += q.reward.coins;
-  for (const [k, v] of Object.entries(q.reward.xp)) { if (k === 'hero') giveHeroXp(v); else giveXp(k, v); }
+  st.state = 'done'; S.coins += q.reward.coins || 0;
+  for (const [k, v] of Object.entries(q.reward.xp || {})) { if (k === 'hero') giveHeroXp(v); else giveXp(k, v); }
+  for (const [k, n] of Object.entries(q.reward.items || {})) { addItem(k, n); popLoot(player.pos.clone(), k, 0.2); }
+  if (S.track === id) S.track = null;
   toast(`Quest complete: ${q.name}`, ICONS.coins, true);
   if (id === 'st_socket') queueLetter('st_socket');
   burst(npc.actor.pos.clone().setY(2), '#9cff6b', 50, 6, 1.4);
@@ -6116,13 +6225,13 @@ function openDialog(npc, plain = false) {
   if (npc.clerk) { openMayor(npc); return; }
   if (npc.board) { openBoard(npc); return; }
   if (npc.id === 'gagron_pal') { openGagron(npc); return; }
-  if (npc.lines) { openTalk(npc); return; }
+  if (npc.lines && (plain === 'chat' || !sideQuestOf(npc.id))) { openTalk(npc); return; }
   if (npc.king) { openKing(npc); return; }
   if (npc.bank) { openBank(npc); return; }
   if (npc.shop && npc.shop !== 'food') { openWeaponShop(npc); return; }
   if (npc.shop) { openShop(npc); return; }
   talking = npc;
-  let qid = Object.keys(QUESTS).find((k) => QUESTS[k].giver === npc.id && !QUESTS[k].story);
+  let qid = sideQuestOf(npc.id) || [...Object.keys(QUESTS)].reverse().find((k) => QUESTS[k].giver === npc.id && !QUESTS[k].story);
   if (!qid) {
     // story givers outside the castle (like Elder Mittens) hand out their chapter's quests in order
     const ks = Object.keys(QUESTS).filter((k) => QUESTS[k].giver === npc.id);
@@ -6135,8 +6244,6 @@ function openDialog(npc, plain = false) {
     }
   }
   const q = QUESTS[qid], st = S.quests[qid];
-  const parts = [`${q.reward.coins} coins`];
-  for (const [k, v] of Object.entries(q.reward.xp)) parts.push(`${v} ${k === 'hero' ? 'hero' : SKILL_NAME[k]} XP`);
   let text, buttons;
   if (st.state === 'todo') {
     text = q.intro;
@@ -6144,7 +6251,7 @@ function openDialog(npc, plain = false) {
   } else if (questReady(qid)) {
     text = q.ready;
     buttons = [[Object.keys(q.need).some((n) => ITEMS[n]) ? 'Hand it over' : 'Report back', 'primary', () => { finishQuest(qid, npc); closeDialog(); }]];
-  } else if (st.state === 'active') { text = `${q.desc} So far: ${questProgress(qid)}.`; buttons = [['On my way', '', closeDialog]]; }
+  } else if (st.state === 'active') { text = q.desc; buttons = [['On my way', '', closeDialog]]; }
   else { text = q.done; buttons = [['Goodbye', '', closeDialog]]; }
   // a quick shout to everyone online for quests that are better with friends
   if (net.on && st.state !== 'done' && !questReady(qid) && /friend/i.test(`${q.intro} ${q.desc}`)) buttons.push(['Call friends', '', () => {
@@ -6152,7 +6259,10 @@ function openDialog(npc, plain = false) {
     if (r.error) toast(r.error, ICONS.star); else { chatLine(heroName(), r.text, 'me'); toast('Your friends have been called!', ICONS.star); }
   }]);
   const d = $('dialog');
-  d.innerHTML = `<h3></h3><p></p>${st.state === 'todo' ? `<div class="reward">Reward: ${parts.join(', ')}</div>` : ''}<div class="row"></div>`;
+  const rw = rewardList(q).map(([ic, t]) => `<span><img src="${ic}" alt="">${t}</span>`).join('');
+  const need = st.state === 'active' && !questReady(qid) ? `<div class="qneeds">${questNeeds(qid).map((o) => `<div class="qobj${o.have >= o.n ? ' ok' : ''}"><span>${o.label}</span><b>${o.have}/${o.n}</b><i style="--p:${(o.have / o.n * 100).toFixed(0)}%"></i></div>`).join('')}</div>` : '';
+  if (npc.lines && st.state !== 'done') buttons.push(['Just chat', '', () => openDialog(npc, 'chat')]);
+  d.innerHTML = `<h3></h3><small class="qtitle">${q.story ? '&#9733; ' : ''}${q.name}</small><p></p>${need}${st.state === 'todo' || questReady(qid) ? `<div class="reward qrew"><em>Reward</em>${rw}</div>` : ''}<div class="row"></div>`;
   d.querySelector('h3').textContent = npc.name;
   d.querySelector('p').textContent = text;
   for (const [label, cls, fn] of buttons) {
