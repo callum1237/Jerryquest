@@ -8,6 +8,7 @@ import { terrainH, buildWorld, buildFlowers, buildMeadow, place, tentAt, S_PROP,
 import { LANDS, landPt, VALLEY_DOCK, buildLands, makeSnow, makeEmbers, MAGMA_FX, landRoads, coastOf, SANDS_FX, palmNode, roundNode } from './lands.js';
 import { ICONS } from './icons.js';
 import { HUMAN_ALIAS, HUMAN_LOOPS, makeHumanHair } from './human.js';
+import { EMOTE_MOVES, EMOTE_STOCK, buildEmoteClips } from './emotes.js';
 import { buildInteriors, INTERIORS, lavaPools, CAVE } from './interiors.js';
 import { unlockAudio, playMusic, sfx, setVolumes, fxMute } from './audio.js';
 import { net, resume, signIn, signOut, loadCloud, cloudSave, flushSave, refreshBoard, setTown, connect, updateProfile, sendPos, sendChat, cleanChat, sendNet, isAdmin, adminSend, adminInbox, adminFindPlayer } from './online.js';
@@ -332,6 +333,77 @@ const QUESTS = {
   },
 };
 
+// v92.2: more side quests. Folk who used to only chat now have jobs for you, a few people have a second job once
+// the first is done, and many rewards include items. A giver hands out their side quests one at a time, in order.
+Object.assign(QUESTS, {
+  trout_supper: {
+    name: 'Fish Pie Friday', giver: 'bertha',
+    intro: "It's fish pie night and the lake's been stingy with me! Catch me 4 trout and I'll bake you a pie or two for the road.",
+    ready: 'Look at the size of them! Pies coming right up.', done: 'Best fish pie in the kingdom, if I say so myself. And I do.',
+    need: { trout: 4 }, reward: { coins: 120, xp: { fishing: 400 }, items: { fish_pie: 2 } }, desc: 'Catch 4 trout and bring them to Bertha at the inn.',
+  },
+  crier_voice: {
+    name: 'A Voice for the Crier', giver: 'crier',
+    intro: "Hear ye... *cough*... hear ye! I've shouted my voice to bits. Granny says warm pie fixes anything. Fetch me 2 apple pies from Marta's stall in the market?",
+    ready: 'HEAR YE! Ha! It is back! Thank you, hero!', done: 'HEAR YE! The kingdom thanks you! Mostly me. I thank you.',
+    need: { pie: 2 }, reward: { coins: 90, xp: { hero: 350 }, items: { stew: 1 } }, desc: 'Buy 2 apple pies at Marta\'s stall and bring them to Bertram the Town Crier.',
+  },
+  lumi_wisps: {
+    name: 'Supper for the Wisps', giver: 'lumi',
+    intro: 'My wisps have gone dim, poor things. They feed on bone dust, the grey powder monsters drop. Bring me 4 and they will glow for a week.',
+    ready: 'Oh, listen to them hum! Thank you. Take this. It was hidden in the moss.', done: 'The wisps say hello. Well, they hum it.',
+    need: { bone_dust: 4 }, reward: { coins: 200, xp: { hero: 600 }, items: { silver_ring: 1 } }, desc: 'Bring Lumi in Glimmerwood 4 bone dust (monsters drop it).',
+  },
+  dot_iron: {
+    name: "Dot's Big Dig", giver: 'dot',
+    intro: 'I struck a seam so rich I fainted. Twice. My pick broke on the second faint. Dig me 5 iron ore while I fix it, and I will share the best thing I found.',
+    ready: 'That is good, honest iron! Here. I found it in a rock shaped like a potato.', done: 'Keep your pick sharp and your knees bent!',
+    need: { iron_ore: 5 }, reward: { coins: 220, xp: { mining: 500, hero: 400 }, items: { ruby: 1 } }, desc: 'Mine 5 iron ore and bring it to Prospector Dot in the Grumble Crags.',
+  },
+  mort_rest: {
+    name: 'Back to Bed, Bones', giver: 'mort', land: 'out',
+    intro: 'The skeletons keep climbing out of their graves and they never tidy up. Put 10 of the valley monsters back to sleep, would you? Skeletons, ghosts, I am not fussy.',
+    ready: 'Ten! The graveyard has not been this quiet in years. Here, a dead man left this map. He will not miss it.', done: 'Quiet as the grave. Which is the right amount of quiet.',
+    need: { kills: 10 }, reward: { coins: 260, xp: { hero: 900 }, items: { treasure_map: 1 } }, desc: 'Defeat 10 monsters in the valley for Gravekeeper Mort in Haunted Hollow.',
+  },
+  snow_hats: {
+    name: 'The Snowmen\'s Hats', giver: 'snowkid', land: 'frost',
+    intro: 'The skeletons stole all my snowmen\'s hats! Now the snowmen look sad. Well, sadder. Knock down 8 of the frosty skeletons and I bet the hats come back!',
+    ready: 'The hats are back! The snowmen are smiling! I drew the smiles, but still!', done: 'Snowman Hills is happy again. Thank you!',
+    need: { kills: 8 }, reward: { coins: 400, xp: { hero: 3500 }, items: { frost_gem: 1 } }, desc: 'Defeat 8 monsters in Frostwhisker Peaks for Pip Snowdrift.',
+  },
+  snow_silver: {
+    name: 'A Shiny Present', giver: 'snowkid',
+    intro: 'Granny\'s birthday is soon and I want to make her a ring. A real one! Can you mine me 4 frostsilver ore? I will give you my best treasure.',
+    ready: 'It is so shiny! Granny will love it. Here, my best treasure. It is mostly a ring.', done: 'Granny cried. Happy crying!',
+    need: { frostsilver_ore: 4 }, reward: { coins: 500, xp: { mining: 1500, hero: 2000 }, items: { silver_ring: 2 } }, desc: 'Mine 4 frostsilver ore in Frostwhisker Peaks for Pip Snowdrift.',
+  },
+  tad_wellies: {
+    name: 'Revenge for the Wellies', giver: 'tadpole', land: 'marsh',
+    intro: 'The Gobbler ate my wellies, and the bog monsters laughed at me! Teach 10 of them a lesson. Please. For the wellies.',
+    ready: 'They will never laugh at wellies again! Here, I found this in the mud.', done: 'I have new wellies now. Yellow ones!',
+    need: { kills: 10 }, reward: { coins: 700, xp: { hero: 9000 }, items: { ruby: 1 } }, desc: 'Defeat 10 monsters in Gobbler Marsh for Tadpole Tim.',
+  },
+  tad_bogwood: {
+    name: 'A Raft for Tim', giver: 'tadpole',
+    intro: 'I am building a raft to find my old wellies at the bottom of the Deep Pool. I need 5 bogwood logs. Grandpa says you need Woodcutting 30.',
+    ready: 'A raft! An actual raft! You can have my lucky stew. I did not lick it. Much.', done: 'The raft floats! Mostly.',
+    need: { bogwood_logs: 5 }, reward: { coins: 900, xp: { woodcutting: 4000, hero: 4000 }, items: { stew: 3 } }, desc: 'Chop 5 bogwood logs in Gobbler Marsh for Tadpole Tim.',
+  },
+  dun_goods: {
+    name: 'Dunstan\'s Desert Goods', giver: 'dunstan',
+    intro: 'Hats for statues, sunstone for tourists. Business is booming, but my shelves are empty! Bring me 4 palm logs and 2 sunstone, and I will pay you in something shiny.',
+    ready: 'Splendid stock! Here, a tiny crown. A statue would not wear it anyway.', done: 'Shop is full! Tell your friends. And their statues.',
+    need: { palm_logs: 4, sunstone_ore: 2 }, reward: { coins: 1500, xp: { hero: 15000 }, items: { golden_crown: 1 } }, desc: 'Bring Dusty Dunstan 4 palm logs and 2 sunstone (mine it in daylight).',
+  },
+  cinder_shards: {
+    name: 'Old Cinder\'s Forge', giver: 'cinder',
+    intro: 'My old forge has gone cold, and that is a shame down here. Six magma shards would light it again. Dig them out or win them off the fire beasts.',
+    ready: 'Feel that heat! Here. I made this skull out of obsidian when I was bored. I am often bored.', done: 'The forge is roaring. So am I, a bit.',
+    need: { magma_shard: 6 }, reward: { coins: 2500, xp: { hero: 22000 }, items: { obsidian_skull: 1 } }, desc: 'Bring Old Cinder 6 magma shards in the Magma Caverns.',
+  },
+});
+
 // ---------- main story (optional: never locks you in, but it's the main path) ----------
 // Chapter 1, "The Seal Breaks". More chapters and, far in the future, the Dark King himself.
 Object.assign(QUESTS, {
@@ -635,8 +707,8 @@ const masteryLv = (t) => Math.min(10, Math.floor(Math.sqrt(((S.mastery || {})[t]
 const PERK_AT = [20, 50, 80, 100, 120, 150, 180, 200]; // inside levels: shown as 10, 25, 40, 50, 60, 75, 90, 100
 const PERKS = [
   { // tier 1, level 25
-    lifesteal: ['Lifesteal', 'Heal 3% of the damage you deal.'],
-    longdash: ['Long Dash', 'Your dashes go 50% further.'],
+    lifesteal: ['Lifesteal', 'Each monster you defeat heals 3% of your max health.'],
+    longdash: ['Long Dash', 'Dashes go 50% further and recharge 20% faster.'],
     thickskin: ['Thick Skin', '+10% Defense.'],
     nose: ['Treasure Nose', '+20% coins from monsters.'],
     petbond: ['Pet Bond', "Your pet's bonus is 50% stronger."],
@@ -646,7 +718,7 @@ const PERKS = [
   },
   { // tier 2, level 50
     secondwind: ['Second Wind', 'Once every 2 minutes, a knockout blow leaves you standing with 30% health.'],
-    bloodthirst: ['Bloodthirst', 'Heal 5% of the damage you deal.'],
+    bloodthirst: ['Bloodthirst', 'Heal 2% of the damage you deal (1% against bosses).'],
     ironhide: ['Iron Hide', '+18% Defense.'],
     arcaneward: ['Arcane Ward', '+25% Magic defense.'],
     berserker: ['Berserker', '+20% damage while you are under half health.'],
@@ -655,7 +727,7 @@ const PERKS = [
     relentless: ['Relentless', 'A Rampage waits 9 seconds between kills instead of 6.'],
   },
   { // tier 3, level 75
-    giantslayer: ['Giant Slayer', '+18% damage to bosses and Champions.'],
+    giantslayer: ['Giant Slayer', '+22% damage to bosses and Champions.'],
     bulwark: ['Bulwark', '+12% max health and +10% Defense.'],
     countermaster: ['Counter Master', 'Counters last 2.5 seconds and do triple damage.'],
     executioner: ['Executioner', '+30% damage to monsters under 30% health.'],
@@ -669,10 +741,10 @@ const PERKS = [
     warlord: ['Warlord', '+18% damage.'],
     sanctuary: ['Sanctuary', '+20% Defense and +20% Magic defense.'],
     phoenix: ['Phoenix', 'Once every 3 minutes, when you are knocked out you rise again with full health.'],
-    leechlord: ['Leech Lord', 'Heal 8% of the damage you deal.'],
+    leechlord: ['Leech Lord', 'Heal 4% of the damage you deal, up to 3% of your max health each second.'],
     archmage: ['Archmage', 'Spells recharge 35% faster and hit 25% harder.'],
     golden: ['Golden Touch', '+50% coins from monsters and +20% XP.'],
-    unbound: ['Unbound', 'Move 12% faster and dash 50% further.'],
+    unbound: ['Unbound', 'Move 12% faster, dash 50% further, and +8% damage.'],
   },
 ];
 const PERK_ICON = { lifesteal: 'heart', bloodthirst: 'heart', leechlord: 'heart', longdash: 'star', unbound: 'star', swift: 'star', thickskin: 'shield', ironhide: 'shield', bulwark: 'shield', sanctuary: 'shield', titan: 'heart', arcaneward: 'magic', spellweaver: 'magic', manasurge: 'magic', archmage: 'magic', nose: 'coins', fortune: 'coins', golden: 'coins', lucky: 'coins', petbond: 'star', gatherer: 'mining', learner: 'star', secondwind: 'heart', phoenix: 'heart', berserker: 'melee', giantslayer: 'melee', countermaster: 'melee', executioner: 'melee', chargemaster: 'melee', warpath: 'melee', warlord: 'melee', relentless: 'melee' };
@@ -692,7 +764,7 @@ function perkChoices(i) {
   while (out.length < 3 && pool.length) { h = (h * 1103515245 + 12345) >>> 0; out.push(pool.splice(h % pool.length, 1)[0]); }
   return out;
 }
-const dmgPerk = () => 1 + perkSum({ warpath: 0.12, warlord: 0.18 }) + (perkOn('berserker') && S.hp < maxHp() * 0.5 ? 0.2 : 0);
+const dmgPerk = () => 1 + perkSum({ warpath: 0.12, warlord: 0.18, unbound: 0.08 }) + (perkOn('berserker') && S.hp < maxHp() * 0.5 ? 0.2 : 0);
 // your power with a kind of attack: Attack for swords, axes and bows, Magic for staffs and spells
 // v83.2 (Callum: rework how damage points add damage): your level gives your base power (+10% a level),
 // and every point you put in Attack (or Magic) adds a clear +1% damage on top of that.
@@ -801,6 +873,7 @@ async function main() {
   const loaded = await Promise.all(FILES.map((f) => loadModel(f).then((g) => { $('loadmsg').textContent = `${++n} of ${FILES.length} models`; $('ldfill').style.width = `${8 + 80 * n / FILES.length}%`; return g; })));
   FILES.forEach((f, i) => { G[f] = loaded[i]; });
   sbG = humanG = G.human; // v88 storybook bodies (also the /human body)
+  setupEmotes();
   $('loadmsg').textContent = 'building the world'; $('ldfill').style.width = '94%'; await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
   for (const c of G.world.scene.children) lib[c.name] = c;
   for (const c of G.nature.scene.children) lib[c.name] = c; // v81 painted nature kit
@@ -2016,6 +2089,8 @@ function chatCommand(line) {
   if (/^unwolf$/i.test(cmd)) { adminWolf(false); return; }
   if (/^remove$/i.test(cmd)) { adminRemove(rest); return; }
   if (/^og$/i.test(cmd)) { adminOG(rest); return; }
+  if (/^friends?$/i.test(cmd)) { friendCmd(rest); return; }
+  if (/^(msg|m|w|whisper|pm|tell)$/i.test(cmd)) { privateMsg(rest[0], rest.slice(1).join(' ')); return; }
   if (/^look$/i.test(cmd)) { adminLook(rest); return; }
   if (/^(who|online)$/i.test(cmd)) {
     if (!net.on) { sys('You are not online.'); return; }
@@ -2113,6 +2188,7 @@ function onNet(ev, m) {
   if (ev === 'mh') { mobNet(m); return; }
   if (ev === 'es') { esNet(m); return; }
   if (ev === 'og') { ogApply(!!m.on); return; }
+  if (ev === 'pm' || ev === 'fr') { friendNet(ev, from, m); return; }
   if (ev === 'ann') { const p = net.peers.get(from); annLine((p && p.name) || 'A hero', String(m.t || 'a boss').slice(0, 40), Array.isArray(m.h) ? m.h.map((x) => String(x).slice(0, 16)).slice(0, 5) : []); return; }
   if (ev === 'ea') { enemyAttackNet(m); return; }
   if (ev === 'hz') { hzNet(m); return; }
@@ -2816,6 +2892,98 @@ chatEl.form.addEventListener('submit', (e) => {
   if (matchMedia('(pointer: coarse)').matches) closeChat();
   else chatEl.inp.focus();
 });
+// ---------- v92: friends and private messages ----------
+// /friend name adds a friend, /friend remove name removes one, /friends (or L) opens the Friends menu.
+// /msg name text sends a private message (light blue). Friends are kept with your hero; anyone online can be messaged.
+const friendKey = (n) => String(n || '').trim().toLowerCase();
+const friendsList = () => (S.friends = Array.isArray(S.friends) ? S.friends : []);
+const friendPeer = (n) => { const k = friendKey(n); for (const [id, p] of net.peers) if (friendKey(p.name) === k) return { id, ...p }; return null; };
+const isFriend = (n) => friendsList().some((f) => friendKey(f) === friendKey(n));
+let lastPmFrom = '';
+function friendCmd(rest) {
+  const a = (rest[0] || '').toLowerCase();
+  if (!rest.length || a === 'list' || a === 'menu') { toggleFriends(true); return; }
+  if (a === 'remove' || a === 'rm' || a === 'delete') { friendRemove(rest.slice(1).join(' ')); return; }
+  friendAdd(rest.join(' '));
+}
+function friendAdd(name) {
+  name = String(name || '').trim().slice(0, 16);
+  if (!name) { sys('Add a friend with /friend name.'); return; }
+  if (friendKey(name) === friendKey(heroName()) || (net.user && friendKey(name) === friendKey(net.user.name))) { sys("You're already your own best friend!"); return; }
+  if (isFriend(name)) { sys(`${name} is already your friend.`); return; }
+  if (friendsList().length >= 50) { sys('Your friends list is full (50).'); return; }
+  const p = friendPeer(name), shown = p ? p.name : name;
+  friendsList().push(shown); save();
+  chatLine('', `${shown} is now on your friends list.`, 'pm');
+  if (p) sendNet('fr', { to: p.id, n: net.user ? net.user.name : heroName() });
+  renderFriends();
+}
+function friendRemove(name) {
+  const k = friendKey(name), L = friendsList(), i = L.findIndex((f) => friendKey(f) === k);
+  if (i < 0) { sys(name ? `${name} isn't on your friends list.` : 'Remove a friend with /friend remove name.'); return; }
+  const [gone] = L.splice(i, 1); save();
+  chatLine('', `${gone} was removed from your friends list.`, 'pm');
+  renderFriends();
+}
+const pmTimes = [];
+function privateMsg(name, text) {
+  if (!name && lastPmFrom) name = lastPmFrom;
+  const t = cleanChat(text);
+  if (!name || !t) { sys('Send a private message with /msg name your message.'); return; }
+  if (!net.on) { sys('Private messages need the game server.'); return; }
+  const p = friendPeer(name);
+  if (!p) { sys(`${name} isn't online right now.`); return; }
+  const ms = performance.now(); while (pmTimes.length && ms - pmTimes[0] > 8000) pmTimes.shift();
+  if (pmTimes.length >= 4) { sys('Slow down a little! Wait a few seconds.'); return; }
+  pmTimes.push(ms);
+  sendNet('pm', { to: p.id, n: net.user.name, t });
+  chatLine(`To ${p.name}`, t, 'pm');
+}
+function friendNet(ev, from, m) {
+  const p = net.peers.get(from), name = (p && p.name) || String(m.n || 'Someone').slice(0, 16);
+  if (ev === 'fr') { chatLine('', `${name} added you as a friend!${isFriend(name) ? '' : ` Type /friend ${name} to add them back.`}`, 'pm'); renderFriends(); return; }
+  const t = performance.now(), list = (chatSpam.get(`pm${from}`) || []).filter((x) => t - x < 8000);
+  if (list.length >= 5) return; list.push(t); chatSpam.set(`pm${from}`, list);
+  const text = cleanChat(m.t); if (!text) return;
+  lastPmFrom = name;
+  chatLine(`From ${name}`, text, 'pm pmin'); chatUnread++; chatBadge();
+  sfx('coin');
+}
+let friendsEl = null;
+const placeName = (w) => (w === 'out' ? 'Jerry Valley' : LANDS[w] ? LANDS[w].name : w ? 'indoors' : 'loading in');
+function toggleFriends(force) {
+  if (!friendsEl) {
+    friendsEl = document.createElement('div'); friendsEl.id = 'friendsui'; friendsEl.hidden = true;
+    friendsEl.addEventListener('pointerdown', (e) => { if (!e.target.closest('.fr-panel')) toggleFriends(false); });
+    friendsEl.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') toggleFriends(false); });
+    document.body.appendChild(friendsEl);
+  }
+  const show = force ?? friendsEl.hidden;
+  if (show && (!player || uiLock())) return;
+  friendsEl.hidden = !show;
+  if (show) renderFriends();
+}
+function renderFriends() {
+  if (!friendsEl || friendsEl.hidden) return;
+  const esc2 = (x) => esc(String(x));
+  const rows = friendsList().map((f) => { const p = friendPeer(f); return { f, p }; }).sort((a, b) => (!!b.p - !!a.p) || a.f.localeCompare(b.f));
+  const others = [...net.peers.values()].filter((p) => p.name && !isFriend(p.name)).slice(0, 20);
+  const on = rows.filter((r) => r.p).length;
+  friendsEl.innerHTML = `<div class="fr-panel" role="dialog" aria-label="Friends">
+    <div class="fr-head"><b>Friends</b><small>${on} of ${rows.length} online</small><button class="fr-x" data-fx type="button" aria-label="Close">✕</button></div>
+    <form class="fr-add"><input id="fr-name" maxlength="16" placeholder="Add a friend by name" autocomplete="off"><button class="primary" type="submit">Add</button></form>
+    ${rows.length ? `<div class="fr-list">${rows.map(({ f, p }) => `<div class="fr-row ${p ? 'on' : 'off'}"><i class="fr-dot"></i><div class="fr-who"><b>${esc2(p ? p.name : f)}</b><small>${p ? `Lv ${lvShow(p.lvl || 1)} · ${placeName(p.where)}` : 'Offline'}</small></div>
+      <div class="fr-acts">${p ? `<button data-fmsg="${esc2(p.name)}" type="button">Message</button><button data-fparty="${esc2(p.name)}" type="button">Party</button>` : ''}<button class="fr-rm" data-frm="${esc2(f)}" type="button" title="Remove">✕</button></div></div>`).join('')}</div>`
+      : '<p class="fr-empty">No friends yet. Add someone by name above, or from the players online below.</p>'}
+    ${others.length ? `<h4>Online now</h4><div class="fr-list">${others.map((p) => `<div class="fr-row on"><i class="fr-dot"></i><div class="fr-who"><b>${esc2(p.name)}</b><small>Lv ${lvShow(p.lvl || 1)} · ${placeName(p.where)}</small></div><div class="fr-acts"><button data-fadd="${esc2(p.name)}" type="button">Add friend</button></div></div>`).join('')}</div>` : ''}
+    <p class="fr-hint">${net.on ? 'Tip: /msg name message sends a private message. /friend remove name removes a friend.' : "You're offline: friends show as online when you play on the server."}</p></div>`;
+  friendsEl.querySelector('[data-fx]').onclick = () => toggleFriends(false);
+  friendsEl.querySelector('.fr-add').onsubmit = (e) => { e.preventDefault(); friendAdd($('fr-name').value); };
+  friendsEl.querySelectorAll('[data-frm]').forEach((b) => { b.onclick = () => friendRemove(b.dataset.frm); });
+  friendsEl.querySelectorAll('[data-fadd]').forEach((b) => { b.onclick = () => friendAdd(b.dataset.fadd); });
+  friendsEl.querySelectorAll('[data-fparty]').forEach((b) => { b.onclick = () => { toggleFriends(false); chatCommand(`/p ${b.dataset.fparty}`); }; });
+  friendsEl.querySelectorAll('[data-fmsg]').forEach((b) => { b.onclick = () => { toggleFriends(false); openChat(); chatEl.inp.value = `/msg ${b.dataset.fmsg} `; }; });
+}
 net.onChat = (m) => {
   const t = performance.now(), list = (chatSpam.get(m.id) || []).filter((x) => t - x < 8000);
   if (list.length >= 4 || !m.text) return;
@@ -3887,35 +4055,32 @@ function stretchBlade(m) {
 // v76 (Callum, Nov 24): shorter and thicker, all dark steel, no red. A broad, straight double-edged blade of
 // gunmetal steel with bright honed edges and a dark fuller down the middle, a heavy squared crossguard, a wrapped
 // leather grip and a faceted pommel. Built along +Y from the pommel (0) to the tip (L).
+// v90 (Callum: "cool and simple"): a sleek black blade with one clean glowing violet edge, a plain bar guard,
+// a wrapped grip and a small glowing gem pommel. Few pieces, strong silhouette.
 function darkBladeModel(L0) {
   const L = L0 * 0.84, g = new THREE.Group();
   const mesh = (geo, mats) => { const m = new THREE.Mesh(geo, mats.std); registerMesh(m, mats); g.add(m); return m; };
-  const b0 = 0.24 * L, BL = L - b0, w = 0.078 * L, th = 0.018 * L;
-  // blade outline: straight, a slight swell a third of the way up, then a firm point
-  const hw = (t) => w * (1 + 0.08 * Math.sin(t * Math.PI * 1.2)) * (t > 0.82 ? Math.max(0, (1 - t) / 0.18) * 0.92 + 0.08 : 1);
-  const outline = (k) => {
-    const sh = new THREE.Shape(), N = 16, y = (t) => b0 + t * BL;
-    sh.moveTo(-hw(0) * k, y(0));
-    for (let i = 1; i <= N; i++) { const t = (i / N) * 0.98; sh.lineTo(-hw(t) * k, y(t)); }
-    sh.lineTo(0, y(1));
-    for (let i = N; i >= 0; i--) { const t = (i / N) * 0.98; sh.lineTo(hw(t) * k, y(t)); }
+  const b0 = 0.24 * L, BL = L - b0, w = 0.07 * L, th = 0.016 * L;
+  // straight back, a long angled cut to the point on the edge side
+  const blade = (k, dx = 0) => {
+    const sh = new THREE.Shape(), y = (t) => b0 + t * BL;
+    sh.moveTo(-w * k + dx, y(0)); sh.lineTo(-w * k + dx, y(0.97)); sh.lineTo(-w * 0.2 * k + dx, y(1));
+    sh.lineTo(w * k + dx, y(0.74)); sh.lineTo(w * k + dx, y(0)); sh.closePath();
     return sh;
   };
-  // the honed edge: a slightly wider, brighter steel blade behind the dark core, so a light rim shows all round
-  const edge = new THREE.ExtrudeGeometry(outline(1), { depth: th * 0.5, bevelEnabled: true, bevelThickness: th * 0.25, bevelSize: w * 0.06, bevelSegments: 1, curveSegments: 1 });
-  edge.translate(0, 0, -th * 0.25); mesh(edge, toon('#9aa3ad'));
-  const core = new THREE.ExtrudeGeometry(outline(0.8), { depth: th, bevelEnabled: true, bevelThickness: th * 0.35, bevelSize: w * 0.08, bevelSegments: 1, curveSegments: 1 });
-  core.translate(0, 0, -th / 2); mesh(core, toon('#3c424a'));
-  // a dark fuller groove down both faces
-  for (const z of [th * 0.86, -th * 0.86]) { const f = mesh(new THREE.BoxGeometry(w * 0.32, BL * 0.62, th * 0.2), toon('#22262c')); f.position.set(0, b0 + BL * 0.36, z); }
-  // heavy squared crossguard with flared ends
-  const guard = mesh(new THREE.BoxGeometry(w * 3.6, 0.05 * L, th * 4.2), toon('#2c3036')); guard.position.y = b0 - 0.012 * L;
-  for (const sx of [-1, 1]) { const e = mesh(new THREE.BoxGeometry(w * 0.55, 0.085 * L, th * 4.8), toon('#4a5058')); e.position.set(sx * w * 1.85, b0 - 0.012 * L, 0); }
-  const ricasso = mesh(new THREE.BoxGeometry(w * 1.2, 0.03 * L, th * 3), toon('#4a5058')); ricasso.position.y = b0 + 0.02 * L;
-  // thick leather grip with steel bands, and a faceted pommel
-  const grip = mesh(new THREE.CylinderGeometry(w * 0.42, w * 0.46, 0.19 * L, 8), toon('#2a2522')); grip.position.y = 0.115 * L;
-  for (const y of [0.04, 0.115, 0.19]) { const r = mesh(new THREE.CylinderGeometry(w * 0.5, w * 0.5, 0.014 * L, 8), toon('#4a5058')); r.position.y = y * L; }
-  const pom = mesh(new THREE.OctahedronGeometry(w * 0.78, 0), toon('#3c424a')); pom.position.y = 0.012 * L; pom.scale.set(1, 0.8, 1);
+  const core = new THREE.ExtrudeGeometry(blade(1), { depth: th, bevelEnabled: true, bevelThickness: th * 0.3, bevelSize: w * 0.05, bevelSegments: 1 });
+  core.translate(0, 0, -th / 2); mesh(core, toon('#2b2e38'));
+  // the glowing edge: a thin strip along the cutting side and up the angled tip
+  const edge = new THREE.Shape(), y = (t) => b0 + t * BL, e = w * 0.3;
+  edge.moveTo(w - e, y(0.02)); edge.lineTo(w + e * 0.6, y(0.02)); edge.lineTo(w + e * 0.6, y(0.74)); edge.lineTo(-w * 0.2, y(1.005)); edge.lineTo(-w * 0.28, y(0.985)); edge.lineTo(w - e, y(0.73)); edge.closePath();
+  const eg = new THREE.ExtrudeGeometry(edge, { depth: th * 1.5, bevelEnabled: false }); eg.translate(0, 0, -th * 0.75);
+  mesh(eg, toon('#d6b6ff', { emissive: '#9a5cff', emissiveIntensity: 1.6 }));
+  // plain bar guard and a dark wrapped grip
+  const guard = mesh(new THREE.BoxGeometry(w * 3.2, 0.045 * L, th * 3.6), toon('#2c2f38')); guard.position.y = b0 - 0.01 * L;
+  const grip = mesh(new THREE.CylinderGeometry(w * 0.4, w * 0.44, 0.2 * L, 8), toon('#1a1b20')); grip.position.y = 0.12 * L;
+  for (const yy of [0.06, 0.12, 0.18]) { const r = mesh(new THREE.CylinderGeometry(w * 0.47, w * 0.47, 0.012 * L, 8), toon('#3a3e48')); r.position.y = yy * L; }
+  // a small violet gem for a pommel
+  const pom = mesh(new THREE.OctahedronGeometry(w * 0.62, 0), toon('#d6b6ff', { emissive: '#9a5cff', emissiveIntensity: 1.6 })); pom.position.y = 0.01 * L; pom.scale.set(1, 1.25, 1);
   return g;
 }
 // put the custom model where the stock sword was: same length, same axis, pommel at the hand end
@@ -4917,6 +5082,24 @@ function questReady(id) {
   if (st.state !== 'active') return false;
   return Object.entries(q.need).every(([k, n]) => needHave(k, st) >= n);
 }
+// v92.2: a giver's side quests come one at a time, in order. Returns the one they're on now (or null when all are done).
+const sideQuestOf = (nid) => Object.keys(QUESTS).find((k) => QUESTS[k].giver === nid && !QUESTS[k].story && S.quests[k] && S.quests[k].state !== 'done') || null;
+// every reward as [icon, text] pairs: coins, XP and items
+function rewardList(q) {
+  const r = q.reward || {}, out = [];
+  if (r.coins) out.push([ICONS.coins, `${fmt(r.coins)} coins`]);
+  for (const [k, v] of Object.entries(r.xp || {})) out.push([k === 'hero' ? ICONS.star : (ICONS[k] || ICONS.star), `${fmt(v)} ${k === 'hero' ? 'XP' : `${SKILL_NAME[k]} XP`}`]);
+  for (const [k, n] of Object.entries(r.items || {})) out.push([ICONS[k] || ICONS.chest || ICONS.star, `${n > 1 ? `${n} × ` : ''}${ITEMS[k] || k}`]);
+  return out;
+}
+// what a quest asks for, one line per objective: { label, have, n }
+function questNeeds(id) {
+  const q = QUESTS[id], st = S.quests[id];
+  return Object.entries(q.need).map(([k, n]) => ({
+    key: k, n, have: Math.min(n, needHave(k, st)),
+    label: k === 'kills' ? (q.prefer === 'skel' ? 'Skeletons defeated' : 'Monsters defeated') : k === 'boss' ? `Defeat ${q.bossType === 'boss_twin_a' ? 'the Avalanche Twins' : ENEMY_TYPES[q.bossType].name}` : k === 'lanterns' ? 'Lanterns lit' : k === 'choice' ? 'Choose your path' : k === 'riddles' ? 'Riddles answered' : k === 'crates' ? 'Crates found' : k === 'castle' ? 'Reach the lookout' : ITEMS[k],
+  }));
+}
 // ---------- quest guide arrow ----------
 // The followed quest: the one you picked, or else the first one you're on.
 function trackedQuest() {
@@ -5045,8 +5228,8 @@ function guideTick() {
 // The tracker line: what to do and where (from the quest's description), plus a counter when there is something to count.
 function trackLine(id) {
   const q = QUESTS[id], goal = q.desc.replace(/,? then (return|bring|come back)[^.]*\./i, '.').replace(/\.$/, '');
-  const counted = Object.values(q.need).some((n) => n > 1);
-  return `<span class="trkgoal">${goal}</span>${counted ? `<br>${questProgress(id)}` : ''}`;
+  const objs = questNeeds(id).filter((o) => o.n > 1);
+  return `<span class="trkgoal">${goal}</span>${objs.map((o) => `<span class="trkobj${o.have >= o.n ? ' ok' : ''}"><span>${o.label}</span><b>${o.have}/${o.n}</b><i style="--p:${(o.have / o.n * 100).toFixed(0)}%"></i></span>`).join('')}`;
 }
 function questProgress(id) {
   const q = QUESTS[id], st = S.quests[id];
@@ -5057,7 +5240,7 @@ function questProgress(id) {
 }
 
 // ---------- UI ----------
-let sheetMode = null;
+let sheetMode = null, questSel = null;
 // Little messages at the top. The same message again just bumps a "×2" on the one already showing,
 // and no more than two stack up at once, so the screen never fills with notes.
 function toast(text, icon, big = false) {
@@ -5482,9 +5665,9 @@ function refreshUI() {
     if (n.shop || n.bank) { n.marker.userData.draw('$'); continue; }
     if (n.king) { const st = storyStep().filter((k) => QUESTS[k].giver === 'king'); n.marker.userData.draw(st.some(questReady) ? '?' : st.some((q) => S.quests[q].state === 'todo') ? '!' : '♛'); continue; }
     if (n.id === 'cogsworth' && S.quests.st_sphinx && S.quests.st_sphinx.state === 'active' && !questReady('st_sphinx')) { n.marker.userData.draw('?'); continue; }
-    if (n.lines) { n.marker.userData.draw(''); continue; }
+    if (n.lines && !sideQuestOf(n.id)) { n.marker.userData.draw(''); continue; }
     if (n.sail) { n.marker.userData.draw('⚓'); continue; }
-    let qid = Object.keys(QUESTS).find((k) => QUESTS[k].giver === n.id && !QUESTS[k].story);
+    let qid = sideQuestOf(n.id);
     if (!qid) qid = Object.keys(QUESTS).find((k) => QUESTS[k].giver === n.id && storyOpen(k) && S.quests[k].state !== 'done');
     if (!qid) { n.marker.userData.draw(''); continue; }
     const st = S.quests[qid].state;
@@ -5536,27 +5719,45 @@ function renderSheet() {
     el.querySelectorAll('[data-pin]').forEach((b) => { b.onclick = () => { pinToHotbar(b.dataset.pin); renderSheet(); }; });
     el.querySelectorAll('[data-gear]').forEach((b) => { b.onclick = () => { const g = GEAR[b.dataset.gear]; S.equip[g.slot] = g.slot === 'gadget' && S.equip.gadget === b.dataset.gear ? null : b.dataset.gear; cancelTask(); equipGear(); buildGearBar(); updateTitle(); save(); renderSheet(); burst(player.pos.clone().setY(1.6), '#ffe07a', 20, 4); }; });
   } else if (sheetMode === 'quests') {
-    // a cleaner quest log: the main story up top, then what you're doing, what's on offer, and what's done
-    const all = Object.entries(QUESTS).filter(([k, q]) => !q.story || storyOpen(k) || S.quests[k].state !== 'todo');
+    // v92.2: a two-page quest journal. The list on the left (story, in progress, on offer, done),
+    // the chosen quest on the right with who gave it, where, each objective with a bar, and the rewards.
     const st = (k) => S.quests[k].state, tracked = trackedQuest();
-    const story = all.filter(([k, q]) => q.story && st(k) !== 'done');
-    const doing = all.filter(([k, q]) => !q.story && st(k) === 'active');
-    const offered = all.filter(([k, q]) => !q.story && st(k) === 'todo');
-    const done = all.filter(([k]) => st(k) === 'done');
-    const reward = (q) => { const r = q.reward || {}, bits = []; if (r.coins) bits.push(`<span><img src="${ICONS.coins}" alt="">${fmt(r.coins)}</span>`); { const hx = (r.xp && r.xp.hero) || r.hxp || r.heroXp; if (hx) bits.push(`<span><img src="${ICONS.star}" alt="">${fmt(hx)} XP</span>`); } return bits.length ? `<div class="qrew">${bits.join('')}</div>` : '<div></div>'; };
-    const card = ([k, q]) => {
-      const s0 = st(k), ready = questReady(k), on = tracked === k;
-      const tag = ready ? '<span class="tag ready">Hand in</span>' : s0 === 'active' ? '<span class="tag active">Active</span>' : '<span class="tag todo">New</span>';
-      const body = s0 === 'todo' ? `Talk to ${npcName(q.giver)}.` : ready ? `Return to ${npcName(q.giver)}.` : `${q.desc} <b>${questProgress(k)}</b>`;
-      return `<div class="quest${q.story ? ' story' : ''}${on ? ' on' : ''}">${q.story ? `<small class="chapter">Main story · ${q.chapter}</small>` : ''}<h4>${q.name}${tag}</h4><p>${body}</p>
-        <div class="qfoot">${reward(q)}<button class="trackbtn" data-track="${k}" aria-pressed="${on}">${on ? '&#10148; Following' : 'Follow'}</button></div></div>`;
-    };
-    el.innerHTML = `<h3>Quests <small>${done.length} done</small></h3>
-      ${story.map(card).join('')}
-      ${doing.length ? `<h4 class="sub">In progress</h4>${doing.map(card).join('')}` : ''}
-      ${offered.length ? `<h4 class="sub">On offer <small>talk to them to start</small></h4>${offered.map(card).join('')}` : ''}
-      ${!story.length && !doing.length && !offered.length ? '<p class="hint">No quests right now. Explore and talk to people!</p>' : ''}
-      ${done.length ? `<details class="qdone"><summary>Completed (${done.length})</summary><ul>${done.map(([, q]) => `<li>${q.story ? '&#9733; ' : ''}${q.name}</li>`).join('')}</ul></details>` : ''}`;
+    const giverLand = (q) => { const n = npcs.find((m) => m.id === q.giver); const w = n && n.inside; return w && LANDS[w] ? w : 'out'; };
+    // side quests in far lands only show up once you've got that far (the story has taken you there, or you're there now)
+    const nearLand = (w) => w === 'out' || where === w || Object.keys(QUESTS).some((k) => QUESTS[k].story && QUESTS[k].land === w && st(k) !== 'todo');
+    const all = Object.keys(QUESTS).filter((k) => QUESTS[k].story ? storyOpen(k) || st(k) !== 'todo' : st(k) !== 'todo' || nearLand(giverLand(QUESTS[k])));
+    const story = all.filter((k) => QUESTS[k].story && st(k) !== 'done');
+    const doing = all.filter((k) => !QUESTS[k].story && st(k) === 'active');
+    const offered = all.filter((k) => !QUESTS[k].story && st(k) === 'todo' && sideQuestOf(QUESTS[k].giver) === k);
+    const done = all.filter((k) => st(k) === 'done').reverse();
+    if (!questSel || !all.includes(questSel)) questSel = tracked && all.includes(tracked) ? tracked : story[0] || doing[0] || offered[0] || done[0] || null;
+    const status = (k) => st(k) === 'done' ? ['done', 'Done'] : questReady(k) ? ['ready', 'Hand in'] : st(k) === 'active' ? ['active', (() => { const o = questNeeds(k), h = o.reduce((a, x) => a + x.have, 0), n = o.reduce((a, x) => a + x.n, 0); return n > 1 ? `${h}/${n}` : 'Active'; })()] : ['todo', 'New'];
+    const row = (k) => { const q = QUESTS[k], [c, t] = status(k); return `<button class="qrow ${c}${q.story ? ' story' : ''}${k === questSel ? ' sel' : ''}" data-q="${k}" aria-pressed="${k === questSel}">${k === tracked ? '<b class="qpin" title="Following">&#10148;</b>' : ''}<span class="qnm">${q.name}</span><span class="tag ${c}">${t}</span></button>`; };
+    const group = (title, ks, open = true) => ks.length ? `<details class="qgroup"${open ? ' open' : ''}><summary>${title} <small>${ks.length}</small></summary>${ks.map(row).join('')}</details>` : '';
+    let detail = '<p class="hint">No quests right now. Explore and talk to people with a <b>!</b> over their head.</p>';
+    if (questSel) {
+      const k = questSel, q = QUESTS[k], s0 = st(k), ready = questReady(k), on = tracked === k;
+      const land = q.land && q.land !== 'out' ? q.land : giverLand(q);
+      const objs = questNeeds(k).map((o) => { const ok = s0 === 'done' || o.have >= o.n; return `<div class="qobj${ok ? ' ok' : ''}"><span>${ok ? '&#10003; ' : ''}${o.label}</span><b>${s0 === 'done' ? o.n : o.have}/${o.n}</b><i style="--p:${s0 === 'done' ? 100 : (o.have / o.n * 100).toFixed(0)}%"></i></div>`; }).join('');
+      const step = s0 === 'todo' ? `Talk to <b>${npcName(q.giver)}</b> to start this quest.` : ready ? `All done! Return to <b>${npcName(q.giver)}</b> for your reward.` : s0 === 'done' ? 'Completed.' : q.desc;
+      const quote = s0 === 'done' ? q.done : s0 === 'todo' || !ready ? q.intro : q.ready;
+      detail = `<div class="qpage${q.story ? ' story' : ''}">
+        ${q.story ? `<small class="chapter">Main story · ${q.chapter}</small>` : '<small class="chapter side">Side quest</small>'}
+        <h4>${q.name}</h4>
+        <div class="qmeta"><span>&#128100; ${npcName(q.giver)}</span><span>&#128205; ${landName(land)}</span></div>
+        <blockquote>${quote}</blockquote>
+        <p class="qstep">${step}</p>
+        ${objs ? `<div class="qneeds"><em>Objectives</em>${objs}</div>` : ''}
+        <div class="qrew big"><em>Rewards</em>${rewardList(q).map(([ic, t]) => `<span><img src="${ic}" alt="">${t}</span>`).join('')}</div>
+        ${s0 !== 'done' ? `<div class="row"><button class="trackbtn${on ? '' : ' primary'}" data-track="${k}" aria-pressed="${on}">${on ? '&#10148; Following' : 'Follow with the arrow'}</button></div>` : ''}
+      </div>`;
+    }
+    el.innerHTML = `<h3>Quest journal <small>${done.length} done</small></h3>
+      <div class="qjournal"><div class="qlist">
+        ${group('&#9733; Main story', story)}${group('In progress', doing)}${group('On offer', offered)}${group('Completed', done, false)}
+        ${!all.length ? '<p class="hint">Nothing yet!</p>' : ''}
+      </div><div class="qdetail">${detail}</div></div>`;
+    el.querySelectorAll('[data-q]').forEach((b) => { b.onclick = () => { questSel = b.dataset.q; renderSheet(); }; });
     el.querySelectorAll('[data-track]').forEach((b) => { b.onclick = () => { S.track = b.dataset.track; refreshUI(); save(); renderSheet(); }; });
   } else if (sheetMode === 'look') {
     const sw = (part, set = LOOK_COLOURS) => Object.entries(set).map(([k, [nm, c]]) => `<button class="swatch" data-part="${part}" data-col="${k}" title="${nm}" aria-label="${nm}" aria-pressed="${S.look[part] === k}" style="background:${c}"></button>`).join('');
@@ -5627,10 +5828,10 @@ function openSheet(mode) {
   if (mode === 'skills') mode = 'card'; // the hero sheet now lives on the hero card
   if (mode === 'craft') return; // crafting is switched off for now
   if (sheetMode === mode && !$('sheet').hidden) { closeSheet(); return; }
-  sheetMode = mode; bagScrollTab = null; $('sheet').hidden = false; renderSheet(); document.body.classList.add('sheet-open'); document.body.classList.toggle('sheet-bag', mode === 'bag');
+  sheetMode = mode; bagScrollTab = null; $('sheet').hidden = false; renderSheet(); document.body.classList.add('sheet-open'); document.body.classList.toggle('sheet-bag', mode === 'bag'); document.body.classList.toggle('sheet-quests', mode === 'quests');
   for (const m of ['skills', 'bag', 'quests', 'craft', 'crew', 'look', 'opts']) $(`b-${m}`).setAttribute('aria-pressed', String(m === mode || (m === 'skills' && mode === 'card')));
 }
-function closeSheet() { document.body.classList.remove('sheet-open', 'sheet-bag'); $('sheet').hidden = true; sheetMode = null; for (const m of ['skills', 'bag', 'quests', 'craft', 'crew', 'look', 'opts']) $(`b-${m}`).setAttribute('aria-pressed', 'false'); }
+function closeSheet() { document.body.classList.remove('sheet-open', 'sheet-bag', 'sheet-quests'); $('sheet').hidden = true; sheetMode = null; for (const m of ['skills', 'bag', 'quests', 'craft', 'crew', 'look', 'opts']) $(`b-${m}`).setAttribute('aria-pressed', 'false'); }
 for (const m of ['skills', 'bag', 'quests', 'craft', 'crew', 'look', 'opts']) $(`b-${m}`).addEventListener('click', () => { document.body.classList.remove('menu-open'); $('menutoggle').setAttribute('aria-expanded', 'false'); if (m === 'look') openCreator('edit'); else openSheet(m); });
 $('menutoggle').addEventListener('click', () => { const open = document.body.classList.toggle('menu-open'); $('menutoggle').setAttribute('aria-expanded', String(open)); if (!open) closeSheet(); });
 
@@ -6204,8 +6405,10 @@ function openTalk(npc) {
 function finishQuest(id, npc) {
   const q = QUESTS[id], st = S.quests[id];
   for (const [k, n] of Object.entries(q.need)) if (!QUEST_COUNTERS.includes(k)) takeItem(k, n);
-  st.state = 'done'; S.coins += q.reward.coins;
-  for (const [k, v] of Object.entries(q.reward.xp)) { if (k === 'hero') giveHeroXp(v); else giveXp(k, v); }
+  st.state = 'done'; S.coins += q.reward.coins || 0;
+  for (const [k, v] of Object.entries(q.reward.xp || {})) { if (k === 'hero') giveHeroXp(v); else giveXp(k, v); }
+  for (const [k, n] of Object.entries(q.reward.items || {})) { addItem(k, n); popLoot(player.pos.clone(), k, 0.2); }
+  if (S.track === id) S.track = null;
   toast(`Quest complete: ${q.name}`, ICONS.coins, true);
   if (id === 'st_socket') queueLetter('st_socket');
   burst(npc.actor.pos.clone().setY(2), '#9cff6b', 50, 6, 1.4);
@@ -6239,13 +6442,13 @@ function openDialog(npc, plain = false) {
   if (npc.clerk) { openMayor(npc); return; }
   if (npc.board) { openBoard(npc); return; }
   if (npc.id === 'gagron_pal') { openGagron(npc); return; }
-  if (npc.lines) { openTalk(npc); return; }
+  if (npc.lines && (plain === 'chat' || !sideQuestOf(npc.id))) { openTalk(npc); return; }
   if (npc.king) { openKing(npc); return; }
   if (npc.bank) { openBank(npc); return; }
   if (npc.shop && npc.shop !== 'food') { openWeaponShop(npc); return; }
   if (npc.shop) { openShop(npc); return; }
   talking = npc;
-  let qid = Object.keys(QUESTS).find((k) => QUESTS[k].giver === npc.id && !QUESTS[k].story);
+  let qid = sideQuestOf(npc.id) || [...Object.keys(QUESTS)].reverse().find((k) => QUESTS[k].giver === npc.id && !QUESTS[k].story);
   if (!qid) {
     // story givers outside the castle (like Elder Mittens) hand out their chapter's quests in order
     const ks = Object.keys(QUESTS).filter((k) => QUESTS[k].giver === npc.id);
@@ -6258,8 +6461,6 @@ function openDialog(npc, plain = false) {
     }
   }
   const q = QUESTS[qid], st = S.quests[qid];
-  const parts = [`${q.reward.coins} coins`];
-  for (const [k, v] of Object.entries(q.reward.xp)) parts.push(`${v} ${k === 'hero' ? 'hero' : SKILL_NAME[k]} XP`);
   let text, buttons;
   if (st.state === 'todo') {
     text = q.intro;
@@ -6267,7 +6468,7 @@ function openDialog(npc, plain = false) {
   } else if (questReady(qid)) {
     text = q.ready;
     buttons = [[Object.keys(q.need).some((n) => ITEMS[n]) ? 'Hand it over' : 'Report back', 'primary', () => { finishQuest(qid, npc); closeDialog(); }]];
-  } else if (st.state === 'active') { text = `${q.desc} So far: ${questProgress(qid)}.`; buttons = [['On my way', '', closeDialog]]; }
+  } else if (st.state === 'active') { text = q.desc; buttons = [['On my way', '', closeDialog]]; }
   else { text = q.done; buttons = [['Goodbye', '', closeDialog]]; }
   // a quick shout to everyone online for quests that are better with friends
   if (net.on && st.state !== 'done' && !questReady(qid) && /friend/i.test(`${q.intro} ${q.desc}`)) buttons.push(['Call friends', '', () => {
@@ -6275,7 +6476,10 @@ function openDialog(npc, plain = false) {
     if (r.error) toast(r.error, ICONS.star); else { chatLine(heroName(), r.text, 'me'); toast('Your friends have been called!', ICONS.star); }
   }]);
   const d = $('dialog');
-  d.innerHTML = `<h3></h3><p></p>${st.state === 'todo' ? `<div class="reward">Reward: ${parts.join(', ')}</div>` : ''}<div class="row"></div>`;
+  const rw = rewardList(q).map(([ic, t]) => `<span><img src="${ic}" alt="">${t}</span>`).join('');
+  const need = st.state === 'active' && !questReady(qid) ? `<div class="qneeds">${questNeeds(qid).map((o) => `<div class="qobj${o.have >= o.n ? ' ok' : ''}"><span>${o.label}</span><b>${o.have}/${o.n}</b><i style="--p:${(o.have / o.n * 100).toFixed(0)}%"></i></div>`).join('')}</div>` : '';
+  if (npc.lines && st.state !== 'done') buttons.push(['Just chat', '', () => openDialog(npc, 'chat')]);
+  d.innerHTML = `<h3></h3><small class="qtitle">${q.story ? '&#9733; ' : ''}${q.name}</small><p></p>${need}${st.state === 'todo' || questReady(qid) ? `<div class="reward qrew"><em>Reward</em>${rw}</div>` : ''}<div class="row"></div>`;
   d.querySelector('h3').textContent = npc.name;
   d.querySelector('p').textContent = text;
   for (const [label, cls, fn] of buttons) {
@@ -6374,7 +6578,7 @@ const BIND_ACTIONS = [
   ['jump', 'Jump', ['Space', '']], ['interact', 'Talk / use / skip', ['KeyE', 'KeyF']],
   ['eat', 'Eat best food', ['KeyH', '']], ['map', 'Map', ['KeyM', '']],
   ['hero', 'Hero sheet', ['KeyP', '']], ['card', 'Hero card (your worth and towns)', ['Tab', '']], ['bag', 'Bag', ['KeyI', 'KeyB']], ['quests', 'Quests', ['KeyQ', '']],
-  ['emote', 'Emote wheel', ['KeyN', '']], ['full', 'Fullscreen', ['KeyO', '']],
+  ['emote', 'Emote wheel', ['KeyN', '']], ['friends', 'Friends', ['KeyL', '']], ['full', 'Fullscreen', ['KeyO', '']],
   ...[1, 2, 3, 4, 5, 6, 7, 8].map((i) => [`hot${i}`, `Hotbar slot ${i}`, [`Digit${i}`, '']]),
 ];
 const MOVE_KEY = { up: 'u', down: 'd', left: 'l', right: 'r', sprint: 'sprint' };
@@ -6445,6 +6649,7 @@ addEventListener('keydown', (e) => {
   else if (act === 'bag') { if (sheetMode !== 'bag') bagTab = 'items'; openSheet('bag'); }
   else if (act === 'quests') openSheet('quests');
   else if (act === 'emote') toggleEmotes();
+  else if (act === 'friends') toggleFriends();
   else if (act === 'full') toggleFull();
   else if (act.startsWith('hot') && typeof useHotbar === 'function') { if (e.repeat && breath) return; hotKeyCode = e.code; try { useHotbar(+act.slice(3) - 1); } finally { hotKeyCode = null; } }
 });
@@ -6596,7 +6801,7 @@ function dash(dir) {
   }
   const L = Math.hypot(dir[0], dir[1]) || 1;
   sfx('dash');
-  dashDir = { x: dir[0] / L, z: dir[1] / L }; dashUntil = now + 0.18; dashReady = now + 0.55; dashLeft = 4.2 * (1 + perkSum({ longdash: 0.5, unbound: 0.5 }));
+  dashDir = { x: dir[0] / L, z: dir[1] / L }; dashUntil = now + 0.18; dashReady = now + 0.55 * (perkOn('longdash') ? 0.8 : 1); dashLeft = 4.2 * (1 + perkSum({ longdash: 0.5, unbound: 0.5 }));
   stamina = Math.max(0, stamina - 12); staminaAt = now + 1;
   burst(player.pos.clone().setY(0.4), '#f3e2bd', 12, 3);
 }
@@ -7237,7 +7442,9 @@ function luckyText() {
 }
 // ---------- v74: monster journal, pet levels, first boss win of the day ----------
 const ROMAN = ['', 'I', 'II', 'III'];
+let leechT = 0, leechAmt = 0; // Leech Lord: healing this second
 function journalKill(e) {
+  if (perkOn('lifesteal') && S.hp > 0 && S.hp < maxHp()) { S.hp = Math.min(maxHp(), S.hp + Math.max(1, Math.round(maxHp() * 0.03))); refreshUI(); }
   const t = e.type, was = journalTier(t);
   S.journal = { ...(S.journal || {}), [t]: ((S.journal || {})[t] || 0) + 1 };
   const tier = journalTier(t);
@@ -7307,7 +7514,7 @@ function hurtEnemy(e, dmg, src = null, power = 1) {
   // v80: level gap (monsters above you shrug off up to half), and perks that pick their targets
   if (!crewHitting && !bossRemote && !mobRemote && !wbRemote) {
     let k = gapOut(e);
-    if (e.T.boss || e.T.elite) k *= 1 + perkSum({ giantslayer: 0.18 });
+    if (e.T.boss || e.T.elite) k *= 1 + perkSum({ giantslayer: 0.22 });
     if (e.hp < e.T.hp * 0.3) k *= 1 + perkSum({ executioner: 0.3 });
     if (k !== 1) dmg = Math.max(1, Math.round(dmg * k));
   }
@@ -7321,8 +7528,13 @@ function hurtEnemy(e, dmg, src = null, power = 1) {
     // marsh poison keeps hurting for a few seconds; the Fangblade drinks a little health back
     if (w.poison) e.poison = { left: 3, at: now + 1, dmg: Math.max(1, Math.round(dmg * 0.15)) };
     if (w.drain && S.hp < maxHp()) { S.hp = Math.min(maxHp(), S.hp + Math.max(1, Math.round(dmg * w.drain))); refreshUI(); }
-    const ls = perkSum({ lifesteal: 0.03, bloodthirst: 0.05, leechlord: 0.08 });
-    if (ls && S.hp > 0 && S.hp < maxHp()) { S.hp = Math.min(maxHp(), S.hp + Math.max(1, Math.round(dmg * ls))); refreshUI(); }
+    // v91 perk balance: healing from hits is small and capped (Lifesteal now heals on kills instead, see journalKill)
+    const ls = perkSum({ bloodthirst: e.T.boss ? 0.01 : 0.02, leechlord: 0.04 });
+    if (ls && S.hp > 0 && S.hp < maxHp()) {
+      if (now - (leechT || 0) >= 1) { leechT = now; leechAmt = 0; }
+      const cap = perkOn('leechlord') ? maxHp() * 0.03 : Infinity, heal = Math.min(Math.max(1, Math.round(dmg * ls)), Math.max(0, cap - leechAmt));
+      if (heal > 0) { leechAmt += heal; S.hp = Math.min(maxHp(), S.hp + heal); refreshUI(); }
+    }
   }
   if (e.T.affix && !crewHitting && !poisonHit && !bossRemote && !mobRemote && !wbRemote) dmg = affixHit(e, dmg, head);
   if (e.shield) { dmg = Math.max(1, Math.round(dmg * 0.25)); if (rng() < 0.4) floatText(head.clone().setY(4.6), 'Shielded! Break the glowing crystal', 'miss'); }
@@ -9784,11 +9996,11 @@ function introCam(dt) {
 }
 function musicTick() {
   if (now < musicAt) return; musicAt = now + 0.5;
-  if (!S.started || creator.open) { playMusic('village'); return; }
+  if (!S.started || creator.open) { playMusic('title'); return; }
   const boss = player && enemies.some((e) => e.T.boss && e.inside === where && e.hp > 0 && (e.state === 'chase' || e.state === 'slam') && Math.hypot(e.pos.x - player.pos.x, e.pos.z - player.pos.z) < 32);
   if (boss) playMusic('boss');
   else if (where === 'cave') playMusic('cave');
-  else if (LANDS[where]) playMusic(where === 'magma' ? 'cave' : where === 'marsh' || where === 'sands' ? where : 'frost');
+  else if (LANDS[where]) playMusic(where === 'magma' || where === 'marsh' || where === 'sands' ? where : 'frost');
   else if (where !== 'out' || (player && Math.hypot(player.pos.x, player.pos.z) < 50) || (player && Math.hypot(player.pos.x - 4, player.pos.z + 64) < 28)) playMusic('village');
   else playMusic('field');
 }
@@ -10689,24 +10901,43 @@ function tagHp(tag, h) {
 
 // ---------- emotes ----------
 // Press N for the wheel, then 1-9 or click. Your hero acts it out with a big face and a pop-up bubble.
-const EMOTES = [
-  { name: 'Wave', icon: '👋', anim: 'Interact', face: 'talk', say: 'Hi!' },
-  { name: 'Cheer', icon: '🎉', anim: 'Cheer', face: 'blink', say: 'Woo!' },
-  { name: 'Laugh', icon: '😆', anim: 'Cheer', speed: 1.7, face: 'blink', say: 'Ha ha!' },
-  { name: 'Angry', icon: '💢', anim: 'Unarmed_Melee_Attack_Kick', face: 'hurt', say: 'Grr!' },
-  { name: 'Sad', icon: '😢', anim: 'Sit_Floor_Idle', loop: true, face: 'hurt', say: 'Aww...' },
-  { name: 'Love', icon: '💖', anim: 'Spellcasting', face: 'blink', say: '' },
-  { name: 'Shock', icon: '❗', anim: 'Hit_A', face: 'hurt', say: 'Eek!' },
-  { name: 'Sleep', icon: '💤', anim: 'Lie_Idle', loop: true, face: 'blink', say: 'Zzz' },
-  { name: 'Taunt', icon: '😜', anim: 'Use_Item', speed: 1.4, face: 'talk', say: 'Nyah!' },
-];
+// v91 (Callum: better emotes, more body language, funny dances, a better menu): full-body moves for the storybook
+// body, built in code (emotes.js) plus the stock ones the human model has. Each emote is a clip called Emote_<key>:
+// the human body plays our move, and the KayKit body (seen on /og) plays a similar stock move, timed to match.
+const EMOTE_SAY = { 'em-bow': 'At your service!', 'em-salute': 'Sir, yes sir!', 'em-laugh': 'Ha ha ha!', 'em-shrug': 'Eh?', 'em-facepalm': 'Oh no...', 'em-angry': 'Hmph!', 'em-sad': 'Aww...', 'em-flex': 'Look at these!', 'em-jig': 'Hey ho!', 'em-noodle': 'Wiggle!', 'em-robot': 'Beep boop.', 'em-chicken': 'Bawk bawk!', 'em-disco': 'Oh yeah!', 'em-wave-dance': 'Woooo!', greeting: 'Hi!', victory: 'Woo!', 'sit-ground-idle': '', sleeping: 'Zzz', 'power-up': '' };
+const EMOTE_FACE = { 'em-laugh': 'blink', 'em-facepalm': 'hurt', 'em-angry': 'hurt', 'em-sad': 'hurt', 'em-shrug': 'talk', 'em-salute': 'talk', 'em-bow': 'blink', greeting: 'talk', sleeping: 'blink' };
+const EMOTE_KK = { 'em-bow': 'Interact', 'em-salute': 'Interact', 'em-laugh': 'Cheer', 'em-shrug': 'Interact', 'em-facepalm': 'Hit_A', 'em-angry': 'Unarmed_Melee_Attack_Kick', 'em-sad': 'Sit_Floor_Idle', 'em-flex': 'Cheer', 'em-jig': 'Cheer', 'em-noodle': 'Cheer', 'em-robot': 'Cheer', 'em-chicken': 'Cheer', 'em-disco': 'Cheer', 'em-wave-dance': 'Cheer' };
+const EMOTE_GROUPS = ['Hello', 'Feelings', 'Dances', 'Chill'];
+const EMOTES = [...EMOTE_STOCK.map((m) => ({ ...m, dur: 0 })), ...EMOTE_MOVES.map((m) => ({ key: m.key, name: m.name, icon: m.icon, group: m.group, loop: !!m.loop, dur: m.dur, kk: EMOTE_KK[m.key] || 'Cheer' }))]
+  .map((m) => ({ ...m, anim: `Emote_${m.key}`, say: EMOTE_SAY[m.key] ?? '', face: EMOTE_FACE[m.key] || 'blink' }))
+  .sort((a, b) => EMOTE_GROUPS.indexOf(a.group) - EMOTE_GROUPS.indexOf(b.group));
+function setupEmotes() {
+  try {
+    for (const c of buildEmoteClips(THREE, SkeletonUtils, G.human)) G.human.animations.push(c);
+  } catch (e) { console.error('emotes', e); }
+  const hc = new Set(G.human.animations.map((c) => c.name));
+  for (const m of EMOTES) {
+    if (!hc.has(m.key)) continue;
+    HUMAN_ALIAS[m.anim] = m.key; if (m.loop) HUMAN_LOOPS.add(m.key);
+    const hd = G.human.animations.find((c) => c.name === m.key).duration;
+    // every KayKit body gets a stock move under the emote's name, stretched to the same length
+    for (const f of ['knight', 'heroine', 'mage', 'archer', 'barbarian', 'skel_warrior', 'skel_minion', 'skel_mage']) {
+      const g = G[f]; if (!g || g.animations.some((c) => c.name === m.anim)) continue;
+      const base = g.animations.find((c) => c.name === m.kk) || g.animations.find((c) => c.name === 'Cheer') || g.animations.find((c) => c.name === 'Idle');
+      if (!base) continue;
+      const c = base.clone(); c.name = m.anim;
+      if (!m.loop && hd > 0 && c.duration > 0) { const k = hd / c.duration; for (const t of c.tracks) t.scale(k); c.duration = hd; }
+      g.animations.push(c);
+    }
+  }
+}
 let emoteEl = null, emoteBubble = null;
 const emoteWheelOpen = () => !!(emoteEl && !emoteEl.hidden);
 function toggleEmotes(force) {
   if (!emoteEl) {
     emoteEl = document.createElement('div'); emoteEl.id = 'emotewheel'; emoteEl.hidden = true;
-    emoteEl.innerHTML = `<div class="ew-ring">${EMOTES.map((m, i) => { const a = (i / EMOTES.length) * Math.PI * 2 - Math.PI / 2; return `<button data-i="${i}" style="left:calc(50% + ${Math.cos(a) * 112}px);top:calc(50% + ${Math.sin(a) * 112}px)" aria-label="${m.name} (${i + 1})"><span>${m.icon}</span><small>${i + 1} ${m.name}</small></button>`; }).join('')}<div class="ew-mid">Emotes<small>1-9 or click</small></div></div>`;
-    emoteEl.addEventListener('pointerdown', (e) => { const b = e.target.closest('button'); e.stopPropagation(); if (b) doEmote(+b.dataset.i); else toggleEmotes(false); });
+    emoteEl.innerHTML = `<div class="em-panel" role="dialog" aria-label="Emotes"><div class="em-head"><b>Emotes</b><small>Click one, or press 1-9. Moving stops a dance.</small></div>${EMOTE_GROUPS.map((g) => `<div class="em-group"><h4>${g}</h4><div class="em-grid">${EMOTES.map((m, i) => (m.group === g ? `<button type="button" data-i="${i}" title="${m.name}"><span>${m.icon}</span><small>${m.name}</small>${i < 9 ? `<i>${i + 1}</i>` : ''}${m.loop ? '<em>loop</em>' : ''}</button>` : '')).join('')}</div></div>`).join('')}</div>`;
+    emoteEl.addEventListener('pointerdown', (e) => { const b = e.target.closest('button'); e.stopPropagation(); if (b) doEmote(+b.dataset.i); else if (!e.target.closest('.em-panel')) toggleEmotes(false); });
     document.body.appendChild(emoteEl);
   }
   const show = force ?? emoteEl.hidden;
@@ -10717,14 +10948,16 @@ function doEmote(i) {
   toggleEmotes(false);
   const m = EMOTES[i]; if (!m || !player || player.dead || player.air) return;
   cancelTask(); moveTarget = null;
-  player.play(m.anim, m.loop ? { fade: 0.15 } : { once: true, fade: 0.1, speed: m.speed || 1, onFinish: () => { if (player.name === m.anim) player.play('Idle', { fade: 0.15 }); } });
-  player.busyUntil = now + 0.2; player.emoteUntil = now + 2.2; player.emoteFace = m.face;
+  const anim = player.clips[m.anim] ? m.anim : m.kk;
+  player.play(anim, m.loop ? { fade: 0.2 } : { once: true, fade: 0.15, onFinish: () => { if (player.name === anim) player.play('Idle', { fade: 0.2 }); } });
+  const len = m.loop ? 2.6 : Math.max(1.6, (player.clips[anim] || {}).duration || 2);
+  player.busyUntil = now + 0.2; player.emoteUntil = now + len; player.emoteFace = m.face;
   if (m.face === 'talk') player.talkUntil = now + 0.8;
   if (!emoteBubble) { emoteBubble = document.createElement('div'); emoteBubble.className = 'emotebubble'; document.body.appendChild(emoteBubble); }
   emoteBubble.innerHTML = `<span>${m.icon}</span>${m.say ? `<b>${m.say}</b>` : ''}`;
   emoteBubble.classList.remove('pop'); void emoteBubble.offsetWidth; emoteBubble.classList.add('pop');
   emoteBubble.dataset.until = String(now + 2.2);
-  burst(player.pos.clone().setY(3.2), m.face === 'hurt' ? '#ff8a6a' : '#ffe07a', 14, 3);
+  if (m.group === 'Dances') burst(player.pos.clone().setY(0.4), '#ffe07a', 10, 3);
 }
 function emoteTick() {
   if (!emoteBubble || !player) return;
@@ -12038,7 +12271,7 @@ function makeGagronFriend() {
   npcs.push(gagronFriend);
 }
 
-window.__jq = { ogChars, get ogLook() { return ogLook; }, sbSet, sbSpec, get sbG() { return sbG; }, openPerkPick, openAlloc, perksDue, defBlock, magBlock, magDiv, perkOn, statEffect, gapIn, gapOut, dogMe, dogSet, get dogOn() { return dogOn; }, journalTier, petLv, bossFirstWin, SPELL_FX, adminHuman, humanSet, get humanOn() { return humanOn; }, helpedUp, dailyGift, masteryLv, reviveTick, affixFx, partySet, get streak() { return streak; }, get together() { return together; }, dragonAttack, dodgedFx, popLoot, toast, wolfSet, get wolfOn() { return wolfOn; }, set wolfOn(v) { wolfOn = v; }, mobNet, netHeroesTick, esNet, enemyAttackNet, hzNet, bfxNet, pickTarget, heroesNear, get hazards() { return hazards; }, get netDrive() { return netDrive; }, shrinkMe, showStoryIntro, hurtPlayer, koSitOut, wakeUp, showLook, removeThing, giveThing, COS, ITEMS, GEAR, parseGive, chargedAttack, parseAmount, hitPeers, shotHitsPeer, showKeysNote, castSpell, learnSpell, spellCd, SPELLS, goonSneeze, goonDrips, goonFlop, setSlotBox, showSlots, get slotBox() { return slotBox; }, get guide() { return guide; }, bossNet, safeSpot, get PVP_LVL() { return PVP_LVL; }, goldNode, wbInfo, wbTick, get wb() { return wb; }, WB_SPOTS, tradeOpen, tradeNet, offerKey, get trade() { return trade; }, adv(s) { for (let t = 0; t < s; t += 0.05) { for (let i = timers.length - 1; i >= 0; i--) { timers[i].t -= 0.05; if (timers[i].t <= 0) { const f = timers[i].f; timers.splice(i, 1); f(); } } bossFxTick(0.05); } }, get party() { return party; }, BOSS_AI, PHASE_SETUP, get gulped() { return gulped; }, wriggle, toggleBigMap, spawnEnemy, openPathChoice, choosePath, startLanternNight, get lanterns() { return lanterns; }, duelOffer, duelPrize, onNet, chatCommand, canFight, openUpgrade, openBoard, boardToday, queueLetter, makeGagronFriend, net, peerActors, runeTick, bossFx, renderer, scene, openMayor, darkOmen, netWorth, liberateTown, setGolden, goldenCaught, pompArrive, get goldenE() { return goldenE; }, spinWheel, dayTick, get bossIntro() { return bossIntro; }, bossSkip, startBossScene, sailTo, regions, closeSheet, renderHotbar, crew, setCrewMode, TOWNS, liberateTown, chests, openChest, stopRoulette, enemies, startBossIntro, closeDialog, advanceDialog, dash, attackPress, craft, CRAFTS, openCreator, closeCreator, creator, rebuildHero, setZoom: (z) => { zoom = zoomGoal = z; }, hurtEnemy, goThrough, get where() { return where; }, INTERIORS, equipGear, spendPoint, giveHeroXp, heroLvl, stat, maxHp, defDiv, openWeaponShop, openKing, jump, eat, eatBest, openShop, swing, swingTarget, hitNode, projectiles, timers, get S() { return S; }, get player() { return player; }, enemies, nodes, npcs, startTask, doAction, giveXp, save, openSheet, openDialog };
+window.__jq = { ogChars, get ogLook() { return ogLook; }, toggleFriends, friendAdd, toggleEmotes, doEmote, EMOTES, darkBladeModel, sbSet, sbSpec, get sbG() { return sbG; }, openPerkPick, openAlloc, perksDue, defBlock, magBlock, magDiv, perkOn, statEffect, gapIn, gapOut, dogMe, dogSet, get dogOn() { return dogOn; }, journalTier, petLv, bossFirstWin, SPELL_FX, adminHuman, humanSet, get humanOn() { return humanOn; }, helpedUp, dailyGift, masteryLv, reviveTick, affixFx, partySet, get streak() { return streak; }, get together() { return together; }, dragonAttack, dodgedFx, popLoot, toast, wolfSet, get wolfOn() { return wolfOn; }, set wolfOn(v) { wolfOn = v; }, mobNet, netHeroesTick, esNet, enemyAttackNet, hzNet, bfxNet, pickTarget, heroesNear, get hazards() { return hazards; }, get netDrive() { return netDrive; }, shrinkMe, showStoryIntro, hurtPlayer, koSitOut, wakeUp, showLook, removeThing, giveThing, COS, ITEMS, GEAR, parseGive, chargedAttack, parseAmount, hitPeers, shotHitsPeer, showKeysNote, castSpell, learnSpell, spellCd, SPELLS, goonSneeze, goonDrips, goonFlop, setSlotBox, showSlots, get slotBox() { return slotBox; }, get guide() { return guide; }, bossNet, safeSpot, get PVP_LVL() { return PVP_LVL; }, goldNode, wbInfo, wbTick, get wb() { return wb; }, WB_SPOTS, tradeOpen, tradeNet, offerKey, get trade() { return trade; }, adv(s) { for (let t = 0; t < s; t += 0.05) { for (let i = timers.length - 1; i >= 0; i--) { timers[i].t -= 0.05; if (timers[i].t <= 0) { const f = timers[i].f; timers.splice(i, 1); f(); } } bossFxTick(0.05); } }, get party() { return party; }, BOSS_AI, PHASE_SETUP, get gulped() { return gulped; }, wriggle, toggleBigMap, spawnEnemy, openPathChoice, choosePath, startLanternNight, get lanterns() { return lanterns; }, duelOffer, duelPrize, onNet, chatCommand, canFight, openUpgrade, openBoard, boardToday, queueLetter, makeGagronFriend, net, peerActors, runeTick, bossFx, renderer, scene, openMayor, darkOmen, netWorth, liberateTown, setGolden, goldenCaught, pompArrive, get goldenE() { return goldenE; }, spinWheel, dayTick, get bossIntro() { return bossIntro; }, bossSkip, startBossScene, sailTo, regions, closeSheet, renderHotbar, crew, setCrewMode, TOWNS, liberateTown, chests, openChest, stopRoulette, enemies, startBossIntro, closeDialog, advanceDialog, dash, attackPress, craft, CRAFTS, openCreator, closeCreator, creator, rebuildHero, setZoom: (z) => { zoom = zoomGoal = z; }, hurtEnemy, goThrough, get where() { return where; }, INTERIORS, equipGear, spendPoint, giveHeroXp, heroLvl, stat, maxHp, defDiv, openWeaponShop, openKing, jump, eat, eatBest, openShop, swing, swingTarget, hitNode, projectiles, timers, get S() { return S; }, get player() { return player; }, enemies, nodes, npcs, startTask, doAction, giveXp, save, openSheet, openDialog };
 window.addEventListener('error', (e) => { const m = $('loadmsg'); if (m) m.textContent = `Something went wrong: ${e.message}`; });
 main().catch((err) => {
   console.error(err);
