@@ -2,7 +2,7 @@
 import { THREE, scene, camera, renderer, sun, sky, PRESETS, env, applyPreset, blendPresets, styled, setStyled, stylize, toon, registerMesh,
   loadModel, burst, updateParticles, render, rng, setQuality } from './engine.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { terrainH, buildWorld, buildFlowers, buildMeadow, place, tentAt, S_PROP, S_BUILD, colliders, clouds, dynamic, LAKE, CAMP, MINE, S_NATURE, blocked, isFree, ZONES, WORLD_R, VS, TOWNS, ROADS, townFacing, VALLEY_ARENAS } from './world.js';
 import { LANDS, landPt, VALLEY_DOCK, buildLands, makeSnow, makeEmbers, MAGMA_FX, landRoads, coastOf, SANDS_FX, palmNode, roundNode } from './lands.js';
 import { ICONS } from './icons.js';
@@ -1452,13 +1452,20 @@ async function adminHuman(on) {
 // It is painted in flat outfit colours by which bone each part follows (skin, gloves, boots, legs, sleeves, top)
 // and dressed with simple clean pieces: flared robes with a trim hem, tunics, tall boots, belts, small neat pads.
 let sbG = null, sbKkRest = null, sbRest = null, sbDt = 0.016;
-const SB_SCALE = 2.0, SB_HEADK = 1.12, SB_UP = -0.105;
+const SB_SCALE = 2.0, SB_HEADK = 1.0, SB_UP = -0.105;
 const sbRegion = (n) => /^(head|neck)/.test(n) ? 0 : /^(hand|index|middle|pinky|ring|thumb)/.test(n) ? 1 : /^(foot|ball)/.test(n) ? 2 : /^calf/.test(n) ? 3 : /^thigh/.test(n) ? 4 : /^(lowerarm)/.test(n) ? 5 : 6;
 function sbPaint(h, cols, glow = 0) {
   const C = cols.map((c) => new THREE.Color(c));
   h.root.traverse((o) => {
     if (!o.isSkinnedMesh) return;
     let g = o.geometry;
+    if (!g.userData.sbSmooth) {
+      // v88.2: the body ships with hard edges; weld it and give it smooth normals so the toon light rolls round it
+      const w = g.clone(); w.deleteAttribute('normal'); if (w.attributes.uv) w.deleteAttribute('uv');
+      for (const k of Object.keys(w.attributes)) if (w.attributes[k].isInterleavedBufferAttribute) w.setAttribute(k, w.attributes[k].clone());
+      const sm = mergeVertices(w, 1e-4); sm.computeVertexNormals(); g.userData.sbSmooth = sm; sm.userData.sbSmooth = sm;
+    }
+    if (o.geometry !== g.userData.sbSmooth && !o.userData.sbOwn) { o.geometry = g = g.userData.sbSmooth; }
     if (!g.userData.sbReg) {
       const si = g.attributes.skinIndex, sw = g.attributes.skinWeight, reg = new Uint8Array(si.count);
       for (let i = 0; i < si.count; i++) {
@@ -1525,7 +1532,7 @@ function sbHold(h, slot, hand, side) {
   for (const c of kids) { const k = c.clone(true); k.traverse((o) => { if (o.isMesh) o.visible = !o.userData.isSil; }); held.add(k); }
   const ws = new THREE.Vector3(), hs = new THREE.Vector3();
   slot.updateWorldMatrix(true, false); hand.updateWorldMatrix(true, false); slot.getWorldScale(ws); hand.getWorldScale(hs);
-  held.scale.setScalar((side === 'R' ? 0.8 : 0.62) * ws.y / hs.y);
+  held.scale.setScalar((side === "R" ? 0.62 : 0.55) * ws.y / hs.y);
   if (side === 'R') { held.position.set(0, 0.085, 0.02); held.rotation.set(0, Math.PI / 2, -Math.PI / 2); }
   else { held.position.set(0, 0.07, 0.04); held.rotation.set(0, -Math.PI / 2, Math.PI / 2); }
   hand.add(held); h['held' + side] = held;
@@ -1551,10 +1558,21 @@ function sbTick(a, dt) {
   }
   h.mixer.timeScale = a.mixer.timeScale;
   h.mixer.update(dt);
+  // the cape swings back with speed and flutters a little
+  if (h.cape && h.cape.parent) {
+    const run = /Running|Dodge/.test(name) ? 1 : /Walking/.test(name) ? 0.45 : 0;
+    h.capeK = (h.capeK || 0) + (run - (h.capeK || 0)) * Math.min(1, dt * 4);
+    const sw = h.capeK * 0.5 + Math.sin(now * (2 + h.capeK * 6)) * (0.03 + h.capeK * 0.05);
+    h.cape.quaternion.copy(h.cape.userData.q0); h.cape.rotateX(sw);
+  }
   // slimmer shoulders than the base body (narrower still for the female build), a touch wider hips for her
   if (!h.build) { h.build = []; for (const nm of ['upperarm_l', 'upperarm_r', 'thigh_l', 'thigh_r']) { const b = h.root.getObjectByName(nm); if (b) h.build.push([b, b.position.clone(), /thigh/.test(nm)]); } }
   const fem = a.sbSpec && a.sbSpec.sex === 'f';
-  for (const [b, p0, leg] of h.build) b.position.copy(p0).multiplyScalar(leg ? (fem ? 1.12 : 1) : (fem ? 0.8 : 0.88));
+  for (const [b, p0, leg] of h.build) b.position.copy(p0).multiplyScalar(leg ? (fem ? 1.1 : 1.04) : (fem ? 0.92 : 1));
+  // v88.2 (Callum: "not too slim"): sturdier limbs like the references: fuller arms and legs, big hands, chunky boots.
+  // Each bone's own y runs along the limb, so x and z set its thickness (and the hand and foot inherit it).
+  if (!h.bulk) { h.bulk = []; for (const [nm, x, y] of [['upperarm_l', 1.42, 1], ['upperarm_r', 1.42, 1], ['hand_l', 1.08, 1.12], ['hand_r', 1.08, 1.12], ['thigh_l', 1.2, 1], ['thigh_r', 1.2, 1], ['calf_l', 1.12, 1], ['calf_r', 1.12, 1], ['foot_l', 1.12, 1.12], ['foot_r', 1.12, 1.12]]) { const b = h.root.getObjectByName(nm); if (b) h.bulk.push([b, x, y]); } }
+  for (const [b, x, y] of h.bulk) b.scale.set(x, y, x);
 }
 // after the hero's own pose: hide the body's own head and seat the hero's head on its neck
 const _sbP = new THREE.Vector3(), _sbQ = new THREE.Quaternion(), _sbM = new THREE.Matrix4(), _sbI = new THREE.Matrix4(), _sbS = new THREE.Vector3(), _sbQ2 = new THREE.Quaternion(), _sbU = new THREE.Vector3();
@@ -1574,7 +1592,11 @@ function sbHead(a) {
 const sbSkirtGeo = new THREE.LatheGeometry([[0.158, 0.06], [0.172, 0], [0.19, -0.14], [0.235, -0.42], [0.29, -0.7], [0.335, -0.92], [0.34, -0.95]].map(([x, y]) => new THREE.Vector2(x, y)), 32);
 const sbTunicGeo = new THREE.LatheGeometry([[0.158, 0.06], [0.172, 0], [0.19, -0.12], [0.22, -0.26], [0.235, -0.33]].map(([x, y]) => new THREE.Vector2(x, y)), 28);
 const sbSleeveGeo = new THREE.LatheGeometry([[0.05, 0], [0.056, -0.06], [0.075, -0.15], [0.095, -0.22]].map(([x, y]) => new THREE.Vector2(x, y)), 18);
-const sbCapeGeo = (() => { const g = new THREE.PlaneGeometry(1, 1, 8, 10), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), t = 0.5 - y; const w = 0.34 + t * 0.2; p.setX(i, x * w); p.setZ(i, -Math.cos(x * 2.6) * 0.07 * (0.6 + t)); p.setY(i, y * 0.95); } g.computeVertexNormals(); return g; })();
+// v88.2 capes: hang from the shoulders (y = 0) to the calves, wrap round the shoulder blades, flare and fold
+// into soft pleats towards a gently curved hem; the hem band is a separate strip in the trim colour
+const sbCapeShape = (u, t) => { const w = 0.25 + t * 0.24 + t * t * 0.08, a = u * (1.25 - t * 0.35); const fold = Math.sin(u * Math.PI * 3) * 0.018 * t; return [Math.sin(a) * w, -t * 1.02 + Math.abs(u) * 0.05 * t * t, -Math.cos(a) * w * 0.55 + 0.1 - fold]; };
+const sbCapeGeo = (() => { const g = new THREE.PlaneGeometry(1, 1, 14, 14), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const [x, y, z] = sbCapeShape(p.getX(i) * 2, 0.5 - p.getY(i)); p.setXYZ(i, x, y, z); } g.computeVertexNormals(); return g; })();
+const sbCapeHemGeo = (() => { const g = new THREE.PlaneGeometry(1, 1, 14, 1), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const t = 0.94 + (0.5 - p.getY(i)) * 0.07, [x, y, z] = sbCapeShape(p.getX(i) * 2, t); p.setXYZ(i, x * 1.005, y, z - 0.003); } g.computeVertexNormals(); return g; })();
 const sbRing = new THREE.TorusGeometry(1, 0.12, 8, 32), sbDome = new THREE.SphereGeometry(1, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), sbGem = new THREE.OctahedronGeometry(1, 0), sbBand = new THREE.BoxGeometry(1, 1, 1), sbCyl = new THREE.CylinderGeometry(1, 1, 1, 16, 1, true);
 function sbRestRig() {
   if (sbRest) return sbRest;
@@ -1586,6 +1608,7 @@ function sbDress(a) {
   const h = a.sb, sp = a.sbSpec; if (!h || !sp) return;
   const key = JSON.stringify(sp); if (key === a.sbKey) return; a.sbKey = key;
   if (h.parts) for (const m of h.parts) m.removeFromParent();
+  if (h.cape) { h.cape.removeFromParent(); h.cape = null; }
   h.parts = [];
   const glow = sp.glow || 0;
   sbPaint(h, [sp.skin, sp.glove || sp.skin, sp.boot, sp.bootHi || sp.boot, sp.leg, sp.sleeve || sp.top, sp.top], glow);
@@ -1644,7 +1667,21 @@ function sbDress(a) {
   }
   if (sp.gem && sp.style === 'armour') put('spine_03', sbGem, mat(sp.gem, 0.5), V(0, 1.32, 0.14), E(0, 0, 0), V(0.036, 0.048, 0.02));
   // a cape hangs from the shoulders
-  if (sp.cape) put('spine_03', sbCapeGeo, mat(sp.cape, sp.capeGlow || 0, { side: THREE.DoubleSide }), V(0, 0.98, -0.16), E(0.1, 0, 0), one);
+  if (sp.cape) {
+    // the cape is its own piece (not merged) so it can sway: it lifts behind you when you run
+    const cg = new THREE.Group(), cm = toon(sp.cape, { side: THREE.DoubleSide, ...(sp.capeGlow ? { emissive: new THREE.Color(sp.cape).multiplyScalar(sp.capeGlow) } : {}) });
+    const body = new THREE.Mesh(sbCapeGeo); registerMesh(body, cm); body.castShadow = true; cg.add(body);
+    const hem = new THREE.Mesh(sbCapeHemGeo); registerMesh(hem, toon(sp.capeTrim || sp.trim, { side: THREE.DoubleSide })); cg.add(hem);
+    const bone = rest.spine_03, live3 = live.spine_03;
+    if (bone && live3) {
+      M.compose(V(0, 1.44, -0.13), q.setFromEuler(E(0.06, 0, 0)), one); W2L.copy(bone.matrixWorld).invert().multiply(M); W2L.decompose(cg.position, cg.quaternion, cg.scale);
+      live3.add(cg); h.cape = cg; cg.userData.q0 = cg.quaternion.clone();
+      for (const m of [body, hem]) markStencil(m);
+      // a clasp at each shoulder
+      put('spine_03', sbGem, mat(sp.capeTrim || sp.trim, 0.3), V(0.13, 1.43, 0.02), E(0, 0, Math.PI / 4), V(0.022, 0.022, 0.014));
+      put('spine_03', sbGem, mat(sp.capeTrim || sp.trim, 0.3), V(-0.13, 1.43, 0.02), E(0, 0, Math.PI / 4), V(0.022, 0.022, 0.014));
+    }
+  } else h.cape = null;
   // fewer draw calls: the pieces on each bone that share a colour become one mesh
   const groups = new Map();
   for (const m of h.parts) { const k = m.parent.uuid + '|' + m.userData.mats.toon.uuid; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(m); }
@@ -2689,6 +2726,7 @@ const BEARDS = { none: 'None', stache: 'Moustache', curly: 'Curly moustache', go
 let hairMatId = 0;
 function hairMatsFor(col) {
   const m = toon(col); m.uid = ++hairMatId;
+  for (const mat of [m.std, m.toon]) mat.vertexColors = true; // every hair piece carries its painted shading (hairShade)
   for (const mat of [m.std, m.toon]) { mat.stencilWrite = true; mat.stencilRef = 1; mat.stencilFunc = THREE.AlwaysStencilFunc; mat.stencilZPass = THREE.ReplaceStencilOp; }
   return m;
 }
@@ -2705,7 +2743,13 @@ function hairGroup(style, len = 'short', hairMats = HERO_HAIR) {
   // A lock of hair: a flattened cone hanging from a point on the head, leaning out to follow the skull.
   // az: 0 is the front of the face, +/- toward the sides, PI the back. el: height on the head in radians.
   const lock = (az, el, h, r = 0.12, lean = 0, twist = 0, flat = 0.5, out = 1.07) => {
-    const k = `${r}|${h}`; if (!lockGeos[k]) lockGeos[k] = new THREE.ConeGeometry(r, h, 8).rotateX(Math.PI).translate(0, -h / 2, 0);
+    r *= 1.45; h *= 1.08; out *= 1.05; // v88.2: chunkier clumps that overlap
+    const k = `${r}|${h}`; if (!lockGeos[k]) {
+      // v88.2: smoother locks that curl out a little at the tip, like painted storybook hair
+      const cg = new THREE.ConeGeometry(r, h, 12, 4).rotateX(Math.PI).translate(0, -h / 2, 0), cp = cg.attributes.position;
+      for (let i = 0; i < cp.count; i++) { const t = -cp.getY(i) / h; cp.setZ(i, cp.getZ(i) + 0.14 * h * t * t); }
+      cg.computeVertexNormals(); lockGeos[k] = cg;
+    }
     const holder = new THREE.Group();
     holder.position.set(HC.x + Math.sin(az) * Math.cos(el) * HR.x * out, HC.y + Math.sin(el) * HR.y * out, HC.z + Math.cos(az) * Math.cos(el) * HR.z * out);
     holder.rotation.set(-(Math.max(0, el) + 0.1 + lean), az, twist, 'YXZ');
@@ -2721,12 +2765,15 @@ function hairGroup(style, len = 'short', hairMats = HERO_HAIR) {
       for (let i = 0; i < p.count; i++) {
         const x = p.getX(i), y = p.getY(i), z = p.getZ(i), hz = Math.hypot(x, z);
         const f = hz > 1e-4 ? z / hz : 0; // +1 front, -1 back
-        const hl = f > 0 ? THREE.MathUtils.lerp(side, front, Math.pow(f, 1.6)) : THREE.MathUtils.lerp(side, back, Math.pow(-f, 0.8));
+        const az = Math.atan2(x, z);
+        // v88.2: a scalloped hairline (little points of hair, not a straight cut) and soft clumps round the head
+        const hl = (f > 0 ? THREE.MathUtils.lerp(side, front, Math.pow(f, 1.6)) : THREE.MathUtils.lerp(side, back, Math.pow(-f, 0.8))) - Math.max(0, Math.sin(az * 11)) * 0.07;
         if (y < hl) { const r = Math.sqrt(Math.max(0, 1 - hl * hl)); p.setXYZ(i, hz > 1e-4 ? (x / hz) * r : 0, hl, hz > 1e-4 ? (z / hz) * r : 0); }
+        else if (y < 0.85) { const k = 1 + Math.sin(az * 26) * 0.012 * (0.85 - y); p.setXYZ(i, x * k, y, z * k); }
       }
       src.computeVertexNormals(); shellGeos[k] = src;
     }
-    return add(shellGeos[k], HC.x, HC.y + 0.01, HC.z - 0.01, 0, 0, 0, HR.x * 1.07, HR.y * 1.08, HR.z * 1.07);
+    return add(shellGeos[k], HC.x, HC.y + 0.035, HC.z - 0.01, 0, 0, 0, HR.x * 1.14, HR.y * 1.15, HR.z * 1.13); // v88.2: fuller, lifted at the crown
   };
   const bangs = (kind) => {
     if (kind === 'blunt') { for (let i = -3; i <= 3; i++) lock(i * 0.2, 0.78, 0.32, 0.16, 0.02, 0, 0.45); return; }
@@ -2823,9 +2870,31 @@ function hairGroup(style, len = 'short', hairMats = HERO_HAIR) {
     lock(Math.PI, -0.2 - n * 0.12, 0.2, 0.1, 0, 0, 0.8, 1.0).position.set(HC.x, HC.y - 0.1 - n * 0.17, HC.z - HR.z * 1.1);
   }
   if (!['none', 'mohawk', 'long', 'bob', 'hime', 'twin', 'wavy', 'sidepony', 'braid'].includes(style)) backHair(LEN);
+  hairShade(g); // painted shading first (a colour per vertex), then join the pieces
   mergeHair(g);
   hairCache.set(key, g);
   return g;
+}
+// v88.2: painted hair shading baked into each piece: darker underneath and at the roots, a sunny crown,
+// a soft shine band round the top of the head, and faint strand streaks
+function hairShade(g) {
+  g.updateMatrixWorld(true);
+  const v = new THREE.Vector3(), top = HC.y + HR.y * 1.05, bot = HC.y - HR.y * 1.8, band = HC.y + HR.y * 0.5;
+  g.traverse((m) => {
+    if (!m.isMesh || m.userData.shaded) return;
+    m.userData.shaded = true;
+    const geo = m.geometry.clone(), p = geo.attributes.position, col = new Float32Array(p.count * 3);
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld);
+      const h = THREE.MathUtils.clamp((v.y - bot) / (top - bot), 0, 1), az = Math.atan2(v.x - HC.x, v.z - HC.z);
+      let k = 0.62 + 0.38 * Math.pow(h, 0.8);
+      k += Math.exp(-Math.pow((v.y - band) / (HR.y * 0.11), 2)) * 0.22 * (0.6 + 0.4 * Math.cos(az));
+      k *= 1 + Math.sin(az * 17 + v.y * 9) * 0.05;
+      col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = Math.min(1.25, k);
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    m.geometry = geo;
+  });
 }
 // v89 speed: a hairstyle was built from up to 70 little spheres and cones, each drawn on its own (twice, with its ink
 // outline). They never move against each other, so they're joined into one mesh per material: same look, a few draws.
@@ -2838,10 +2907,10 @@ function mergeHair(g) {
     if (list.length < 2) continue;
     const geos = list.map((o) => {
       let geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
-      for (const n of Object.keys(geo.attributes)) if (n !== 'position' && n !== 'normal') geo.deleteAttribute(n);
+      for (const n of Object.keys(geo.attributes)) if (n !== 'position' && n !== 'normal' && n !== 'color') geo.deleteAttribute(n);
       if (!geo.attributes.normal) geo.computeVertexNormals();
       geo = floatGeo(geo); m4.multiplyMatrices(inv, o.matrixWorld);
-      if (m4.determinant() < 0) { const p = geo.attributes.position.array, q = geo.attributes.normal.array; for (let i = 0; i < p.length; i += 9) for (let j = 0; j < 3; j++) { const a = p[i + 3 + j]; p[i + 3 + j] = p[i + 6 + j]; p[i + 6 + j] = a; const b = q[i + 3 + j]; q[i + 3 + j] = q[i + 6 + j]; q[i + 6 + j] = b; } }
+      if (m4.determinant() < 0) { const p = geo.attributes.position.array, q = geo.attributes.normal.array; for (let i = 0; i < p.length; i += 9) for (let j = 0; j < 3; j++) { const a = p[i + 3 + j]; p[i + 3 + j] = p[i + 6 + j]; p[i + 6 + j] = a; const b = q[i + 3 + j]; q[i + 3 + j] = q[i + 6 + j]; q[i + 6 + j] = b; const c = geo.attributes.color && geo.attributes.color.array; if (c) { const t = c[i + 3 + j]; c[i + 3 + j] = c[i + 6 + j]; c[i + 6 + j] = t; } } }
       return geo.applyMatrix4(m4);
     });
     const merged = mergeGeometries(geos, false);
@@ -2968,7 +3037,9 @@ const headGeo = (() => {
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i);
     // soft jaw: narrower and a little forward toward the chin, flatter at the back
-    if (v.y < 0) { const k = -v.y; v.x *= 1 - 0.2 * k * k; v.z *= 1 - 0.06 * k * k; if (v.z > 0) v.z += 0.07 * k * v.z; v.y *= 0.94; }
+    // v88.2 (Callum's references): an oval face that tapers to a narrow, pointed chin
+    v.x *= 0.92; v.z *= 0.96;
+    if (v.y < 0) { const k = -v.y; v.x *= 1 - 0.42 * Math.pow(k, 1.6); v.z *= 1 - 0.1 * k * k; if (v.z > 0) v.z += 0.1 * k * k * v.z; v.y *= 1.06 + 0.06 * k; }
     if (v.z < 0) v.z *= 0.93;
     // round cheeks just below eye level
     const ch = Math.max(0, 1 - Math.abs(v.y + 0.3) * 3.2) * Math.max(0, v.z) * 0.05; v.x *= 1 + ch;
@@ -2979,7 +3050,7 @@ const headGeo = (() => {
 })();
 const earGeo = new THREE.ConeGeometry(0.13, 0.5, 10);
 const humanEarGeo = new THREE.SphereGeometry(1, 12, 10);
-const FW = 1024, FH = 512, FX = 256, EY = 268, ESEP = 84, EYE_K = 1.0; // v88: smaller storybook eyes (were big anime eyes, 1.32)
+const FW = 1024, FH = 512, FX = 256, EY = 268, ESEP = 94, EYE_K = 1.4; // v88: smaller storybook eyes (were big anime eyes, 1.32)
 function shade(hex, k) { return `#${new THREE.Color(hex).multiplyScalar(k).getHexString()}`; }
 // Lighter/darker sliders: -1 is much darker, +1 much lighter, 0 is the swatch colour.
 const _tc = new THREE.Color(), _tw = new THREE.Color('#ffffff'), _tk = new THREE.Color('#1c1216');
@@ -2993,7 +3064,7 @@ function mixHex(a, b, t) { return `#${new THREE.Color(a).lerp(new THREE.Color(b)
 function drawEye(g, x, y, side, L, state) {
   const ink = '#2b160c', female = L.sex === 'f', col = eyeOf(L);
   const lidCol = shade(skinOf(L), 0.86);
-  const sq = state === 'blink' || state === 'hurt' || L.eyeStyle === 'happy' ? 1 : 0.76; // v88: almond-shaped, wider than tall
+  const sq = state === 'blink' || state === 'hurt' || L.eyeStyle === 'happy' || (L.eyeStyle !== 'sleepy' && L.eyeStyle !== 'sharp') ? 1 : 0.76; // v88: almond-shaped, wider than tall
   g.save(); g.translate(x, y); g.scale(side * EYE_K, EYE_K * sq); // draw as the right eye; the outer corner is +x
   g.lineCap = 'round'; g.lineJoin = 'round';
   const lashFlicks = () => {
@@ -3015,6 +3086,29 @@ function drawEye(g, x, y, side, L, state) {
     g.fillStyle = ink; g.beginPath(); g.ellipse(0, 4, 15, 22, 0, 0, Math.PI * 2); g.fill();
     g.fillStyle = '#fff'; g.beginPath(); g.arc(-4, -6, 6, 0, Math.PI * 2); g.fill();
     if (female) { g.strokeStyle = ink; g.lineWidth = 4.5; g.beginPath(); g.moveTo(12, -14); g.lineTo(24, -24); g.stroke(); }
+    g.restore(); return;
+  }
+  if (L.eyeStyle !== 'sleepy' && L.eyeStyle !== 'sharp') {
+    // v88.2: storybook almond eyes: pointed corners, the iris tucked under the upper lid, a lash line that flicks out
+    const almond = () => { g.beginPath(); g.moveTo(-34, 5); g.quadraticCurveTo(-4, -38, 38, -6); g.quadraticCurveTo(6, 30, -34, 5); g.closePath(); };
+    g.save(); almond(); g.clip();
+    g.fillStyle = '#fbf8f4'; g.fillRect(-60, -60, 120, 120);
+    const ix = 1, iy = 2, ir = 22;
+    const gr = g.createLinearGradient(0, iy - ir, 0, iy + ir);
+    gr.addColorStop(0, shade(col, 0.4)); gr.addColorStop(0.5, col); gr.addColorStop(1, mixHex(col, '#ffffff', 0.4));
+    g.fillStyle = gr; g.beginPath(); g.arc(ix, iy, ir, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = shade(col, 0.32); g.lineWidth = 2.5; g.stroke();
+    g.fillStyle = shade(col, 0.2); g.beginPath(); g.arc(ix, iy, 8.5, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#ffffff'; g.beginPath(); g.arc(ix - 7, iy - 7, 5, 0, Math.PI * 2); g.fill();
+    g.globalAlpha = 0.6; g.beginPath(); g.arc(ix + 7, iy + 8, 2.5, 0, Math.PI * 2); g.fill(); g.globalAlpha = 1;
+    g.fillStyle = 'rgba(60,30,20,0.22)'; g.beginPath(); g.moveTo(-40, 0); g.quadraticCurveTo(-4, -44, 44, -8); g.quadraticCurveTo(-4, -22, -40, 0); g.fill();
+    g.restore();
+    // a soft crease above the lid
+    g.strokeStyle = shade(skinOf(L), 0.78); g.lineWidth = 3; g.beginPath(); g.moveTo(-26, -16); g.quadraticCurveTo(0, -36, 32, -20); g.stroke();
+    g.strokeStyle = ink; g.lineWidth = female ? 10 : 9;
+    g.beginPath(); g.moveTo(-34, 5); g.quadraticCurveTo(-4, -38, 38, -6); g.lineTo(47, -13); g.stroke();
+    if (female) { g.lineWidth = 3.5; g.beginPath(); g.moveTo(30, -11); g.lineTo(42, -24); g.moveTo(20, -16); g.lineTo(28, -30); g.stroke(); }
+    g.lineWidth = 2.5; g.beginPath(); g.moveTo(-26, 9); g.quadraticCurveTo(6, 22, 34, -1); g.stroke();
     g.restore(); return;
   }
   const rx = 33, ry = L.eyeStyle === 'sleepy' ? 38 : 44;
@@ -3058,7 +3152,7 @@ function drawEye(g, x, y, side, L, state) {
 function drawBrow(g, x, y, side, L) {
   const hc = hairOf(L), female = L.sex === 'f';
   g.save(); g.translate(x, y); g.scale(side, 1);
-  g.strokeStyle = shade(hc, 0.7); g.lineCap = 'round'; g.lineWidth = female ? 7 : 11;
+  g.strokeStyle = shade(hc, 0.62); g.lineCap = 'round'; g.lineWidth = female ? 9 : 13;
   g.beginPath();
   if (L.eyeStyle === 'sharp') { g.moveTo(-28, 10); g.lineTo(34, -8); }
   else if (L.eyeStyle === 'sleepy') { g.moveTo(-28, 2); g.quadraticCurveTo(4, -6, 34, 4); }
@@ -3077,7 +3171,15 @@ function drawMouth(g, x, y, L, state) {
     g.fillStyle = '#ff8f8f'; g.beginPath(); g.ellipse(0, 13, 8, 5, 0, 0, Math.PI * 2); g.fill();
     g.fillStyle = '#fff'; g.fillRect(-12, -3, 24, 5);
     g.beginPath(); g.moveTo(-16, -4); g.quadraticCurveTo(0, -1, 16, -4); g.quadraticCurveTo(14, 18, 0, 19); g.quadraticCurveTo(-14, 18, -16, -4); g.stroke();
-  } else if (m === 'calm') { g.beginPath(); g.moveTo(-9, 2); g.quadraticCurveTo(0, 4, 9, 2); g.stroke(); }
+  } else if (m === 'calm' || m === 'smile') {
+    // v88.2: defined lips: a fuller lower lip, a small bow on top, and the line between
+    g.scale(1.7, 1.6);
+    const lip = mixHex(skin, L.sex === 'f' ? '#a8405a' : '#9a5050', L.sex === 'f' ? 0.5 : 0.32), up = m === 'smile' ? 5 : 1;
+    g.fillStyle = lip; g.beginPath(); g.moveTo(-15, 1 - up * 0.4); g.quadraticCurveTo(0, 15 + up * 0.3, 15, 1 - up * 0.4); g.quadraticCurveTo(0, 5, -15, 1 - up * 0.4); g.fill();
+    g.fillStyle = shade(lip, 0.88); g.beginPath(); g.moveTo(-14, 1 - up * 0.4); g.quadraticCurveTo(-6, -6, 0, -3); g.quadraticCurveTo(6, -6, 14, 1 - up * 0.4); g.quadraticCurveTo(0, 3, -14, 1 - up * 0.4); g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.35)'; g.beginPath(); g.ellipse(-3, 8, 5, 2, 0, 0, Math.PI * 2); g.fill();
+    g.lineWidth = 3.5; g.beginPath(); g.moveTo(-15, 1 - up * 0.6); g.quadraticCurveTo(0, 3 + up, 15, 1 - up * 0.6); g.stroke();
+  }
   else if (m === 'cat') { g.beginPath(); g.moveTo(-16, -2); g.quadraticCurveTo(-8, 10, 0, 0); g.quadraticCurveTo(8, 10, 16, -2); g.stroke(); }
   else if (m === 'pout') { g.fillStyle = shade(skin, 0.7); g.beginPath(); g.ellipse(0, 3, 6, 5, 0, 0, Math.PI * 2); g.fill(); g.stroke(); }
   else {
@@ -3089,6 +3191,11 @@ function drawMouth(g, x, y, L, state) {
 function paintFace(g, L, state) {
   const skin = skinOf(L);
   g.fillStyle = skin; g.fillRect(0, 0, FW, FH);
+  // v88.2: painted shading: a warm lit middle, cooler sides and jaw, a soft shadow under the chin
+  { const rg = g.createRadialGradient(FX, EY + 20, 40, FX, EY + 20, 300); rg.addColorStop(0, 'rgba(255,240,225,0.18)'); rg.addColorStop(0.55, 'rgba(255,240,225,0)'); rg.addColorStop(1, 'rgba(110,50,40,0.22)'); g.fillStyle = rg; g.fillRect(0, 0, FW, FH);
+    const jg = g.createLinearGradient(0, EY + 120, 0, EY + 200); jg.addColorStop(0, 'rgba(110,50,40,0)'); jg.addColorStop(1, 'rgba(110,50,40,0.25)'); g.fillStyle = jg; g.fillRect(0, EY + 120, FW, FH);
+    // under the brow ridge and down each side of the nose
+    g.fillStyle = 'rgba(120,60,45,0.08)'; for (const sx of [-1, 1]) { g.beginPath(); g.ellipse(FX + sx * 84, EY - 34, 46, 14, 0, 0, Math.PI * 2); g.fill(); } }
   // a gentle darker band low on the back of the head so the toon light reads as roundness
   // cheeks
   const blush = L.mark === 'rosy' ? 0.55 : 0.28;
@@ -3100,9 +3207,9 @@ function paintFace(g, L, state) {
   }
   // little nose (a big 3D nose is added on the head instead)
   // v88: a small storybook nose: a soft shadow down one side and a little curved tip
-  if (L.nose !== 'big') { g.strokeStyle = shade(skin, 0.68); g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); g.moveTo(FX + 8, EY + 6); g.quadraticCurveTo(FX + 14, EY + 34, FX + 4, EY + 44); g.quadraticCurveTo(FX - 4, EY + 48, FX - 10, EY + 42); g.stroke(); g.fillStyle = shade(skin, 0.86); g.beginPath(); g.ellipse(FX + 10, EY + 28, 6, 14, 0.2, 0, Math.PI * 2); g.fill(); }
+  if (L.nose !== 'big') { g.strokeStyle = shade(skin, 0.68); g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); g.moveTo(FX + 6, EY - 8); g.quadraticCurveTo(FX + 15, EY + 34, FX + 4, EY + 46); g.quadraticCurveTo(FX - 4, EY + 48, FX - 10, EY + 42); g.stroke(); g.fillStyle = shade(skin, 0.86); g.beginPath(); g.ellipse(FX + 10, EY + 28, 6, 14, 0.2, 0, Math.PI * 2); g.fill(); }
   for (const s of [-1, 1]) { drawEye(g, FX + s * ESEP, EY, s, L, state); drawBrow(g, FX + s * (ESEP - 4), EY - 62, s, L); }
-  drawMouth(g, FX, EY + 82, L, state);
+  drawMouth(g, FX, EY + 90, L, state);
   if (L.mark === 'freckles') { g.fillStyle = shade(skin, 0.58); for (const [dx, dy] of [[-120, 44], [-104, 56], [-92, 42], [-112, 66], [92, 42], [104, 56], [120, 44], [112, 66], [-12, 40], [14, 40], [-128, 60], [128, 60], [-98, 72], [98, 72]]) { g.beginPath(); g.arc(FX + dx, EY + dy, 4.6, 0, Math.PI * 2); g.fill(); } }
   if (L.mark === 'scar') { g.strokeStyle = shade(skin, 0.62); g.lineWidth = 6; g.lineCap = 'round'; g.beginPath(); g.moveTo(FX - 44, EY + 18); g.lineTo(FX + 36, EY + 58); g.stroke(); g.strokeStyle = '#ffd9cc'; g.lineWidth = 2; g.stroke(); }
   if (L.mark === 'paint') { g.fillStyle = '#d9483b'; for (const s of [-1, 1]) for (let i = 0; i < 2; i++) { g.beginPath(); g.moveTo(FX + s * 54, EY + 44 + i * 14); g.lineTo(FX + s * 112, EY + 36 + i * 14); g.lineTo(FX + s * 110, EY + 44 + i * 14); g.lineTo(FX + s * 56, EY + 52 + i * 14); g.closePath(); g.fill(); } }
@@ -3224,7 +3331,7 @@ function buildFace(a = player, L = S.look) {
   const fg = new THREE.Group(); a.faceGroup = fg; H.bone.add(fg);
   const box = H.box, c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3());
   const rx = sz.x * 0.5, ry = sz.y * 0.47, rz = sz.z * 0.5;
-  const mats = toon('#f6f2f0');
+  const mats = toon('#e9e2de'); // v88.2: a touch darker so sunlight and bloom don't wash the face out
   mats.toon.onBeforeCompile = () => {};
   mats.std.map = faceTexture(L, 'open'); mats.toon.map = mats.std.map;
   for (const mat of [mats.std, mats.toon]) { mat.stencilWrite = true; mat.stencilRef = 1; mat.stencilFunc = THREE.AlwaysStencilFunc; mat.stencilZPass = THREE.ReplaceStencilOp; }
