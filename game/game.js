@@ -1680,13 +1680,26 @@ function sbTick(a, dt) {
     if (h.cape.userData.drift) h.cape.userData.drift.offset.y = (now * 0.01) % 1, h.cape.userData.drift.wrapS = h.cape.userData.drift.wrapT = THREE.RepeatWrapping;
   }
   // slimmer shoulders than the base body (narrower still for the female build), a touch wider hips for her
-  if (!h.build) { h.build = []; for (const nm of ['upperarm_l', 'upperarm_r', 'thigh_l', 'thigh_r']) { const b = h.root.getObjectByName(nm); if (b) h.build.push([b, b.position.clone(), /thigh/.test(nm)]); } }
   const fem = a.sbSpec && a.sbSpec.sex === 'f';
-  for (const [b, p0, leg] of h.build) b.position.copy(p0).multiplyScalar(leg ? (fem ? 1.1 : 1.04) : (fem ? 0.92 : 1));
-  // v88.2 (Callum: "not too slim"): sturdier limbs like the references: fuller arms and legs, big hands, chunky boots.
-  // Each bone's own y runs along the limb, so x and z set its thickness (and the hand and foot inherit it).
-  if (!h.bulk) { h.bulk = []; for (const [nm, x, y] of [['upperarm_l', 1.42, 1], ['upperarm_r', 1.42, 1], ['hand_l', 1.08, 1.12], ['hand_r', 1.08, 1.12], ['thigh_l', 1.2, 1], ['thigh_r', 1.2, 1], ['calf_l', 1.12, 1], ['calf_r', 1.12, 1], ['foot_l', 1.12, 1.12], ['foot_r', 1.12, 1.12]]) { const b = h.root.getObjectByName(nm); if (b) h.bulk.push([b, x, y]); } }
+  if (h.buildFem !== fem) {
+    h.buildFem = fem; h.build = []; h.bulk = []; h.shape = [];
+    for (const nm of ['upperarm_l', 'upperarm_r', 'thigh_l', 'thigh_r']) { const b = h.root.getObjectByName(nm); if (b) h.build.push([b, (b.userData.p0 || (b.userData.p0 = b.position.clone())).clone().multiplyScalar(/thigh/.test(nm) ? (fem ? 1.0 : 1.04) : (fem ? 0.95 : 1))]); }
+    // v88.2 (Callum: "not too slim"): sturdier limbs like the references: fuller arms and legs, big hands, chunky boots.
+    // Each bone's own y runs along the limb, so x and z set its thickness (and the hand and foot inherit it).
+    // v94: the upper arm is a little less full and the forearm (which inherits it) makes up the rest, so the shoulder no
+    // longer bulges up like a pad; her arms and hands are a little slimmer, and her thighs a little less (her wider hips
+    // already fill them out)
+    const ua = fem ? 1.2 : 1.3, la = fem ? 1.08 : 1.09, hd = fem ? 1.0 : 1.08, th = fem ? 1.1 : 1.2;
+    for (const [nm, x, y] of [['upperarm_l', ua, 1], ['upperarm_r', ua, 1], ['lowerarm_l', la, 1], ['lowerarm_r', la, 1], ['hand_l', hd, 1.12], ['hand_r', hd, 1.12], ['thigh_l', th, 1], ['thigh_r', th, 1], ['calf_l', 1.12, 1], ['calf_r', 1.12, 1], ['foot_l', 1.12, 1.12], ['foot_r', 1.12, 1.12]]) { const b = h.root.getObjectByName(nm); if (b) h.bulk.push([b, x, y]); }
+    // v94 (Callum: "make sure female bodies are good"): her torso is shaped down the spine: wider hips, a nipped-in
+    // waist, a fuller chest. Each spine bone's x is its width and z its depth; each one undoes its parent's shaping
+    // so only its own slice of the body changes (SB_SHAPE holds the wanted width and depth of each slice)
+    let px = 1, pz = 1;
+    for (const [nm, x, z] of SB_SHAPE[fem ? 'f' : 'm']) { const b = h.root.getObjectByName(nm); if (b) h.shape.push([b, x / px, z / pz]); px = x; pz = z; }
+  }
+  for (const [b, p] of h.build) b.position.copy(p);
   for (const [b, x, y] of h.bulk) b.scale.set(x, y, x);
+  for (const [b, x, z] of h.shape) b.scale.set(x, 1, z);
   // v90 (Callum): when standing, walking or running, a sword or axe is held out in front, blade up and forward,
   // and a staff stands upright; in attacks the swing animation takes the blade where it needs to go
   const hr = h.heldR;
@@ -1702,6 +1715,7 @@ function sbTick(a, dt) {
     } else hr.quaternion.copy(hr.userData.q0);
   }
 }
+const SB_SHAPE = { f: [['pelvis', 1.1, 1.05], ['spine_01', 0.87, 0.95], ['spine_02', 0.93, 1.08], ['spine_03', 0.96, 1.04]], m: [['pelvis', 1, 1], ['spine_01', 1, 1], ['spine_02', 1.03, 1.01], ['spine_03', 1.03, 1.01]] };
 const _sbHq = new THREE.Quaternion(), _sbHw = new THREE.Quaternion(), _sbHe = new THREE.Euler();
 // after the hero's own pose: hide the body's own head and seat the hero's head on its neck
 const _sbP = new THREE.Vector3(), _sbQ = new THREE.Quaternion(), _sbM = new THREE.Matrix4(), _sbI = new THREE.Matrix4(), _sbS = new THREE.Vector3(), _sbQ2 = new THREE.Quaternion(), _sbU = new THREE.Vector3();
@@ -1718,15 +1732,35 @@ function sbHead(a) {
 }
 // ----- the wardrobe -----
 // sp: { skin, top, sleeve, leg, boot, glove, trim, style: 'robe' | 'tunic' | 'armour', pads, layers, gem, glow, cape, collar }
-const sbSkirtGeo = new THREE.LatheGeometry([[0.158, 0.06], [0.172, 0], [0.19, -0.14], [0.235, -0.42], [0.29, -0.7], [0.335, -0.92], [0.34, -0.95]].map(([x, y]) => new THREE.Vector2(x, y)), 32);
-const sbTunicGeo = new THREE.LatheGeometry([[0.158, 0.06], [0.172, 0], [0.19, -0.12], [0.22, -0.26], [0.235, -0.33]].map(([x, y]) => new THREE.Vector2(x, y)), 28);
-const sbSleeveGeo = new THREE.LatheGeometry([[0.05, 0], [0.056, -0.06], [0.075, -0.15], [0.095, -0.22]].map(([x, y]) => new THREE.Vector2(x, y)), 18);
+// v94: a lathe drawn from the top down faces inward; turn it to face out, so the ink pass (which only sees front faces)
+// sees the cloth instead of the legs inside it (that drew a stray triangle of outline on skirts)
+function sbOut(g) {
+  const p = g.attributes.position, n = g.attributes.normal, ix = g.index, a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  a.fromBufferAttribute(p, ix.getX(0)); b.fromBufferAttribute(p, ix.getX(1)); c.fromBufferAttribute(p, ix.getX(2));
+  const f = b.clone().sub(a).cross(c.clone().sub(a)), m = a.clone().add(b).add(c); m.y = 0;
+  if (f.dot(m) >= 0) return g;
+  for (let t = 0; t < ix.count; t += 3) { const k = ix.getX(t + 1); ix.setX(t + 1, ix.getX(t + 2)); ix.setX(t + 2, k); }
+  for (let i = 0; i < n.count; i++) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i));
+  return g;
+}
+const sbLathe = (pts, n, a0, al) => sbOut(new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), n, a0, al));
+const sbSkirtGeo = sbLathe([[0.158, 0.06], [0.172, 0], [0.19, -0.14], [0.235, -0.42], [0.29, -0.7], [0.335, -0.92], [0.34, -0.95]], 32);
+const sbTunicGeo = sbLathe([[0.158, 0.06], [0.172, 0], [0.19, -0.12], [0.22, -0.26], [0.235, -0.33]], 28);
+// v94: her robe and tunic are fitted at the waist and flare over the hips; her tunic runs longer, like a short dress
+const sbSkirtGeoF = sbLathe([[0.14, 0.06], [0.148, 0], [0.198, -0.07], [0.225, -0.2], [0.25, -0.42], [0.295, -0.7], [0.335, -0.92], [0.34, -0.95]], 32);
+const sbTunicGeoF = sbLathe([[0.14, 0.06], [0.148, 0], [0.2, -0.06], [0.228, -0.14], [0.25, -0.26], [0.272, -0.4], [0.278, -0.42]], 28);
+// a robe's shoulder mantle (a short capelet from the neck over the shoulders), a stand-up wizard collar behind the
+// neck for the grandest robes and vampire coats, and a breastplate shell for armour (heights here are on the body)
+const sbMantleGeo = sbLathe([[0.095, 1.478], [0.13, 1.466], [0.19, 1.43], [0.232, 1.37], [0.248, 1.315], [0.25, 1.305]], 28);
+const sbHiCollarGeo = sbLathe([[0.1, 1.45], [0.106, 1.5], [0.135, 1.56], [0.17, 1.6]], 12, Math.PI * 0.6, Math.PI * 0.8);
+const sbPlateGeo = sbLathe([[0.164, 1.075], [0.172, 1.15], [0.178, 1.25], [0.176, 1.33], [0.162, 1.4], [0.13, 1.448], [0.11, 1.462]], 24);
+const sbSleeveGeo = sbLathe([[0.05, 0], [0.056, -0.06], [0.075, -0.15], [0.095, -0.22]], 18);
 // v88.2 capes: hang from the shoulders (y = 0) to the calves, wrap round the shoulder blades, flare and fold
 // into soft pleats towards a gently curved hem; the hem band is a separate strip in the trim colour
 const sbCapeShape = (u, t) => { const w = 0.25 + t * 0.24 + t * t * 0.08, a = u * (1.25 - t * 0.35); const fold = Math.sin(u * Math.PI * 3) * 0.018 * t; return [Math.sin(a) * w, -t * 1.02 + Math.abs(u) * 0.05 * t * t, -Math.cos(a) * w * 0.55 + 0.1 - fold]; };
 const sbCapeGeo = (() => { const g = new THREE.PlaneGeometry(1, 1, 14, 14), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const [x, y, z] = sbCapeShape(p.getX(i) * 2, 0.5 - p.getY(i)); p.setXYZ(i, x, y, z); } g.computeVertexNormals(); return g; })();
 const sbCapeHemGeo = (() => { const g = new THREE.PlaneGeometry(1, 1, 14, 1), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const t = 0.94 + (0.5 - p.getY(i)) * 0.07, [x, y, z] = sbCapeShape(p.getX(i) * 2, t); p.setXYZ(i, x * 1.005, y, z - 0.003); } g.computeVertexNormals(); return g; })();
-const sbRing = new THREE.TorusGeometry(1, 0.12, 8, 32), sbDome = new THREE.SphereGeometry(1, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), sbGem = new THREE.OctahedronGeometry(1, 0), sbBand = new THREE.BoxGeometry(1, 1, 1), sbCyl = new THREE.CylinderGeometry(1, 1, 1, 16, 1, true);
+const sbRing = new THREE.TorusGeometry(1, 0.12, 8, 32), sbRingS = new THREE.TorusGeometry(1, 0.12, 6, 18), /* v94: a lighter ring for the small ones */ sbDome = new THREE.SphereGeometry(1, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), sbGem = new THREE.OctahedronGeometry(1, 0), sbBand = new THREE.BoxGeometry(1, 1, 1), sbCyl = new THREE.CylinderGeometry(1, 1, 1, 16, 1, true);
 // v90 capes: each cape is painted: soft folds, a woven border and a design (plain, starry constellations, zodiac,
 // flames, a leafy vine, a royal damask, a rainbow prism). Stars and runes glow a little in the dark.
 const capeTexCache = new Map();
@@ -1799,26 +1833,94 @@ function capeTex(design, col, trim) {
   const r = { map, emis }; capeTexCache.set(key, r); return r;
 }
 const clothTexCache = new Map();
-function clothTex(col, trim, style) {
-  const key = col + trim + style; if (clothTexCache.has(key)) return clothTexCache.get(key);
+// v94: cloth gets its outfit's own embroidery (stars, flames, leaves, frost, dragon scales, damask, runes, waves, petals),
+// robes get a front panel down the opening, rare outfits (rich) get a second embroidered band, and the shimmering
+// ones have their embroidery glow softly (emis: a matching glow map)
+function clothTex(col, trim, style, pat = '', rich = 0) {
+  const key = col + trim + style + pat + rich; if (clothTexCache.has(key)) return clothTexCache.get(key);
   // u runs round the garment (0 = front centre), v runs down it: the top of the canvas is the hem
   const W = 512, H = 256, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
+  let ev = null, e = null; if (rich >= 2) { ev = document.createElement('canvas'); ev.width = W; ev.height = H; e = ev.getContext('2d'); e.fillStyle = '#000'; e.fillRect(0, 0, W, H); }
+  let seed = 11; for (const ch of key) seed = (seed * 31 + ch.charCodeAt(0)) % 2147483647; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   { const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, mixHex(col, '#120a20', 0.22)); bg.addColorStop(1, mixHex(col, '#ffffff', 0.06)); g.fillStyle = bg; g.fillRect(0, 0, W, H); }
-  // a faint woven pattern of little diamonds
-  g.fillStyle = mixHex(col, trim, 0.18); g.globalAlpha = 0.45;
-  for (let y = 40; y < H; y += 34) for (let x = (y / 34) % 2 ? 0 : 16; x < W; x += 32) { g.beginPath(); g.moveTo(x, y - 5); g.lineTo(x + 4, y); g.lineTo(x, y + 5); g.lineTo(x - 4, y); g.closePath(); g.fill(); }
-  g.globalAlpha = 1;
+  const bh = style === 'robe' || style === 'sleeve' ? 26 : 30, y0 = 12 + bh + (rich ? 18 : 0); // the pattern starts above the hem band(s)
+  // the embroidery, drawn in a thread colour between the trim and the cloth (and on the glow map too when it shimmers)
+  const pc = mixHex(trim, col, 0.3), both = (f) => { g.save(); f(g, pc); g.restore(); if (e) { e.save(); e.globalAlpha = 1; f(e, '#ffffff'); e.restore(); } };
+  const spread = (n, f) => { for (let i = 0; i < n; i++) { const x = rnd() * W, y = y0 + 6 + rnd() * (H - y0 - 10); both((c, cl) => { c.translate(x, y); f(c, cl, rnd); }); } };
+  const star4 = (c, r) => { c.beginPath(); for (let i = 0; i < 8; i++) { const rr = i % 2 ? r * 0.3 : r, a = i * Math.PI / 4; c.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } c.closePath(); c.fill(); };
+  if (!pat) {
+    // a faint woven pattern of little diamonds
+    g.fillStyle = mixHex(col, trim, 0.18); g.globalAlpha = 0.45;
+    for (let y = 40; y < H; y += 34) for (let x = (y / 34) % 2 ? 0 : 16; x < W; x += 32) { g.beginPath(); g.moveTo(x, y - 5); g.lineTo(x + 4, y); g.lineTo(x, y + 5); g.lineTo(x - 4, y); g.closePath(); g.fill(); }
+    g.globalAlpha = 1;
+  } else if (pat === 'stars') {
+    spread(26, (c, cl, r) => { c.globalAlpha = 0.85; c.fillStyle = cl; star4(c, 4 + r() * 6); });
+    spread(60, (c, cl, r) => { c.globalAlpha = 0.6; c.fillStyle = cl; c.beginPath(); c.arc(0, 0, 0.8 + r() * 1.2, 0, Math.PI * 2); c.fill(); });
+    // a few little crescent moons
+    spread(4, (c, cl) => { c.globalAlpha = 0.8; c.fillStyle = cl; c.beginPath(); c.arc(0, 0, 7, 0, Math.PI * 2); c.arc(3, -2, 6, 0, Math.PI * 2, true); c.fill('evenodd'); });
+  } else if (pat === 'flame') {
+    // flame tongues licking up from the hem
+    both((c, cl) => { c.fillStyle = cl; c.globalAlpha = 0.55; c.beginPath(); c.moveTo(0, y0); for (let x = 0; x <= W; x += 32) { const h2 = 40 + ((x * 7919) % 50); c.quadraticCurveTo(x + 6, y0 + h2 * 0.6, x + 14, y0 + h2); c.quadraticCurveTo(x + 18, y0 + h2 * 0.5, x + 32, y0); } c.closePath(); c.fill(); });
+    spread(30, (c, cl, r) => { c.globalAlpha = 0.6; c.fillStyle = cl; c.beginPath(); c.ellipse(0, 0, 1.5, 3 + r() * 2, 0, 0, Math.PI * 2); c.fill(); });
+  } else if (pat === 'leaf' || pat === 'petal') {
+    spread(pat === 'leaf' ? 30 : 34, (c, cl, r) => { c.rotate(r() * 6.3); c.globalAlpha = 0.6; c.fillStyle = cl;
+      if (pat === 'leaf') { c.beginPath(); c.ellipse(0, 0, 9, 4, 0, 0, Math.PI * 2); c.fill(); c.strokeStyle = cl; c.lineWidth = 1.2; c.beginPath(); c.moveTo(-14, 0); c.lineTo(9, 0); c.stroke(); }
+      else for (let k = 0; k < 5; k++) { c.rotate(Math.PI * 0.4); c.beginPath(); c.ellipse(0, 5, 3, 5, 0, 0, Math.PI * 2); c.fill(); } });
+  } else if (pat === 'frost') {
+    spread(22, (c, cl, r) => { c.globalAlpha = 0.7; c.strokeStyle = cl; c.lineWidth = 1.4; const s = 5 + r() * 5; c.beginPath(); for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; c.moveTo(0, 0); c.lineTo(Math.cos(a) * s, Math.sin(a) * s); c.moveTo(Math.cos(a) * s * 0.6 + Math.cos(a + 0.8) * 3, Math.sin(a) * s * 0.6 + Math.sin(a + 0.8) * 3); c.lineTo(Math.cos(a) * s * 0.6, Math.sin(a) * s * 0.6); c.lineTo(Math.cos(a) * s * 0.6 + Math.cos(a - 0.8) * 3, Math.sin(a) * s * 0.6 + Math.sin(a - 0.8) * 3); } c.stroke(); });
+  } else if (pat === 'scale') {
+    // overlapping dragon scales
+    both((c, cl) => { c.strokeStyle = cl; c.globalAlpha = 0.45; c.lineWidth = 1.6; for (let y = y0 + 4, row = 0; y < H + 8; y += 11, row++) for (let x = row % 2 ? 0 : 8; x < W + 16; x += 16) { c.beginPath(); c.arc(x, y, 8, 0, Math.PI); c.stroke(); } });
+  } else if (pat === 'damask') {
+    both((c, cl) => { c.fillStyle = cl; c.globalAlpha = 0.4; for (let y = y0 + 26, row = 0; y < H; y += 54, row++) for (let x = row % 2 ? 32 : 0; x <= W; x += 64) {
+      c.save(); c.translate(x, y); c.beginPath(); c.moveTo(0, -14); c.quadraticCurveTo(7, -4, 0, 12); c.quadraticCurveTo(-7, -4, 0, -14); c.fill();
+      for (const sx of [-1, 1]) { c.beginPath(); c.ellipse(sx * 8, 2, 6, 3, sx * 0.6, 0, Math.PI * 2); c.fill(); } c.restore(); } });
+  } else if (pat === 'rune') {
+    // angular runes set in a row of little frames
+    both((c, cl) => { c.strokeStyle = cl; c.globalAlpha = 0.55; c.lineWidth = 1.8; for (let y = y0 + 22; y < H - 10; y += 48) for (let x = 14; x < W; x += 40) {
+      const k = (x * 13 + y * 7) % 5; c.beginPath(); c.moveTo(x, y - 9); c.lineTo(x, y + 9);
+      if (k === 0) { c.moveTo(x, y - 9); c.lineTo(x + 7, y - 3); c.lineTo(x, y + 2); } else if (k === 1) { c.moveTo(x - 6, y - 4); c.lineTo(x + 6, y + 4); } else if (k === 2) { c.moveTo(x, y - 2); c.lineTo(x + 7, y - 9); c.moveTo(x, y + 2); c.lineTo(x - 7, y + 9); } else if (k === 3) { c.moveTo(x - 6, y - 9); c.lineTo(x + 6, y - 9); } else { c.moveTo(x, y); c.lineTo(x + 6, y + 6); c.lineTo(x + 6, y - 6); c.closePath(); }
+      c.stroke(); } });
+  } else if (pat === 'wave') {
+    both((c, cl) => { c.strokeStyle = cl; c.globalAlpha = 0.5; c.lineWidth = 2; for (let y = y0 + 12; y < H; y += 22) { c.beginPath(); for (let x = 0; x <= W; x += 4) c.lineTo(x, y + Math.sin(x / 512 * Math.PI * 16 + y) * 4); c.stroke(); } });
+  } else if (pat === 'bolt') {
+    spread(14, (c, cl, r) => { c.globalAlpha = 0.65; c.fillStyle = cl; c.rotate(r() - 0.5); c.beginPath(); c.moveTo(-2, -12); c.lineTo(5, -12); c.lineTo(1, -2); c.lineTo(6, -2); c.lineTo(-4, 12); c.lineTo(-1, 1); c.lineTo(-6, 1); c.closePath(); c.fill(); });
+  }
   // folds: vertical light and shade
   for (let x = 0; x < W; x++) { const k = Math.sin(x / W * Math.PI * 16) * 0.6 + Math.sin(x / W * Math.PI * 38 + 2) * 0.25; g.fillStyle = k > 0 ? `rgba(255,255,255,${k * 0.06})` : `rgba(15,5,25,${-k * 0.14})`; g.fillRect(x, 0, 1, H); }
+  // robes: an embroidered front panel down the opening (u = 0 is the front, so it wraps round the canvas edges)
+  if (style === 'robe') {
+    const pw = 22, pn = mixHex(col, trim, 0.28), ln = mixHex(trim, '#000000', 0.2);
+    for (const x0 of [-pw, W - pw]) { g.fillStyle = pn; g.fillRect(x0, 0, pw * 2, H); g.fillStyle = trim; g.fillRect(x0 - 3, 0, 4, H); g.fillRect(x0 + pw * 2 - 1, 0, 4, H); g.fillStyle = ln; g.fillRect(x0 - 4, 0, 1.5, H); g.fillRect(x0 + pw * 2 + 3, 0, 1.5, H); }
+    g.fillStyle = trim; for (let y = 10; y < H; y += 22) for (const x of [0, W]) { g.beginPath(); g.moveTo(x, y - 6); g.lineTo(x + 5, y); g.lineTo(x, y + 6); g.lineTo(x - 5, y); g.closePath(); g.fill(); }
+  }
   // embroidered hem: a band in the trim colour with a running pattern and stitching
-  const bh = style === 'robe' ? 26 : 30;
-  g.fillStyle = mixHex(trim, col, 0.15); g.fillRect(0, 4, W, bh);
-  g.fillStyle = mixHex(trim, '#000000', 0.3); g.fillRect(0, 4 + bh, W, 2); g.fillRect(0, 3, W, 2);
-  g.fillStyle = mixHex(col, '#120a20', 0.1);
-  for (let x = 0; x < W; x += 24) { g.beginPath(); g.moveTo(x, 4 + bh / 2); g.lineTo(x + 12, 7); g.lineTo(x + 24, 4 + bh / 2); g.lineTo(x + 12, 1 + bh); g.closePath(); g.fill(); }
-  g.fillStyle = mixHex(trim, '#ffffff', 0.4); for (let x = 12; x < W; x += 24) { g.beginPath(); g.arc(x, 4 + bh / 2, 2.6, 0, Math.PI * 2); g.fill(); }
-  g.fillStyle = mixHex(trim, '#ffffff', 0.3); for (let x = 0; x < W; x += 10) g.fillRect(x, 10 + bh, 5, 1.5);
+  const band = (y, h) => {
+    g.fillStyle = mixHex(trim, col, 0.15); g.fillRect(0, y, W, h);
+    g.fillStyle = mixHex(trim, '#000000', 0.3); g.fillRect(0, y + h, W, 2); g.fillRect(0, y - 1, W, 2);
+    g.fillStyle = mixHex(col, '#120a20', 0.1);
+    for (let x = 0; x < W; x += 24) { g.beginPath(); g.moveTo(x, y + h / 2); g.lineTo(x + 12, y + 3); g.lineTo(x + 24, y + h / 2); g.lineTo(x + 12, y + h - 3); g.closePath(); g.fill(); }
+    g.fillStyle = mixHex(trim, '#ffffff', 0.4); for (let x = 12; x < W; x += 24) { g.beginPath(); g.arc(x, y + h / 2, Math.min(2.6, h / 6), 0, Math.PI * 2); g.fill(); }
+    g.fillStyle = mixHex(trim, '#ffffff', 0.3); for (let x = 0; x < W; x += 10) g.fillRect(x, y + h + 6, 5, 1.5);
+  };
+  band(4, bh);
+  // rare outfits: a second, thinner band of gold-thread scrollwork above the hem
+  if (rich) { const y = 4 + bh + 12; g.fillStyle = mixHex(trim, col, 0.5); g.fillRect(0, y, W, 9); g.strokeStyle = mixHex(trim, '#ffffff', 0.35); g.lineWidth = 1.5; g.beginPath(); for (let x = 0; x < W; x += 18) { g.moveTo(x, y + 4.5); g.quadraticCurveTo(x + 4.5, y - 1, x + 9, y + 4.5); g.quadraticCurveTo(x + 13.5, y + 10, x + 18, y + 4.5); } g.stroke(); }
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4;
+  if (ev) { const et = new THREE.CanvasTexture(ev); et.colorSpace = THREE.SRGBColorSpace; et.wrapS = THREE.RepeatWrapping; t.userData.emis = et; }
+  clothTexCache.set(key, t); return t;
+}
+// v94: plate armour: brushed metal with a bright shine down the front, darker sides, engraved lines along the edges;
+// leather armour instead gets a stitched seam and soft scuffs
+function plateTex(col, trim, leather) {
+  const key = 'p' + col + trim + leather; if (clothTexCache.has(key)) return clothTexCache.get(key);
+  const W = 256, H = 128, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
+  for (let x = 0; x < W; x++) { const u = x / W, f = Math.cos(u * Math.PI * 2); // 1 at the front, -1 at the back
+    const k = leather ? 0.9 + f * 0.1 : 0.84 + f * 0.12 + Math.max(0, 1 - Math.abs(u - 0.09) * 16) * 0.3 + Math.max(0, 1 - Math.abs(u - 0.91) * 16) * 0.3;
+    g.fillStyle = k > 1 ? mixHex(col, '#ffffff', Math.min(0.3, k - 1)) : mixHex(col, '#0e0816', 1 - k); g.fillRect(x, 0, 1, H); }
+  if (leather) { g.fillStyle = 'rgba(40,20,5,0.12)'; for (let i = 0; i < 40; i++) g.fillRect(((i * 97) % W), ((i * 53) % H), 8 + (i % 5) * 3, 2); g.strokeStyle = mixHex(trim, '#ffffff', 0.25); g.setLineDash([5, 4]); g.lineWidth = 1.5; for (const y of [8, H - 8]) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); } g.beginPath(); g.moveTo(1, 0); g.lineTo(1, H); g.moveTo(W - 1, 0); g.lineTo(W - 1, H); g.stroke(); }
+  else { g.strokeStyle = mixHex(trim, '#000000', 0.15); g.lineWidth = 2; for (const y of [10, H - 12]) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); } g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 1; for (const y of [13, H - 9]) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); } }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping;
   clothTexCache.set(key, t); return t;
 }
 function sbRestRig() {
@@ -1847,50 +1949,105 @@ function sbDress(a) {
   };
   const V = (x, y, z) => new THREE.Vector3(x, y, z), E = (x, y, z) => new THREE.Euler(x, y, z), one = V(1, 1, 1);
   // v90: robes, tunics and sleeves are painted cloth: soft folds, a woven pattern and an embroidered hem in the trim colour
-  const clothT = clothTex(sp.top, sp.trim, sp.style);
-  const top = toon('#ffffff', { side: THREE.DoubleSide, map: clothT, ...(glow ? { emissive: new THREE.Color(sp.top).multiplyScalar(glow * 0.4) } : {}) }), trim = mat(sp.trim, glow ? 0.5 + glow * 0.5 : 0);
-  // waist pieces: a long flared robe or a short tunic, each with a trim hem and a band down the front
-  const W = 1.02;
-  if (sp.style === 'robe') {
-    put('pelvis', sbSkirtGeo, top, V(0, W, -0.01), E(0, 0, 0), V(1, 1, 0.82));
-    put('pelvis', sbRing, trim, V(0, W - 0.935, -0.01), E(Math.PI / 2, 0, 0), V(0.338, 0.338 * 0.82, 0.13));
-    put('pelvis', sbBand, trim, V(0, W - 0.47, 0.205), E(-0.17, 0, 0), V(0.05, 0.92, 0.012));
+  // (v94: plus the outfit's own embroidery; sleeves and mantles use the same cloth without the robe's front panel)
+  const fem = sp.sex === 'f', rich = sp.rich || 0, armour = sp.style === 'armour', robe = sp.style === 'robe';
+  const clothT = clothTex(sp.top, sp.trim, sp.style, sp.pat, rich), sleeveT = robe ? clothTex(sp.top, sp.trim, 'sleeve', sp.pat, rich) : clothT;
+  const clothM = (t) => toon('#ffffff', { side: THREE.DoubleSide, map: t, ...(t.userData.emis ? { emissive: new THREE.Color(mixHex(sp.trim, '#ffffff', 0.3)), emissiveMap: t.userData.emis, emissiveIntensity: 0.5 + glow } : glow ? { emissive: new THREE.Color(sp.top).multiplyScalar(glow * 0.4) } : {}) });
+  const top = clothM(clothT), sleeveM = sleeveT === clothT ? top : clothM(sleeveT);
+  // (few colours on purpose: the pieces on each bone that share a colour are merged into one draw at the end, so buckles,
+  // buttons, rivets and rims reuse the trim, and the belt and pouch share the tunic's under-layer colour)
+  const trim = mat(sp.trim, glow ? 0.1 + glow * 0.5 : 0), metal = trim, under = mat(sp.under || mixHex(sp.leg, sp.boot, 0.45), 0, { side: THREE.DoubleSide });
+  const sx = fem ? 0.95 : 1; // her shoulders sit a little narrower
+  // pieces on the pelvis are shaped for each build already, so they ignore the hips' own widening (SB_SHAPE)
+  const [, hx, hz] = SB_SHAPE[fem ? 'f' : 'm'][0];
+  // waist pieces: a long flared robe or a short tunic (with a darker under-layer peeking below), each with a trim hem
+  // (the body's middle sits a touch forward of the hip bone, ZC; garments are a little deeper than wide so legs stay inside)
+  const W = 1.02, ZC = 0.01;
+  if (robe) {
+    put('pelvis', fem ? sbSkirtGeoF : sbSkirtGeo, top, V(0, W, ZC), E(0, 0, 0), V(1 / hx, 1, 0.86 / hz));
+    put('pelvis', sbRing, trim, V(0, W - 0.935, ZC), E(Math.PI / 2, 0, 0), V(0.338 / hx, 0.338 * 0.86 / hz, 0.13));
+    // a sash knotted at the hip, its two tails hanging down the skirt
+    const sash = trim, sa = 0.62;
+    for (const [len, da] of [[0.3, 0], [0.22, 0.2]]) put('pelvis', sbBand, sash, V(Math.sin(sa + da) * 0.205 / hx, W - 0.03 - len / 2, (Math.cos(sa + da) * 0.205 * 0.86 + ZC) / hz), new THREE.Euler(-0.2, sa + da, 0, 'YXZ'), V(0.042, len, 0.01));
+    put('pelvis', sbGem, sash, V(Math.sin(sa) * 0.16 / hx, W + 0.01, (Math.cos(sa) * 0.17 * 0.86 + ZC) / hz), E(0, sa, Math.PI / 4), V(0.03, 0.03, 0.022));
   } else {
-    put('pelvis', sbTunicGeo, top, V(0, W, -0.01), E(0, 0, 0), V(1, 1, 0.8));
-    put('pelvis', sbRing, trim, V(0, W - 0.325, -0.01), E(Math.PI / 2, 0, 0), V(0.233, 0.233 * 0.8, 0.12));
+    const tg = fem ? sbTunicGeoF : sbTunicGeo, hem = fem ? 0.415 : 0.325, hr = fem ? 0.276 : 0.233;
+    put('pelvis', tg, top, V(0, W, ZC), E(0, 0, 0), V(1 / hx, 1, 0.86 / hz));
+    put('pelvis', tg, under, V(0, W, ZC), E(0, 0, 0), V(0.99 / hx, 1.14, 0.85 / hz));
+    put('pelvis', sbRing, trim, V(0, W - hem, ZC), E(Math.PI / 2, 0, 0), V(hr / hx, hr * 0.86 / hz, 0.12));
+    // a leather pouch on the right hip
+    const pa = -1.05, pr = fem ? 0.215 : 0.2;
+    put('pelvis', sbBand, under, V(Math.sin(pa) * pr / hx, W - 0.085, (Math.cos(pa) * pr * 0.86 + ZC) / hz), new THREE.Euler(-0.15, pa, 0, 'YXZ'), V(0.065, 0.07, 0.035));
+    put('pelvis', sbGem, metal, V(Math.sin(pa) * (pr + 0.02) / hx, W - 0.07, (Math.cos(pa) * (pr + 0.02) * 0.86 + ZC) / hz), E(0, pa, Math.PI / 4), V(0.012, 0.012, 0.008));
   }
-  // belt and buckle
-  put('pelvis', sbRing, trim, V(0, W + 0.01, -0.01), E(Math.PI / 2, 0, 0), V(0.168, 0.168 * 0.8, 0.16));
-  put('pelvis', sbGem, mat(sp.gem || '#ffd34a', 0.35), V(0, W + 0.01, 0.13), E(0, 0, Math.PI / 4), V(0.026, 0.026, 0.012));
-  // collar
-  if (sp.collar !== false) put('spine_03', sbRing, trim, V(0, 1.445, -0.02), E(Math.PI / 2 + 0.3, 0, 0), V(0.098, 0.088, 0.22));
-  // sleeves: wide bell cuffs on robes, a neat cuff on everything else
+  // belt (in the under-layer colour, or the trim colour on robes) with a buckle round a gem
+  // (sized to sit just outside the waist, which is fuller in front than behind)
+  const br = fem ? 0.158 : 0.176, bz = br * 0.86 + 0.012;
+  put('pelvis', sbRing, robe ? trim : under, V(0, W + 0.01, ZC), E(Math.PI / 2, 0, 0), V(br / hx, bz / hz, 0.17));
+  put('pelvis', sbBand, metal, V(0, W + 0.01, (bz + ZC + 0.006) / hz), E(0, 0, 0), V(0.05, 0.044, 0.012));
+  put('pelvis', sbGem, mat(sp.gem || '#ffd34a', 0.35), V(0, W + 0.01, (bz + ZC + 0.014) / hz), E(0, 0, Math.PI / 4), V(0.018, 0.018, 0.01));
+  // the chest: tunics get a row of buttons, robes a shoulder mantle, armour a breastplate
+  if (!robe && !armour) {
+    for (const y of [1.12, 1.19, 1.26]) put('spine_02', sbGem, trim, V(0, y, 0.157 - (y - 1.12) * 0.07), E(0, 0, Math.PI / 4), V(0.017, 0.017, 0.01));
+    // hers is fitted under the bust with a trim band (an empire line), which shapes the bodice
+    if (fem) put('spine_02', sbRing, trim, V(0, 1.2, 0.03), E(Math.PI / 2, 0, 0), V(0.165, 0.128, 0.09));
+  }
+  if (robe) {
+    put('spine_03', sbMantleGeo, sleeveM, V(0, 0, -0.012), E(0, 0, 0), V(1, 1, 0.84));
+    put('spine_03', sbGem, trim, V(0, 1.4, 0.175), E(0, 0, Math.PI / 4), V(0.026, 0.03, 0.014)); // the mantle's brooch
+  }
+  if (sp.hiCollar) { put('spine_03', sbHiCollarGeo, robe ? sleeveM : top, V(0, 0, -0.01), E(0, 0, 0), V(1, 1, 0.9)); }
+  // collar (on robes it edges the mantle's neckline)
+  if (sp.collar !== false) put('spine_03', sbRingS, trim, robe ? V(0, 1.474, -0.012) : V(0, 1.445, -0.02), E(Math.PI / 2 + (robe ? 0 : 0.3), 0, 0), robe ? V(0.1, 0.084, 0.16) : V(0.098, 0.088, 0.22));
+  const pm = mat(sp.pads || sp.top, glow * 0.4), tm = mat(sp.padTrim || sp.trim, glow * 0.5), layers = sp.layers || 1;
+  const rivet = tm;
+  if (armour) {
+    // a breastplate shell (brushed metal or stitched leather) with trim bands at the waist and neckline, rivets along the
+    // bottom band on proper plate, and an emblem gem
+    const plate = toon('#ffffff', { map: plateTex(sp.plate || sp.top, sp.padTrim || sp.trim, layers < 2), ...(glow ? { emissive: new THREE.Color(sp.plate || sp.top).multiplyScalar(glow * 0.3) } : {}) });
+    put('spine_02', sbPlateGeo, plate, V(0, 0, 0.012), E(0, 0, 0), V(1, 1, 0.8));
+    put('spine_02', sbRing, tm, V(0, 1.085, 0.012), E(Math.PI / 2, 0, 0), V(0.166, 0.166 * 0.8, 0.12));
+    put('spine_02', sbRing, tm, V(0, 1.452, 0.012), E(Math.PI / 2, 0, 0), V(0.122, 0.122 * 0.8, 0.11));
+    if (layers >= 2) for (let i = -3; i <= 3; i++) { const a = i * 0.36; put('spine_02', sbGem, rivet, V(Math.sin(a) * 0.17, 1.1, Math.cos(a) * 0.17 * 0.8 + 0.017), E(0, a, Math.PI / 4), V(0.009, 0.009, 0.006)); }
+    if (sp.gem) put('spine_02', sbGem, mat(sp.gem, 0.5), V(0, 1.29, 0.162), E(0, 0, 0), V(0.03, 0.042, 0.018));
+  }
+  // sleeves: wide bell cuffs on robes, bracers on plate, flared gauntlet cuffs over gloves, a neat cuff otherwise
   for (const sd of ['l', 'r']) {
     const a0 = rest['lowerarm_' + sd], a1 = rest['hand_' + sd]; if (!a0 || !a1) continue;
     const p0 = V(0, 0, 0).setFromMatrixPosition(a0.matrixWorld), p1 = V(0, 0, 0).setFromMatrixPosition(a1.matrixWorld), dir = p1.clone().sub(p0).normalize();
     const e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, -1, 0), dir));
-    if (sp.style === 'robe') {
-      put('lowerarm_' + sd, sbSleeveGeo, top, p0.clone().lerp(p1, 0.38), e, one);
-      put('lowerarm_' + sd, sbRing, trim, p0.clone().lerp(p1, 0.38).addScaledVector(dir, 0.215), e.clone(), V(0.094, 0.094, 0.12)).rotateX(Math.PI / 2);
-    } else if (sp.style === 'armour' && (sp.layers || 1) >= 2) {
-      put('lowerarm_' + sd, sbCyl, mat(sp.pads || sp.top, glow * 0.4), p0.clone().lerp(p1, 0.72), e, V(0.048, 0.13, 0.048));
+    const eu = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), dir));
+    if (robe) {
+      put('lowerarm_' + sd, sbSleeveGeo, sleeveM, p0.clone().lerp(p1, 0.38), e, one);
+      put('lowerarm_' + sd, sbRingS, trim, p0.clone().lerp(p1, 0.38).addScaledVector(dir, 0.215), e.clone(), V(0.094, 0.094, 0.1)).rotateX(Math.PI / 2);
+    } else if (armour && layers >= 2) {
+      put('lowerarm_' + sd, sbCyl, pm, p0.clone().lerp(p1, 0.72), e, V(0.048, 0.13, 0.048));
+      for (const k of [0.53, 0.91]) put('lowerarm_' + sd, sbRingS, pm, p0.clone().lerp(p1, k), e.clone(), V(0.05, 0.05, 0.1)).rotateX(Math.PI / 2);
+    } else if (sp.glove) {
+      const gm = mat(sp.glove, glow * 0.3);
+      put('lowerarm_' + sd, sbSleeveGeo, gm, p0.clone().lerp(p1, 0.97), eu, V(0.82, 0.5, 0.82));
+      put('lowerarm_' + sd, sbRingS, gm, p0.clone().lerp(p1, 0.97).addScaledVector(dir, -0.108), e.clone(), V(0.077, 0.077, 0.1)).rotateX(Math.PI / 2);
     } else {
-      put('lowerarm_' + sd, sbRing, trim, p0.clone().lerp(p1, 0.86), e.clone(), V(0.046, 0.046, 0.12)).rotateX(Math.PI / 2);
+      put('lowerarm_' + sd, sbRingS, trim, p0.clone().lerp(p1, 0.86), e.clone(), V(0.046, 0.046, 0.12)).rotateX(Math.PI / 2);
     }
-    // tall boots end in a turned-down cuff below the knee
-    const c0 = rest['calf_' + sd]; if (c0) { const cp = V(0, 0, 0).setFromMatrixPosition(c0.matrixWorld); put('calf_' + sd, sbRing, mat(sp.bootCuff || mixHex(sp.boot, '#ffffff', 0.18)), V(cp.x, 0.4, cp.z + 0.005), E(Math.PI / 2, 0, 0), V(0.062, 0.066, 0.3)); }
+    // tall boots end in a turned-down cuff below the knee, with a strap round the ankle
+    const c0 = rest['calf_' + sd]; if (c0) {
+      const cp = V(0, 0, 0).setFromMatrixPosition(c0.matrixWorld), cuff = mat(sp.bootCuff || mixHex(sp.boot, '#ffffff', 0.18));
+      put('calf_' + sd, sbRingS, cuff, V(cp.x, 0.4, cp.z + 0.005), E(Math.PI / 2, 0, 0), V(0.062, 0.066, 0.3));
+      put('calf_' + sd, sbRingS, cuff, V(cp.x * 1.04, 0.2, cp.z - 0.005), E(Math.PI / 2 + 0.12, 0, 0), V(0.05, 0.055, 0.16));
+    }
   }
-  // armour: small, neat shoulder domes (one or two layers), a chest gem
+  // armour: small, neat pauldrons sitting on the shoulders (they ride the collarbone, so they stay put as the arms
+  // move): a domed cap with a trim rim, a second plate below it on heavier armour, a rivet or gem on top
   if (sp.pads) {
-    const pm = mat(sp.pads, glow * 0.4), tm = mat(sp.padTrim || sp.trim, glow * 0.5);
     for (const sd of ['l', 'r']) {
-      const out = sd === 'l' ? 1 : -1;
-      put('upperarm_' + sd, sbDome, pm, V(out * 0.18, 1.465, -0.045), E(0, 0, -out * 0.55), V(0.1, 0.07, 0.11));
-      if ((sp.layers || 1) >= 2) put('upperarm_' + sd, sbDome, tm, V(out * 0.215, 1.43, -0.045), E(0, 0, -out * 0.95), V(0.08, 0.052, 0.094));
-      if ((sp.layers || 1) >= 3) put('upperarm_' + sd, sbGem, mat(sp.gem || sp.trim, 0.4), V(out * 0.2, 1.505, -0.045), E(0, 0, -out * 0.55), V(0.016, 0.022, 0.016));
+      const out = sd === 'l' ? 1 : -1, cb = 'clavicle_' + sd;
+      put(cb, sbDome, pm, V(out * 0.168 * sx, 1.462, -0.035), E(0, 0, -out * 0.42), V(0.096, 0.066, 0.1));
+      put(cb, sbRingS, tm, V(out * 0.168 * sx, 1.462, -0.035), new THREE.Euler(Math.PI / 2, 0, -out * 0.42, 'ZYX'), V(0.096, 0.1, 0.07));
+      if (layers >= 2) { put(cb, sbDome, pm, V(out * 0.205 * sx, 1.418, -0.035), E(0, 0, -out * 0.9), V(0.072, 0.045, 0.084)); put(cb, sbRingS, tm, V(out * 0.205 * sx, 1.418, -0.035), new THREE.Euler(Math.PI / 2, 0, -out * 0.9, 'ZYX'), V(0.072, 0.084, 0.065)); }
+      put(cb, sbGem, layers >= 3 ? mat(sp.gem || sp.trim, 0.4) : rivet, V(out * 0.185 * sx, 1.512, -0.035), E(0, 0, -out * 0.42), layers >= 3 ? V(0.016, 0.022, 0.016) : V(0.011, 0.011, 0.011));
     }
   }
-  if (sp.gem && sp.style === 'armour') put('spine_03', sbGem, mat(sp.gem, 0.5), V(0, 1.32, 0.14), E(0, 0, 0), V(0.036, 0.048, 0.02));
   // a cape hangs from the shoulders
   if (sp.cape) {
     // the cape is its own piece (not merged) so it can sway: it lifts behind you when you run
@@ -1937,13 +2094,17 @@ function sbSpec(L, eq = {}, armour = null) {
   const cape = capeC && L.cape !== false ? capeC.col : null;
   const base = { skin, sex: L.sex || 'm', boot: '#5a3a24', leg: '#4a3a5a', cape, capeGlow: capeC ? capeC.glow || 0 : 0, capeDesign: capeC ? capeC.design || 'plain' : null, capeTrim: capeC ? capeC.trim || null : null };
   if (oc) {
-    const st = oc.style === 'robe' ? 'robe' : 'tunic', deep = mixHex(oc.body, '#1a1030', 0.35);
+    // v94: knights wear real plate (breastplate, pauldrons, bracers, knee guards); rarer outfits get their own embroidery,
+    // a second embroidered band (rare) and glowing embroidery (shimmering or top rarity); grand robes and vampire coats
+    // get a tall collar
+    const r = oc.r || 0, knight = oc.style === 'knight', st = oc.style === 'robe' ? 'robe' : knight ? 'armour' : 'tunic', deep = mixHex(oc.body, '#1a1030', 0.35);
     return { ...base, style: st, top: oc.body, trim: oc.trim, leg: deep, boot: mixHex(oc.trim, '#3a2414', 0.7), glove: st === 'robe' ? null : mixHex(oc.trim, '#3a2414', 0.5), glow: oc.glow || 0,
-      pads: oc.style === 'knight' ? mixHex(oc.helm || oc.body, '#ffffff', 0.15) : null, padTrim: oc.trim, layers: oc.style === 'knight' ? 2 : 1, gem: (oc.r || 0) >= 3 ? oc.trim : null };
+      pads: knight ? mixHex(oc.helm || oc.body, '#ffffff', 0.15) : null, plate: knight ? mixHex(oc.helm || oc.body, '#ffffff', 0.08) : null, padTrim: oc.trim, layers: knight ? (r >= 5 ? 3 : 2) : 1, gem: r >= 3 ? oc.trim : null,
+      pat: oc.pat || '', rich: oc.shimmer || r >= 5 ? 2 : r >= 3 ? 1 : 0, hiCollar: oc.style === 'vamp' || (st === 'robe' && r >= 4) };
   }
   const A = armour && ARMOUR_LOOK[armour];
   if (A) return { ...base, style: 'armour', top: A.col, sleeve: mixHex(tunic, '#000000', 0.08), trim: A.trim, leg: mixHex(tunic, '#1a1030', 0.45), boot: mixHex(A.trim, '#2a1a10', 0.5), glove: A.trim,
-    pads: mixHex(A.col, '#ffffff', 0.3), padTrim: A.trim, layers: A.layers || 1, gem: A.gem || null, glow: A.glow ? 0.3 : 0 };
+    plate: A.col, pads: mixHex(A.col, '#ffffff', 0.3), padTrim: A.trim, layers: A.layers || 1, gem: A.gem || null, glow: A.glow ? 0.3 : 0, pat: A.pat || '' };
   return { ...base, style: 'tunic', top: tunic, trim: tr, leg: mixHex(tunic, '#1a1030', 0.5) };
 }
 // townsfolk and crew: a look from their model and colour
@@ -3373,7 +3534,7 @@ const headGeo = (() => {
   // soft cheekbones, a gentle brow ridge, shallow eye sockets and a real little nose. The face picture is painted
   // on the u = 0.25 column, which points forward (+z): eyes sit near y = -0.07, the nose tip near y = -0.33,
   // the mouth near y = -0.58 on the unit sphere.
-  const g = new THREE.SphereGeometry(1, 72, 52), p = g.attributes.position, v = new THREE.Vector3();
+  const g = new THREE.SphereGeometry(1, 48, 36), p = g.attributes.position, v = new THREE.Vector3(); // (fewer triangles: every villager has one)
   const bump = (x, y, cx, cy, sx, sy) => Math.exp(-((x - cx) ** 2) / (2 * sx * sx) - ((y - cy) ** 2) / (2 * sy * sy));
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i);
@@ -11095,35 +11256,35 @@ const COS = {
     star: { name: 'Starfall diadem', r: 5, how: 'drop' },
   },
   outfit: {
-    ranger: { name: 'Ranger greens', r: 0, body: '#5f9a46', trim: '#3a5a2a', how: 'drop' }, sailor: { name: 'Sailor blues', r: 0, body: '#4a78d0', trim: '#ffffff', how: 'drop' },
-    guard: { name: 'Royal guard', r: 1, body: '#2f4fb0', trim: '#ffcc33', how: 'drop' }, pirate: { name: 'Pirate captain', r: 1, body: '#c0343c', trim: '#2a2230', how: 'drop' }, bloom: { name: 'Bubblegum', r: 1, body: '#ff9ad0', trim: '#ffffff', how: 'drop' },
-    shadow: { name: 'Shadow assassin', r: 2, body: '#2e2c3c', trim: '#8a4aff', how: 'drop' }, frostk: { name: 'Frost knight', r: 2, body: '#d8f2ff', trim: '#4aa0d8', how: 'drop' }, nomad: { name: 'Desert nomad', r: 2, body: '#e0bc7a', trim: '#a8501a', how: 'drop' },
-    paladin: { name: 'Paladin white', r: 3, body: '#fbf8ef', trim: '#ffc22e', glow: 0.18, how: 'drop' }, bog: { name: 'Bog witch', r: 3, body: '#5a8a4a', trim: '#b06ae8', glow: 0.12, how: 'drop' },
-    dragon: { name: 'Dragonscale', r: 4, body: '#c8361a', trim: '#ffb02e', glow: 0.3, how: 'drop' },
-    starlight: { name: 'Starlight regalia', r: 5, body: '#2a2a78', trim: '#ffe27a', glow: 0.35, shimmer: true, how: 'drop' },
-    vnoble: { name: 'Crimson Noble', r: 3, body: '#6a1020', trim: '#1a0a12', style: 'vamp', how: 'drop' },
-    vlord: { name: 'Vampire Lord', r: 4, body: '#2a1424', trim: '#b01830', glow: 0.15, style: 'vamp', how: 'drop' },
-    dknight: { name: 'Dark Knight', r: 4, body: '#26262f', trim: '#7a5aff', style: 'knight', helm: '#45455a', how: 'drop' },
-    abyss: { name: 'Abyssal Knight', r: 5, body: '#16121e', trim: '#ff3a5a', glow: 0.2, style: 'knight', helm: '#3a2c40', how: 'drop' },
-    templar: { name: 'Sunlit Templar', r: 3, body: '#fff3da', trim: '#f2b632', glow: 0.1, style: 'holy', how: 'drop' },
-    seraph: { name: 'Seraph Raiment', r: 5, body: '#ffffff', trim: '#8fd4ff', glow: 0.3, style: 'holy', shimmer: true, how: 'drop' },
+    ranger: { name: 'Ranger greens', r: 0, pat: 'leaf', body: '#5f9a46', trim: '#3a5a2a', how: 'drop' }, sailor: { name: 'Sailor blues', r: 0, pat: 'wave', body: '#4a78d0', trim: '#ffffff', how: 'drop' },
+    guard: { name: 'Royal guard', r: 1, pat: 'damask', body: '#2f4fb0', trim: '#ffcc33', how: 'drop' }, pirate: { name: 'Pirate captain', r: 1, body: '#c0343c', trim: '#2a2230', how: 'drop' }, bloom: { name: 'Bubblegum', r: 1, pat: 'petal', body: '#ff9ad0', trim: '#ffffff', how: 'drop' },
+    shadow: { name: 'Shadow assassin', r: 2, pat: 'rune', body: '#2e2c3c', trim: '#8a4aff', how: 'drop' }, frostk: { name: 'Frost knight', r: 2, pat: 'frost', body: '#d8f2ff', trim: '#4aa0d8', how: 'drop' }, nomad: { name: 'Desert nomad', r: 2, body: '#e0bc7a', trim: '#a8501a', how: 'drop' },
+    paladin: { name: 'Paladin white', r: 3, pat: 'damask', body: '#fbf8ef', trim: '#ffc22e', glow: 0.18, how: 'drop' }, bog: { name: 'Bog witch', r: 3, pat: 'leaf', body: '#5a8a4a', trim: '#b06ae8', glow: 0.12, how: 'drop' },
+    dragon: { name: 'Dragonscale', r: 4, pat: 'scale', body: '#c8361a', trim: '#ffb02e', glow: 0.3, how: 'drop' },
+    starlight: { name: 'Starlight regalia', r: 5, pat: 'stars', body: '#2a2a78', trim: '#ffe27a', glow: 0.35, shimmer: true, how: 'drop' },
+    vnoble: { name: 'Crimson Noble', r: 3, pat: 'damask', body: '#6a1020', trim: '#1a0a12', style: 'vamp', how: 'drop' },
+    vlord: { name: 'Vampire Lord', r: 4, pat: 'damask', body: '#2a1424', trim: '#b01830', glow: 0.15, style: 'vamp', how: 'drop' },
+    dknight: { name: 'Dark Knight', r: 4, pat: 'rune', body: '#26262f', trim: '#7a5aff', style: 'knight', helm: '#45455a', how: 'drop' },
+    abyss: { name: 'Abyssal Knight', r: 5, pat: 'rune', body: '#16121e', trim: '#ff3a5a', glow: 0.2, style: 'knight', helm: '#3a2c40', how: 'drop' },
+    templar: { name: 'Sunlit Templar', r: 3, pat: 'damask', body: '#fff3da', trim: '#f2b632', glow: 0.1, style: 'holy', how: 'drop' },
+    seraph: { name: 'Seraph Raiment', r: 5, pat: 'stars', body: '#ffffff', trim: '#8fd4ff', glow: 0.3, style: 'holy', shimmer: true, how: 'drop' },
     skeleton: { name: 'Dark Skeleton', r: 5, body: '#5a5470', trim: '#a050ff', skin: 'skeleton', how: 'drop' },
     // v85: robes (Callum: closer to a wizard-school storybook look)
     apprentice: { name: 'Apprentice robe', r: 0, body: '#3a5ab8', trim: '#ffd25a', style: 'robe', how: 'start' },
-    hedge: { name: 'Hedge wizard', r: 0, body: '#5a7a3a', trim: '#e8d8a0', style: 'robe', how: 'drop' },
-    sorcerer: { name: 'Sorcerer violet', r: 1, body: '#5a3a9a', trim: '#d8d8f0', style: 'robe', how: 'drop' },
-    emberrobe: { name: 'Ember robe', r: 2, body: '#b8382a', trim: '#ffb43a', style: 'robe', how: 'drop' },
-    tiderobe: { name: 'Tidecaller robe', r: 2, body: '#1f7a8a', trim: '#bff4ff', style: 'robe', how: 'drop' },
-    astral: { name: 'Astral robe', r: 4, body: '#1e2266', trim: '#ffe27a', glow: 0.2, style: 'robe', how: 'drop' },
-    archmage: { name: 'Archmage raiment', r: 5, body: '#3a1a6a', trim: '#ffd84a', glow: 0.3, shimmer: true, style: 'robe', how: 'drop' },
+    hedge: { name: 'Hedge wizard', r: 0, pat: 'leaf', body: '#5a7a3a', trim: '#e8d8a0', style: 'robe', how: 'drop' },
+    sorcerer: { name: 'Sorcerer violet', r: 1, pat: 'stars', body: '#5a3a9a', trim: '#d8d8f0', style: 'robe', how: 'drop' },
+    emberrobe: { name: 'Ember robe', r: 2, pat: 'flame', body: '#b8382a', trim: '#ffb43a', style: 'robe', how: 'drop' },
+    tiderobe: { name: 'Tidecaller robe', r: 2, pat: 'wave', body: '#1f7a8a', trim: '#bff4ff', style: 'robe', how: 'drop' },
+    astral: { name: 'Astral robe', r: 4, pat: 'stars', body: '#1e2266', trim: '#ffe27a', glow: 0.2, style: 'robe', how: 'drop' },
+    archmage: { name: 'Archmage raiment', r: 5, pat: 'stars', body: '#3a1a6a', trim: '#ffd84a', glow: 0.3, shimmer: true, style: 'robe', how: 'drop' },
     // v67.9: two more skeleton skins
     boneskel: { name: 'Skeleton', r: 3, body: '#e8e2d0', trim: '#7a6a52', skin: 'skeleton', bone: '#ece6d4', boneMix: 0.25, cloak: '#6a5a44', cloakGlow: '#1a140c', eye: '#bff6ff', eyeGlow: '#4ad8ff', how: 'drop' },
     // v67.9 (Callum: "more outfits, keep some simple but cool")
-    woodland: { name: 'Woodland brown', r: 0, body: '#7a5a3a', trim: '#d8b47a', how: 'drop' }, charcoal: { name: 'Charcoal', r: 0, body: '#3c3c46', trim: '#e0e0e8', how: 'drop' },
-    tide: { name: 'Ocean tide', r: 1, body: '#2a8a9a', trim: '#eafaff', how: 'drop' }, autumn: { name: 'Autumn leaves', r: 1, body: '#c86a2a', trim: '#5a2a1a', how: 'drop' }, mint: { name: 'Mint fresh', r: 1, body: '#8ee0c0', trim: '#2a6a5a', how: 'drop' },
-    crimson: { name: 'Royal crimson', r: 2, body: '#8a1a2a', trim: '#ffcc33', how: 'drop' }, nightr: { name: 'Night ranger', r: 2, body: '#1e2a3a', trim: '#5ae0a0', how: 'drop' }, snow: { name: 'Snowfall', r: 2, body: '#f4f8ff', trim: '#7a9ac8', how: 'drop' },
-    emberk: { name: 'Ember knight', r: 3, body: '#3a2420', trim: '#ff7a2a', glow: 0.12, style: 'knight', helm: '#5a3a30', how: 'drop' }, sakura: { name: 'Sakura', r: 3, body: '#ffc8dc', trim: '#d84a7a', glow: 0.08, how: 'drop' },
-    thunder: { name: 'Thunderlord', r: 4, body: '#24305a', trim: '#ffe23a', glow: 0.25, style: 'knight', helm: '#3a4670', how: 'drop' }, molten: { name: 'Molten', r: 4, body: '#2a1a1a', trim: '#ff5a1a', glow: 0.35, how: 'drop' },
+    woodland: { name: 'Woodland brown', r: 0, pat: 'leaf', body: '#7a5a3a', trim: '#d8b47a', how: 'drop' }, charcoal: { name: 'Charcoal', r: 0, body: '#3c3c46', trim: '#e0e0e8', how: 'drop' },
+    tide: { name: 'Ocean tide', r: 1, pat: 'wave', body: '#2a8a9a', trim: '#eafaff', how: 'drop' }, autumn: { name: 'Autumn leaves', r: 1, pat: 'leaf', body: '#c86a2a', trim: '#5a2a1a', how: 'drop' }, mint: { name: 'Mint fresh', r: 1, body: '#8ee0c0', trim: '#2a6a5a', how: 'drop' },
+    crimson: { name: 'Royal crimson', r: 2, pat: 'damask', body: '#8a1a2a', trim: '#ffcc33', how: 'drop' }, nightr: { name: 'Night ranger', r: 2, pat: 'stars', body: '#1e2a3a', trim: '#5ae0a0', how: 'drop' }, snow: { name: 'Snowfall', r: 2, pat: 'frost', body: '#f4f8ff', trim: '#7a9ac8', how: 'drop' },
+    emberk: { name: 'Ember knight', r: 3, pat: 'flame', body: '#3a2420', trim: '#ff7a2a', glow: 0.12, style: 'knight', helm: '#5a3a30', how: 'drop' }, sakura: { name: 'Sakura', r: 3, pat: 'petal', body: '#ffc8dc', trim: '#d84a7a', glow: 0.08, how: 'drop' },
+    thunder: { name: 'Thunderlord', r: 4, pat: 'bolt', body: '#24305a', trim: '#ffe23a', glow: 0.25, style: 'knight', helm: '#3a4670', how: 'drop' }, molten: { name: 'Molten', r: 4, pat: 'flame', body: '#2a1a1a', trim: '#ff5a1a', glow: 0.35, how: 'drop' },
     redskel: { name: 'Red Skeleton', r: 4, body: '#b02a2a', trim: '#ff6a3a', skin: 'skeleton', bone: '#c86a5a', boneMix: 0.3, boneGlow: '#2a0604', cloak: '#3a1014', cloakGlow: '#200406', eye: '#ffd08a', eyeGlow: '#ff6a1a', how: 'drop' },
   },
   cape: {
@@ -11298,9 +11459,13 @@ function makeHat(id) {
   const g = new THREE.Group(), M = (geo, col, opts) => { const m = new THREE.Mesh(geo); registerMesh(m, toon(col, opts)); m.castShadow = true; g.add(m); return m; };
   if (id === 'crown') return makeCrown();
   if (id === 'wizard') {
-    M(new THREE.CylinderGeometry(0.86, 0.86, 0.07, 24), '#4a2a9a').position.y = 1.0;
-    const c = M(new THREE.ConeGeometry(0.5, 1.25, 16), '#5a3ab8'); c.position.set(0, 1.62, -0.05); c.rotation.x = -0.18;
-    const st = M(new THREE.OctahedronGeometry(0.12), '#ffe27a', { emissive: '#a87a00' }); st.position.set(0, 1.5, 0.42);
+    // v94: a proper storybook wizard hat: wide brim, a gold band with a star buckle, and a tall crown whose tip flops back
+    M(new THREE.CylinderGeometry(0.86, 0.9, 0.07, 28), '#4a2a9a').position.y = 1.0;
+    const c = M(new THREE.CylinderGeometry(0.25, 0.5, 0.78, 18, 1, true), '#5a3ab8'); c.position.set(0, 1.42, -0.04); c.rotation.x = -0.1;
+    const tp = M(new THREE.ConeGeometry(0.25, 0.62, 18), '#5a3ab8'); tp.rotation.x = -0.75; tp.position.set(0, 1.78 + Math.cos(0.75) * 0.31, -0.08 - Math.sin(0.75) * 0.31);
+    M(new THREE.CylinderGeometry(0.49, 0.51, 0.13, 22, 1, true), '#ffd25a', { emissive: '#3a2600', side: THREE.DoubleSide }).position.y = 1.1;
+    const st = M(new THREE.OctahedronGeometry(0.11), '#ffe27a', { emissive: '#a87a00' }); st.position.set(0, 1.1, 0.5); st.scale.set(1, 1.3, 0.5);
+    for (const [x, y, z] of [[0.31, 1.38, 0.25], [-0.25, 1.56, 0.21], [0.1, 1.7, 0.24]]) { const s2 = M(new THREE.OctahedronGeometry(0.05), '#fff2b0', { emissive: '#8a6a00' }); s2.position.set(x, y, z); }
   } else if (id === 'horns') {
     M(new THREE.SphereGeometry(0.56, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), '#9aa4b0').position.y = 0.88;
     for (const s of [-1, 1]) { const h = M(new THREE.ConeGeometry(0.12, 0.6, 10), '#fff6e0'); h.position.set(s * 0.6, 1.2, 0); h.rotation.z = -s * 0.7; }
