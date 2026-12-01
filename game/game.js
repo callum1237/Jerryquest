@@ -4413,6 +4413,10 @@ function markerSprite() {
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, fog: false }));
   sp.scale.set(1.0, 1.5, 1); sp.layers.set(1); sp.renderOrder = 5;
   sp.userData.draw = (ch) => {
+    // v93: only repaint when the mark changes (every HUD refresh used to repaint and re-upload all 40 marks);
+    // it paints once more when the game's font has arrived
+    const key = ch + (document.fonts ? document.fonts.status : '');
+    if (sp.userData.key === key) return; sp.userData.key = key;
     const g = c.getContext('2d'); g.clearRect(0, 0, 64, 96);
     if (!ch) { sp.visible = false; return; }
     sp.visible = true;
@@ -5654,6 +5658,11 @@ function unlockNotes(before, after) {
   const msgs = hudUnlocks().filter(([lv]) => before < lv && after >= lv).map((u) => u[2]);
   if (msgs.length) setTimeout(() => toast(msgs.join(" "), ICONS.star, true), 1500);
 }
+// v93: just the health bar (healing while you rest used to redo the whole HUD, hotbar and quest list)
+function hpUi() {
+  const mh = maxHp();
+  $('hpfill').style.width = `${Math.max(0, (S.hp / mh) * 100)}%`; setText($('hptext'), `${Math.max(0, Math.ceil(S.hp))} / ${mh}`);
+}
 function refreshUI() {
   if (!S.started) return;
   hudGate();
@@ -6139,8 +6148,9 @@ function spellTick() {
   const el = $('hotbar'); if (!el) return;
   for (const b of el.querySelectorAll('[data-spell]')) {
     const k = b.dataset.spell, sp = SPELLS[k], left = Math.max(0, (spellCd[k] || 0) - now);
-    b.style.setProperty('--cd', String(left / sp.cd)); b.classList.toggle('cooling', left > 0);
-    const s = b.querySelector('span'); if (s) s.textContent = left > 0 ? String(Math.ceil(left)) : '';
+    // v93: only touch the page when something changed (a ready spell used to restyle 10 times a second)
+    const cd = String(+(left / sp.cd).toFixed(3)); if (b._cd !== cd) { b._cd = cd; b.style.setProperty('--cd', cd); b.classList.toggle('cooling', left > 0); }
+    const s = b.querySelector('span'); if (s) setText(s, left > 0 ? String(Math.ceil(left)) : '');
   }
 }
 
@@ -9586,7 +9596,7 @@ function tick() {
     if (now >= player.nextHit && !talking) { if (now - attackQueued < 0.4) { attackQueued = -9; forceAttack = true; swing(); forceAttack = false; } else if (held && swingTarget().type !== 'attack') swing(); }
     // v93: resting heals 1.2% of your health a tick (at least 1), so it takes the same couple of minutes at every
     // level; it used to be a flat 1, which was nothing at all once you had thousands of health
-    if (now - lastHurt > 6 && now > regenAt && S.hp < maxHp()) { S.hp = Math.min(maxHp(), S.hp + Math.max(1, Math.round(maxHp() * 0.012))); regenAt = now + (S.path === 'vampire' ? 1.25 : 2.5); refreshUI(); }
+    if (now - lastHurt > 6 && now > regenAt && S.hp < maxHp()) { S.hp = Math.min(maxHp(), S.hp + Math.max(1, Math.round(maxHp() * 0.012))); regenAt = now + (S.path === 'vampire' ? 1.25 : 2.5); hpUi(); }
   }
   if (marker.visible) { marker.scale.setScalar(Math.max(1, marker.scale.x - dt * 2)); marker.material.opacity = 0.6 + 0.3 * Math.sin(now * 8); }
 
