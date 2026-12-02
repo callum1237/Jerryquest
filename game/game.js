@@ -870,7 +870,7 @@ const nodes = [];
 let tool = null, rod = null, pick = null;
 
 // ---------- boot ----------
-const FILES = ['world', 'nature', 'gear', 'interior', 'dragon', 'drake', 'slime', 'bat', 'knight', 'heroine', 'mage', 'archer', 'barbarian', 'skel_warrior', 'skel_minion', 'skel_mage', 'human'];
+const FILES = ['world', 'nature', 'gear', 'interior', 'dragon', 'drake', 'slime', 'bat', 'knight', 'heroine', 'mage', 'archer', 'barbarian', 'skel_warrior', 'skel_minion', 'skel_mage', 'human', 'face'];
 async function main() {
   let n = 0;
   const loaded = await Promise.all(FILES.map((f) => loadModel(f).then((g) => { $('loadmsg').textContent = `${++n} of ${FILES.length} models`; $('ldfill').style.width = `${8 + 80 * n / FILES.length}%`; return g; })));
@@ -1580,7 +1580,7 @@ function sbPaint(h, cols, glow = 0) {
       { const pa = g.attributes.position; let lo = 1e9, hi = -1e9; const nk = [];
         for (let i = 0; i < si.count; i++) { let best = 0, bw = -1; for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k); if (w > bw) { bw = w; best = si.getComponent(i, k); } }
           if (/^neck/.test(o.skeleton.bones[best].name)) { const y = pa.getY(i); nk.push([i, y]); lo = Math.min(lo, y); hi = Math.max(hi, y); } }
-        for (const [i, y] of nk) if (y < lo + (hi - lo) * 0.5) reg[i] = 6; }
+        for (const [i] of nk) reg[i] = 6; } // v98: all of it now: the sculpted heads bring their own neck
       g.userData.sbReg = reg;
     }
     const reg = g.userData.sbReg;
@@ -3231,7 +3231,7 @@ const HAIR_COLOURS = {
   snow: ['Snow', '#f1ece4'], pink: ['Pink', '#ff8fc8'], blue: ['Blue', '#5f9ef0'], green: ['Green', '#66c46a'],
   auburn: ['Auburn', '#a8322a'], silver: ['Silver', '#b8bcc8'], purple: ['Purple', '#9a5fd8'], teal: ['Teal', '#2fb0a8'], honey: ['Honey', '#d8a04a'], mint: ['Mint', '#9fe8c8'],
 };
-const HAIR_STYLES = { short: 'Neat', hero: 'Hero spikes', spiky: 'Spiky', swept: 'Swept fringe', shag: 'Messy layers', wavy: 'Soft waves', bob: 'Bob', hime: 'Straight bangs', long: 'Ponytail', sidepony: 'Side ponytail', braid: 'Braid', twin: 'Pigtails', bun: 'Top bun', curls: 'Curls', afro: 'Afro', bigafro: 'Huge afro', mohawk: 'Mohawk', none: 'Bald' };
+const HAIR_STYLES = { short: 'Neat', hero: 'Hero spikes', spiky: 'Spiky', swept: 'Swept fringe', shag: 'Messy layers', wavy: 'Soft waves', bob: 'Bob', hime: 'Straight bangs', long: 'Ponytail', sidepony: 'Side ponytail', braid: 'Braid', twin: 'Pigtails', bun: 'Top bun', curls: 'Curls', afro: 'Afro', bigafro: 'Huge afro', mohawk: 'Mohawk', flowing: 'Long flowing', spacebuns: 'Space buns', buzz: 'Buzz cut', slick: 'Slicked back', parted: 'Long parted', eraser: 'High top', crownbraid: 'Braided buns', highpony: 'High ponytail', none: 'Bald' };
 const HAIR_LENGTHS = { short: 'Short', chin: 'Chin', shoulder: 'Shoulder', long: 'Long', vlong: 'Very long' };
 const SKIN_TONES = {
   porcelain: ['Porcelain', '#ffe9dc'], peach: ['Peach', '#f9cfb0'], honey: ['Honey', '#e7b085'], tan: ['Tan', '#c98d5e'],
@@ -3273,8 +3273,9 @@ function hairMatsFor(col) {
 const HERO_HAIR = hairMatsFor('#8a4f2a'), hairMats = HERO_HAIR;
 const hairCache = new Map();
 function hairGroup(style, len = 'short', hairMats = HERO_HAIR) {
-  const key = `${style}|${len}|${hairMats.uid || 0}`;
-  if (hairCache.has(key)) return hairCache.get(key);
+  const key = `${style}|${len}|${hairMats.uid || 0}${ogLook ? '|og' : ''}`;
+  if (hairCache.has(key)) { const c = hairCache.get(key); tintHair(c, hairMats); return c; }
+  if (!ogLook) { const mg = modelHair(style, hairMats); if (mg) { hairCache.set(key, mg); return mg; } }
   const g = new THREE.Group();
   const add = (geo, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => {
     const m = new THREE.Mesh(geo); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.scale.set(sx, sy, sz);
@@ -3848,9 +3849,40 @@ function facePreview(L, part) {
 // with their hair drawn on top. Used in conversations and on your hero badge.
 const portraitCache = new Map();
 let portraitFaceCv = null;
+// v98: portraits are little renders of the sculpted head (the painted 2D ones below are kept for /og and while loading)
+let portraitRig = null;
+function portrait3D(L) {
+  if (ogLook || !faceLib()) return null;
+  if (!portraitRig) {
+    const sc = new THREE.Scene();
+    sc.add(new THREE.HemisphereLight('#fff6ea', '#6d5c78', 2.4));
+    const d = new THREE.DirectionalLight('#ffffff', 2.4); d.position.set(1.2, 2, 3); sc.add(d);
+    const cam = new THREE.PerspectiveCamera(22, 1, 0.1, 30);
+    portraitRig = { sc, cam, rt: new THREE.WebGLRenderTarget(256, 256, { samples: 4 }), buf: new Uint8Array(256 * 256 * 4) };
+  }
+  const { sc, cam, rt, buf } = portraitRig;
+  const fg = new THREE.Group();
+  if (!buildSculptHead({}, fg, L)) return null;
+  if (L.hair !== 'none') { const h = modelHair(L.hair, { std: { color: new THREE.Color(hairOf(L)).multiplyScalar(0.72) } }); if (h) { const c = h.clone(); c.userData = {}; fg.add(c); } }
+  if ((L.beard === 'full' || L.beard === 'wizard') && FACE.P.Hair_Beard) { const u = fg.getObjectByName('unitHead'), b = new THREE.Mesh(FACE.P.Hair_Beard.geometry, new THREE.MeshToonMaterial({ color: new THREE.Color(hairOf(L)).multiplyScalar(0.72 * 3), map: FACE.P.Hair_Beard.material.map })); u.add(b); }
+  fg.rotation.y = 0.32; sc.add(fg);
+  cam.position.set(HC.x, HC.y + 0.05, HC.z + 5.3); cam.lookAt(HC.x, HC.y - 0.06, HC.z);
+  const prevT = renderer.getRenderTarget(), prevC = renderer.getClearColor(new THREE.Color()), prevA = renderer.getClearAlpha();
+  renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(sc, cam);
+  renderer.readRenderTargetPixels(rt, 0, 0, 256, 256, buf);
+  renderer.setRenderTarget(prevT); renderer.setClearColor(prevC, prevA);
+  sc.remove(fg);
+  const cv = document.createElement('canvas'); cv.width = cv.height = 256;
+  const g = cv.getContext('2d'), id = g.createImageData(256, 256);
+  const lut = new Uint8Array(256); for (let i = 0; i < 256; i++) { const x = i / 255; lut[i] = Math.round(255 * (x <= 0.0031308 ? 12.92 * x : 1.055 * Math.pow(x, 1 / 2.4) - 0.055)); }
+  for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) { const i = ((255 - y) * 256 + x) * 4, o = (y * 256 + x) * 4; id.data[o] = lut[buf[i]]; id.data[o + 1] = lut[buf[i + 1]]; id.data[o + 2] = lut[buf[i + 2]]; id.data[o + 3] = buf[i + 3]; }
+  g.putImageData(id, 0, 0);
+  return cv.toDataURL();
+}
 function portrait(L) {
-  const key = [L.sex, L.skin, L.eyes, L.eyeStyle, L.mouth, L.mark, L.hair, L.hairLen, L.hairCol, L.beard, L.ears, L.hat, shadeKey(L)].join('|');
+  const key = [L.sex, L.skin, L.eyes, L.eyeStyle, L.mouth, L.mark, L.hair, L.hairLen, L.hairCol, L.beard, L.ears, L.hat, shadeKey(L), ogLook ? 'og' : ''].join('|');
   if (portraitCache.has(key)) return portraitCache.get(key);
+  { const p3 = portrait3D(L); if (p3) { portraitCache.set(key, p3); return p3; } }
   if (!portraitFaceCv) { portraitFaceCv = document.createElement('canvas'); portraitFaceCv.width = FW; portraitFaceCv.height = FH; }
   paintFace(portraitFaceCv.getContext('2d'), L, 'open');
   const cv = document.createElement('canvas'); cv.width = cv.height = 256;
@@ -3920,6 +3952,7 @@ function addBeard(fg, kind, c, rx, ry, rz, mats) {
     for (const sx of [-1, 1]) put(beardGeo, sx * 0.62, -0.45, 0.12, 0.3, 0.42, 0.42);
     if (kind === 'wizard') { put(goateeGeo, 0, -1.25, 0.62, 0.95, 0.9, 0.7, -0.35); put(goateeGeo, 0, -1.75, 0.82, 0.55, 0.6, 0.45, -0.5); }
   }
+  if (kind === 'wizardtip') { put(goateeGeo, 0, -1.25, 0.62, 0.95, 0.9, 0.7, -0.35); put(goateeGeo, 0, -1.75, 0.82, 0.55, 0.6, 0.45, -0.5); return; }
   if (kind === 'goatee') put(goateeGeo, 0, -0.98, 0.78, 0.36, 0.42, 0.3, -0.5);
   if (kind === 'stache' || kind === 'curly' || kind === 'full' || kind === 'wizard') {
     for (const sx of [-1, 1]) {
@@ -3927,6 +3960,196 @@ function addBeard(fg, kind, c, rx, ry, rz, mats) {
       if (kind === 'curly') put(beardGeo, sx * 0.47, -0.3, 0.84, 0.1, 0.1, 0.08);
     }
   }
+}
+// v98 (Callum: "faces need a lot of work, same with hair, find new models"): sculpted heads and modelled hairstyles.
+// Heads, eyes, brows, the big beard and four hairstyles: Quaternius Universal Base Characters (CC0, quaternius.com).
+// The other hairstyles: the Mozilla Hubs avatar kit (CC0, github.com/Hubs-Foundation/hubs-blender-files), fitted onto
+// the same heads. Everything sits in one "unit head" space (skull width 1, centred on the skull) in models/face.txt;
+// the textures are stored as light-neutral detail (0.5 = average), so any skin or hair colour tints them.
+let FACE = null;
+// unit head -> head-bone space: rounder and a bit wider than the real-life head, storybook style
+const FACE_POS = new THREE.Vector3(0, -0.08, 0.02), FACE_K = new THREE.Vector3(1.0, 0.86, 0.94), FACE_S = 1.02;
+let FACE_NECK = -0.98;
+// game hairstyle -> model in face.txt
+const HAIR_MODEL = {
+  short: 'Hair_SimpleParted', hero: 'hubs_spikey-1', spiky: 'hubs_fauxhawk-1', swept: 'hubs_parted-1', shag: 'hubs_mullet-1',
+  wavy: 'hubs_short-wave-1', bob: 'hubs_bob-1', hime: 'hubs_aLine-asym', long: 'hubs_pony-tail-1', sidepony: 'hubs_pony-tail-2',
+  braid: 'hubs_french-braids-double', twin: 'hubs_pigtails-1', bun: 'hubs_braided-bun', curls: 'hubs_taper-afro-2', afro: 'hubs_afro-1',
+  bigafro: 'hubs_afro-2', mohawk: 'hubs_mohawk-1', flowing: 'Hair_Long', spacebuns: 'Hair_Buns', buzz: 'Hair_Buzzed', slick: 'hubs_flat-top-1',
+  parted: 'hubs_parted-long-1', eraser: 'hubs_eraser-top-1', crownbraid: 'hubs_french-braid-buns', highpony: 'hubs_pony-tail-3',
+};
+// per-style nudges: [scale x, y, z, lift, forward, tilt]
+const HAIR_FIT = { shag: [0.93, 0.95, 0.93, -0.02, -0.02], twin: [0.97, 0.97, 0.9, 0, -0.02, -0.08], hime: [0.97, 0.98, 0.95], bob: [0.98, 0.98, 0.96] };
+function faceLib() {
+  if (FACE) return FACE;
+  if (!G.face) return null;
+  const P = {};
+  G.face.scene.traverse((o) => { if (o.isMesh) P[o.name] = o; });
+  FACE = { P, sex: {}, skinMats: new Map(), eyeMats: new Map(), hairMats: new Map() };
+  const v = new THREE.Vector3();
+  // storybook proportions for every part (heads, brows, eyes, hair, beard): a rounder, roomier cranium and a
+  // shorter jaw than the life-like sculpt
+  const T0 = window.__faceTune || {}, JAW = T0.JAW ?? 0.86, CR = T0.CR ?? 0.07, Y0 = -0.12;
+  const story = (geo) => {
+    const p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      let x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+      const up = THREE.MathUtils.clamp((y + 0.1) / 0.6, 0, 1), w = 1 + CR * up * up * (3 - 2 * up);
+      x *= w; z *= w; if (y > 0) y *= 1 + CR * 0.5;
+      if (y < Y0) y = Y0 + (y - Y0) * JAW;
+      p.setXYZ(i, x, y, z);
+    }
+    geo.computeBoundingSphere();
+  };
+  // soft normals on the low-poly hair (welded by position, so the light rolls round each clump instead of faceting)
+  const soften = (geo) => {
+    const p = geo.attributes.position, n = geo.attributes.normal, ix = geo.index ? geo.index.array : null, acc = new Map(), key = (i) => `${p.getX(i).toFixed(4)},${p.getY(i).toFixed(4)},${p.getZ(i).toFixed(4)}`;
+    const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), fn = new THREE.Vector3();
+    const tri = ix ? ix.length : p.count;
+    for (let t = 0; t < tri; t += 3) {
+      const i0 = ix ? ix[t] : t, i1 = ix ? ix[t + 1] : t + 1, i2 = ix ? ix[t + 2] : t + 2;
+      a.fromBufferAttribute(p, i0); b.fromBufferAttribute(p, i1); c.fromBufferAttribute(p, i2);
+      fn.subVectors(c, b).cross(a.clone().sub(b));
+      for (const i of [i0, i1, i2]) { const k = key(i); const s0 = acc.get(k) || acc.set(k, new THREE.Vector3()).get(k); s0.add(fn); }
+    }
+    for (let i = 0; i < p.count; i++) { const s0 = acc.get(key(i)); if (!s0 || s0.lengthSq() < 1e-12) continue; a.copy(s0).normalize(); b.fromBufferAttribute(n, i); if (a.dot(b) < 0) a.negate(); n.setXYZ(i, a.x, a.y, a.z); }
+    n.needsUpdate = true;
+  };
+  for (const [name, o] of Object.entries(P)) {
+    const pa = o.geometry.attributes.position;
+    if (!o.userData.orig) o.userData.orig = Float32Array.from(pa.array); else { pa.array.set(o.userData.orig); pa.needsUpdate = true; }
+    story(o.geometry);
+    if (/^hubs_/.test(name)) soften(o.geometry);
+  }
+  for (const s of ['M', 'F']) {
+    if (!P['head_' + s]) continue;
+    const head = P['head_' + s].geometry.clone(), eyes = P['eyes_' + s].geometry.clone();
+    { // keep just the top of the neck (the long neck flared out over the shoulders): the lower part is folded up
+      // onto a smooth line, higher at the nape, so the cut edge is a clean curve tucked into the collar
+      const p = head.attributes.position;
+      for (let i = 0; i < p.count; i++) { const cut = FACE_NECK + Math.min(0.5, Math.max(0, -p.getZ(i) - 0.1)) * (window.__faceTune?.NB ?? 0.5); const y = p.getY(i); if (y < (window.__faceTune?.NT ?? -0.6) + Math.min(0.4, Math.max(0, -p.getZ(i) - 0.15)) * (window.__faceTune?.NZ ?? 0.6)) { const x = p.getX(i), z = p.getZ(i) + 0.08, r = Math.hypot(x, z), rm = 0.25, k = r > rm ? rm / r : 1; p.setXYZ(i, x * k, Math.max(y, cut), z * k - 0.08); } }
+    }
+    const brow = (P[s === 'M' ? 'Eyebrows_Regular' : 'Eyebrows_Female'] || P.Eyebrows_Regular).geometry.clone();
+    const ep = eyes.attributes.position, bx = [new THREE.Box3(), new THREE.Box3()];
+    for (let i = 0; i < ep.count; i++) { v.fromBufferAttribute(ep, i); bx[v.x < 0 ? 0 : 1].expandByPoint(v); }
+    const ctr = bx.map((b) => b.getCenter(new THREE.Vector3())), r = bx[0].getSize(new THREE.Vector3()).y * 0.5;
+    // bigger storybook eyes: swell each socket (and the brow above it) around the eyeball
+    const T = window.__faceTune || {}, R = r * (T.R || 3), A = T.A ?? 0.8;
+    const swell = (geo) => {
+      const p = geo.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        v.fromBufferAttribute(p, i);
+        for (const c of ctr) { const d = v.distanceTo(c); if (d < R) { const w = A * Math.pow(1 - d / R, 1.4); v.sub(c); v.x *= 1 + w; v.y *= 1 + w * (T.Y ?? 2.2); v.z *= 1 + w * 0.8; v.add(c); } }
+        p.setXYZ(i, v.x, v.y, v.z);
+      }
+      geo.computeBoundingSphere();
+    };
+    swell(head); swell(brow); swell(eyes);
+    const eb = [new THREE.Box3(), new THREE.Box3()]; for (let i = 0; i < ep.count; i++) { v.fromBufferAttribute(ep, i); eb[v.x < 0 ? 0 : 1].expandByPoint(v); }
+    const ctr2 = eb.map((b) => b.getCenter(new THREE.Vector3())), esz = eb[0].getSize(new THREE.Vector3()).multiplyScalar(0.5);
+    { const p = brow.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + (T.BY ?? 0.025)); } // brows up a little: friendlier, less stern
+    FACE.sex[s] = { head, eyes, brow, ctr: ctr2, esz };
+  }
+  return FACE;
+}
+// one material per skin colour (the head texture is shared, the colour tints it)
+function faceSkinMats(skin, s) {
+  const key = skin + s;
+  if (FACE.skinMats.has(key)) return FACE.skinMats.get(key);
+  const col = new THREE.Color(skin).multiplyScalar(2.9); // the texture's average (0.5 in sRGB) is about 0.22 in linear light
+  const m = toon(col, { map: FACE.P['head_' + s].material.map });
+  for (const mat of [m.std, m.toon]) { mat.stencilWrite = true; mat.stencilRef = 1; mat.stencilFunc = THREE.AlwaysStencilFunc; mat.stencilZPass = THREE.ReplaceStencilOp; }
+  m.std.userData.keep = m.toon.userData.keep = true;
+  FACE.skinMats.set(key, m); return m;
+}
+// the eye texture with its brown iris repainted in the chosen colour
+function faceEyeMats(col) {
+  if (FACE.eyeMats.has(col)) return FACE.eyeMats.get(col);
+  const src = FACE.P.eyes_M.material.map.image, S = 256, c = document.createElement('canvas'); c.width = c.height = S;
+  const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(src, 0, 0, S, S);
+  const id = g.getImageData(0, 0, S, S), d = id.data, ec = new THREE.Color(col), rgb = [ec.r, ec.g, ec.b].map((x) => x * 255);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const dx = x / S - 0.497, dy = y / S - 0.5, rr = Math.sqrt(dx * dx + dy * dy);
+    if (rr > 0.108) { // everything round the iris is clean white (the stretched sockets show more of the eyeball than the old texture painted white)
+      const i = (y * S + x) * 4, k = rr > 0.2 ? 0.93 : 1 - Math.max(0, 0.13 - rr) * 0.25;
+      d[i] = 246 * k; d[i + 1] = 241 * k; d[i + 2] = 236 * k; continue;
+    }
+    const i = (y * S + x) * 4, l = (d[i] * 0.3 + d[i + 1] * 0.55 + d[i + 2] * 0.15) / 255;
+    if (l > 0.75) continue; // keep the glint
+    const k = Math.min(1.6, l / 0.3) * (rr > 0.095 ? 0.55 : 1); // darker rim round the iris
+    for (let j = 0; j < 3; j++) d[i + j] = Math.min(255, rgb[j] * k);
+  }
+  g.putImageData(id, 0, 0);
+  const t = new THREE.CanvasTexture(c); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace;
+  const m = toon('#ffffff', { map: t, emissive: '#4a4a4a', emissiveMap: t }); // a little self-lit so the whites stay bright under the brow
+  m.std.userData.keep = m.toon.userData.keep = true;
+  FACE.eyeMats.set(col, m); return m;
+}
+const lidGeo = new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI * 0.5);
+// Build the sculpted head into the face group. Returns false when face.txt isn't loaded (falls back to the old head).
+function buildSculptHead(a, fg, L) {
+  if (!faceLib()) return false;
+  const s = L.sex === 'f' || L.sex === 'female' ? 'F' : 'M';
+  const F = FACE.sex[s]; if (!F) return false;
+  const u = new THREE.Group(); u.name = 'unitHead';
+  u.position.set(HC.x + FACE_POS.x, HC.y + FACE_POS.y, HC.z + FACE_POS.z);
+  u.scale.copy(FACE_K).multiplyScalar(FACE_S * 2 * HR.x);
+  fg.add(u);
+  const skin = skinOf(L), sm = faceSkinMats(skin, s);
+  const head = new THREE.Mesh(F.head); registerMesh(head, sm); head.castShadow = true; head.userData.keepMat = true; head.userData.stencilled = true; head.userData.thinInk = true; u.add(head);
+  const eyes = new THREE.Mesh(F.eyes); registerMesh(eyes, faceEyeMats(eyeOf(L))); eyes.userData.keepMat = true; eyes.userData.hasInk = true; u.add(eyes);
+  const hc = new THREE.Color(hairOf(L)).multiplyScalar(0.5);
+  const bm = toon(`#${hc.getHexString()}`);
+  const brow = new THREE.Mesh(F.brow); registerMesh(brow, bm); brow.userData.hasInk = true; u.add(brow);
+  // eyelids: skin-coloured caps that close over the eyeballs to blink (and droop for sleepy or hurt faces)
+  const lm = toon(shade(skin, 0.74));
+  a.lids = F.ctr.map((c) => {
+    const lid = new THREE.Mesh(lidGeo); registerMesh(lid, lm); lid.position.copy(c); lid.scale.copy(F.esz).multiplyScalar(1.12); lid.visible = false; u.add(lid); return lid;
+  });
+  a.lidBase = window.__lidTest ?? (L.eyeStyle === 'sleepy' ? 0.42 : L.eyeStyle === 'sharp' ? 0.36 : 0);
+  setLids(a, a.lidBase);
+  a.sculpt = true; a.faceGroupUnit = u;
+  return true;
+}
+// 0 = wide open, 1 = shut
+function setLids(a, k) {
+  if (!a.lids) return;
+  for (const lid of a.lids) {
+    lid.visible = k > 0.02;
+    // the cap's pole points up when open and straight ahead when shut
+    lid.rotation.set(-1.0 + k * (Math.PI / 2 + 1.0), 0, 0); // the cap's edge sweeps down over the front of the eye
+  }
+}
+// a modelled hairstyle as a group in head-bone space, tinted with the hair colour of `mats`
+function modelHair(style, hairMats) {
+  const name = HAIR_MODEL[style];
+  if (!name || !faceLib() || !FACE.P[name]) return null;
+  const g = new THREE.Group(); g.name = 'hair';
+  const u = new THREE.Group();
+  u.position.set(HC.x + FACE_POS.x, HC.y + FACE_POS.y, HC.z + FACE_POS.z);
+  u.scale.copy(FACE_K).multiplyScalar(FACE_S * 2 * HR.x);
+  g.add(u);
+  const fit = HAIR_FIT[style]; if (fit) { u.scale.multiply(new THREE.Vector3(fit[0], fit[1], fit[2])); u.position.y += fit[3] || 0; u.position.z += fit[4] || 0; u.rotation.x = fit[5] || 0; }
+  const tint = [];
+  for (const nm of [name, name + '_band']) {
+    const src = FACE.P[nm]; if (!src) continue;
+    let m;
+    if (nm.endsWith('_band')) m = toon(src.material.color.clone());
+    else {
+      m = toon('#ffffff', { map: src.material.map, side: THREE.DoubleSide });
+      for (const mat of [m.std, m.toon]) { mat.stencilWrite = true; mat.stencilRef = 1; mat.stencilFunc = THREE.AlwaysStencilFunc; mat.stencilZPass = THREE.ReplaceStencilOp; }
+      tint.push(m);
+    }
+    const mesh = new THREE.Mesh(src.geometry); registerMesh(mesh, m); mesh.castShadow = true; u.add(mesh);
+  }
+  g.userData.tint = tint;
+  tintHair(g, hairMats);
+  return g;
+}
+function tintHair(g, hairMats) {
+  if (!g.userData.tint) return;
+  const c = hairMats.std.color.clone().multiplyScalar(3.0);
+  for (const m of g.userData.tint) { m.std.color.copy(c); m.toon.color.copy(c); }
 }
 // The code-built chibi head: a round head with a painted face, ears and facial hair.
 // Works for the hero and for every villager (a is any Actor, L a look).
@@ -3938,6 +4161,8 @@ function buildFace(a = player, L = S.look) {
   const fg = new THREE.Group(); a.faceGroup = fg; H.bone.add(fg);
   const box = H.box, c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3());
   const rx = sz.x * 0.5, ry = sz.y * 0.47, rz = sz.z * 0.5;
+  a.lids = null; a.sculpt = false; a.faceMats = null;
+  if (!ogLook && buildSculptHead(a, fg, L)) { sculptExtras(a, fg, L, c, rx, ry, rz); return; }
   const mats = toon('#e9e2de'); // v88.2: a touch darker so sunlight and bloom don't wash the face out
   mats.toon.onBeforeCompile = () => {};
   mats.std.map = faceTexture(L, 'open'); mats.toon.map = mats.std.map;
@@ -3975,8 +4200,61 @@ function buildFace(a = player, L = S.look) {
   markStencil(fg);
   addInk(fg);
 }
+// the wizard beard: the sculpted beard drawn down into a long tapering point below the chin
+let wizGeo = null;
+function wizBeardGeo() {
+  if (wizGeo && wizGeo.userData.src === FACE) return wizGeo;
+  const g = FACE.P.Hair_Beard.geometry.clone(), p = g.attributes.position;
+  let lo = 1e9; for (let i = 0; i < p.count; i++) lo = Math.min(lo, p.getY(i));
+  const top = lo + 0.28;
+  for (let i = 0; i < p.count; i++) {
+    const y = p.getY(i); if (y > top) continue;
+    const t = (top - y) / 0.28; // 0 at the jaw line, 1 at the old tip
+    p.setXYZ(i, p.getX(i) * (1 - 0.45 * t), top - (top - y) * (1 + 1.6 * t), p.getZ(i) + 0.1 * t * t);
+  }
+  g.computeBoundingSphere(); g.userData.src = FACE; wizGeo = g; return g;
+}
+// the bits that go round a sculpted head: elf ears, beards, the big cartoon nose, helmet lift, outlines
+function sculptExtras(a, fg, L, c, rx, ry, rz) {
+  const u = a.faceGroupUnit;
+  if (L.ears === 'elf') for (const sx of [-1, 1]) {
+    const e = new THREE.Mesh(earGeo); registerMesh(e, toon(skinOf(L))); e.castShadow = true;
+    e.position.set(sx * (rx + 0.04), c.y - ry * 0.05, c.z - rz * 0.12); e.rotation.set(-0.3, 0, -sx * 1.12); e.scale.set(0.8, 0.8, 0.5); e.visible = !L.hat; fg.add(e);
+  }
+  a.root.traverse((o) => {
+    if (o.name !== 'Knight_Helmet') return;
+    if (!o.userData.base) o.userData.base = { y: o.position.y, s: o.scale.x };
+    const hk = (HEAD_SIZES[L.head] ? HEAD_SIZES[L.head][1] : 1.17) / 1.4; o.position.y = o.userData.base.y + 0.17 * hk; o.scale.setScalar(o.userData.base.s * 1.13 * Math.max(0.8, hk));
+  });
+  const hc = new THREE.Color(hairOf(L)).multiplyScalar(0.72);
+  // the code-built beards were placed on the old round head; give them an egg the size of the sculpted skull instead
+  const k = FACE_S * 2 * HR.x;
+  c = new THREE.Vector3(HC.x + FACE_POS.x, HC.y + FACE_POS.y, HC.z + FACE_POS.z); rx = 0.5 * FACE_K.x * k; ry = 0.644 * FACE_K.y * k; rz = 0.61 * FACE_K.z * k;
+  if ((L.beard === 'full' || L.beard === 'wizard') && FACE.P.Hair_Beard) {
+    const bmat = toon(hc.clone().multiplyScalar(3.0), { map: FACE.P.Hair_Beard.material.map });
+    const b = new THREE.Mesh(L.beard === 'wizard' ? wizBeardGeo() : FACE.P.Hair_Beard.geometry); registerMesh(b, bmat); b.castShadow = true; u.add(b);
+  } else { if (L.beard === 'stache' || L.beard === 'curly') { c.y -= 0.03; c.z -= 0.08; } addBeard(fg, L.beard, c, rx, ry, rz, toon(`#${hc.getHexString()}`)); }
+  if (L.nose === 'big') {
+    const n = new THREE.Mesh(beardGeo); registerMesh(n, toon(`#${new THREE.Color(skinOf(L)).lerp(new THREE.Color('#e86a6a'), 0.3).getHexString()}`)); n.castShadow = true;
+    n.position.set(c.x, c.y - ry * 0.2, c.z + rz * 0.98); n.scale.set(rx * 0.3, ry * 0.25, rz * 0.28); fg.add(n);
+  }
+  a.headScale = HEAD_SIZES[L.head] ? HEAD_SIZES[L.head][1] : 1.17;
+  a.faceLook = L; a.faceState = 'open';
+  markStencil(fg);
+  addInk(fg);
+}
 // Blink every few seconds; wince for a moment when hurt; chatter while talking.
 function faceTick(a = player) {
+  if (a && a.lids) {
+    let k = a.lidBase || 0;
+    if (a.dead) k = 1;
+    else if (now < (a.hurtFace || 0)) k = 0.6;
+    else if (now < (a.emoteUntil || 0) && (a.emoteFace === 'happy' || a.emoteFace === 'blink')) k = 0.5;
+    else if (now < (a.blinkUntil || 0)) k = 1;
+    else if (now > (a.blinkAt || 0)) { a.blinkUntil = now + 0.14; a.blinkAt = now + 2.2 + Math.random() * 3.5; k = 1; }
+    if (k !== a.lidK) { a.lidK = k; setLids(a, k); }
+    return;
+  }
   if (!a || !a.faceMats) return;
   let st = 'open';
   if (a.dead || now < (a.hurtFace || 0)) st = 'hurt';
@@ -4005,12 +4283,18 @@ inkMat.onBeforeCompile = (sh) => {
     mvPosition.xyz += normalize(normalMatrix * inkN) * inkW * -mvPosition.z;
     gl_Position = projectionMatrix * mvPosition;`);
 };
+// v98: a finer line for the sculpted faces (the full-width one drew rings round nostrils and eyelids)
+const inkThinW = { get value() { return inkW.value * 0.45; } };
+const inkMatThin = new THREE.MeshBasicMaterial({ color: '#4a2a1c', side: THREE.BackSide, fog: false });
+inkMatThin.onBeforeCompile = (sh) => { inkMat.onBeforeCompile(sh); sh.uniforms.inkW = inkThinW; };
+inkMatThin.customProgramCacheKey = () => 'inkThin';
 function addInk(root) {
   const list = [];
   root.traverse((o) => { if (o.isMesh && o.visible && o.userData.mats && !o.userData.isSil && !o.userData.isInk && !o.userData.hasInk) list.push(o); });
   for (const o of list) {
     o.userData.hasInk = true;
-    const h = o.isSkinnedMesh ? new THREE.SkinnedMesh(o.geometry, inkMat) : new THREE.Mesh(o.geometry, inkMat);
+    const im = o.userData.thinInk ? inkMatThin : inkMat;
+    const h = o.isSkinnedMesh ? new THREE.SkinnedMesh(o.geometry, im) : new THREE.Mesh(o.geometry, im);
     h.userData.isInk = true; h.frustumCulled = !!o.isSkinnedMesh === false && o.frustumCulled; h.layers.set(1); h.castShadow = false; // v89: still outlines draw only when on screen (skinned ones can't be culled safely)
     o.add(h); if (o.isSkinnedMesh) h.bind(o.skeleton, o.bindMatrix);
   }
@@ -12626,7 +12910,7 @@ function makeGagronFriend() {
   npcs.push(gagronFriend);
 }
 
-window.__jq = { ogChars, get ogLook() { return ogLook; }, toggleFriends, friendAdd, toggleEmotes, doEmote, EMOTES, darkBladeModel, sbSet, sbSpec, get sbG() { return sbG; }, openPerkPick, openAlloc, perksDue, defBlock, magBlock, magDiv, perkOn, statEffect, gapIn, gapOut, dogMe, dogSet, get dogOn() { return dogOn; }, journalTier, petLv, bossFirstWin, SPELL_FX, adminHuman, humanSet, get humanOn() { return humanOn; }, helpedUp, dailyGift, masteryLv, reviveTick, affixFx, partySet, get streak() { return streak; }, get together() { return together; }, dragonAttack, dodgedFx, popLoot, toast, wolfSet, get wolfOn() { return wolfOn; }, set wolfOn(v) { wolfOn = v; }, mobNet, netHeroesTick, esNet, enemyAttackNet, hzNet, bfxNet, pickTarget, heroesNear, get hazards() { return hazards; }, get netDrive() { return netDrive; }, shrinkMe, showStoryIntro, hurtPlayer, koSitOut, wakeUp, showLook, removeThing, giveThing, COS, ITEMS, GEAR, parseGive, chargedAttack, parseAmount, hitPeers, shotHitsPeer, showKeysNote, castSpell, learnSpell, spellCd, SPELLS, goonSneeze, goonDrips, goonFlop, setSlotBox, showSlots, get slotBox() { return slotBox; }, get guide() { return guide; }, bossNet, safeSpot, get PVP_LVL() { return PVP_LVL; }, goldNode, wbInfo, wbTick, get wb() { return wb; }, WB_SPOTS, tradeOpen, tradeNet, offerKey, get trade() { return trade; }, adv(s) { for (let t = 0; t < s; t += 0.05) { for (let i = timers.length - 1; i >= 0; i--) { timers[i].t -= 0.05; if (timers[i].t <= 0) { const f = timers[i].f; timers.splice(i, 1); f(); } } bossFxTick(0.05); } }, get party() { return party; }, BOSS_AI, PHASE_SETUP, get gulped() { return gulped; }, wriggle, toggleBigMap, spawnEnemy, openPathChoice, choosePath, startLanternNight, get lanterns() { return lanterns; }, duelOffer, duelPrize, onNet, chatCommand, canFight, openUpgrade, openBoard, boardToday, queueLetter, makeGagronFriend, net, peerActors, runeTick, bossFx, renderer, scene, openMayor, darkOmen, netWorth, liberateTown, setGolden, goldenCaught, pompArrive, get goldenE() { return goldenE; }, spinWheel, dayTick, get bossIntro() { return bossIntro; }, bossSkip, startBossScene, sailTo, regions, closeSheet, renderHotbar, crew, setCrewMode, TOWNS, liberateTown, chests, openChest, stopRoulette, enemies, startBossIntro, closeDialog, advanceDialog, dash, attackPress, craft, CRAFTS, openCreator, closeCreator, creator, rebuildHero, setZoom: (z) => { zoom = zoomGoal = z; }, hurtEnemy, goThrough, get where() { return where; }, INTERIORS, equipGear, spendPoint, giveHeroXp, heroLvl, stat, maxHp, defDiv, openWeaponShop, openKing, jump, eat, eatBest, openShop, swing, swingTarget, hitNode, projectiles, timers, get S() { return S; }, get player() { return player; }, enemies, nodes, npcs, startTask, doAction, giveXp, save, openSheet, openDialog };
+window.__jq = { portrait, faceReset() { FACE = null; hairCache.clear(); }, FACE_POS, FACE_K, ogChars, get ogLook() { return ogLook; }, toggleFriends, friendAdd, toggleEmotes, doEmote, EMOTES, darkBladeModel, sbSet, sbSpec, get sbG() { return sbG; }, openPerkPick, openAlloc, perksDue, defBlock, magBlock, magDiv, perkOn, statEffect, gapIn, gapOut, dogMe, dogSet, get dogOn() { return dogOn; }, journalTier, petLv, bossFirstWin, SPELL_FX, adminHuman, humanSet, get humanOn() { return humanOn; }, helpedUp, dailyGift, masteryLv, reviveTick, affixFx, partySet, get streak() { return streak; }, get together() { return together; }, dragonAttack, dodgedFx, popLoot, toast, wolfSet, get wolfOn() { return wolfOn; }, set wolfOn(v) { wolfOn = v; }, mobNet, netHeroesTick, esNet, enemyAttackNet, hzNet, bfxNet, pickTarget, heroesNear, get hazards() { return hazards; }, get netDrive() { return netDrive; }, shrinkMe, showStoryIntro, hurtPlayer, koSitOut, wakeUp, showLook, removeThing, giveThing, COS, ITEMS, GEAR, parseGive, chargedAttack, parseAmount, hitPeers, shotHitsPeer, showKeysNote, castSpell, learnSpell, spellCd, SPELLS, goonSneeze, goonDrips, goonFlop, setSlotBox, showSlots, get slotBox() { return slotBox; }, get guide() { return guide; }, bossNet, safeSpot, get PVP_LVL() { return PVP_LVL; }, goldNode, wbInfo, wbTick, get wb() { return wb; }, WB_SPOTS, tradeOpen, tradeNet, offerKey, get trade() { return trade; }, adv(s) { for (let t = 0; t < s; t += 0.05) { for (let i = timers.length - 1; i >= 0; i--) { timers[i].t -= 0.05; if (timers[i].t <= 0) { const f = timers[i].f; timers.splice(i, 1); f(); } } bossFxTick(0.05); } }, get party() { return party; }, BOSS_AI, PHASE_SETUP, get gulped() { return gulped; }, wriggle, toggleBigMap, spawnEnemy, openPathChoice, choosePath, startLanternNight, get lanterns() { return lanterns; }, duelOffer, duelPrize, onNet, chatCommand, canFight, openUpgrade, openBoard, boardToday, queueLetter, makeGagronFriend, net, peerActors, runeTick, bossFx, renderer, scene, openMayor, darkOmen, netWorth, liberateTown, setGolden, goldenCaught, pompArrive, get goldenE() { return goldenE; }, spinWheel, dayTick, get bossIntro() { return bossIntro; }, bossSkip, startBossScene, sailTo, regions, closeSheet, renderHotbar, crew, setCrewMode, TOWNS, liberateTown, chests, openChest, stopRoulette, enemies, startBossIntro, closeDialog, advanceDialog, dash, attackPress, craft, CRAFTS, openCreator, closeCreator, creator, rebuildHero, setZoom: (z) => { zoom = zoomGoal = z; }, hurtEnemy, goThrough, get where() { return where; }, INTERIORS, equipGear, spendPoint, giveHeroXp, heroLvl, stat, maxHp, defDiv, openWeaponShop, openKing, jump, eat, eatBest, openShop, swing, swingTarget, hitNode, projectiles, timers, get S() { return S; }, get player() { return player; }, enemies, nodes, npcs, startTask, doAction, giveXp, save, openSheet, openDialog };
 window.addEventListener('error', (e) => { const m = $('loadmsg'); if (m) m.textContent = `Something went wrong: ${e.message}`; });
 main().catch((err) => {
   console.error(err);
