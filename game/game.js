@@ -4027,7 +4027,7 @@ function faceLib() {
     { // keep just the top of the neck (the long neck flared out over the shoulders): the lower part is folded up
       // onto a smooth line, higher at the nape, so the cut edge is a clean curve tucked into the collar
       const p = head.attributes.position;
-      for (let i = 0; i < p.count; i++) { const cut = FACE_NECK + Math.min(0.5, Math.max(0, -p.getZ(i) - 0.1)) * (window.__faceTune?.NB ?? 0.5); const y = p.getY(i); if (y < (window.__faceTune?.NT ?? -0.6)) { const x = p.getX(i), z = p.getZ(i) + 0.08, r = Math.hypot(x, z), rm = 0.25, k = r > rm ? rm / r : 1; p.setXYZ(i, x * k, Math.max(y, cut), z * k - 0.08); } }
+      for (let i = 0; i < p.count; i++) { const cut = FACE_NECK + Math.min(0.5, Math.max(0, -p.getZ(i) - 0.1)) * (window.__faceTune?.NB ?? 0.5); const y = p.getY(i); if (y < (window.__faceTune?.NT ?? -0.6) + Math.min(0.4, Math.max(0, -p.getZ(i) - 0.15)) * (window.__faceTune?.NZ ?? 0.6)) { const x = p.getX(i), z = p.getZ(i) + 0.08, r = Math.hypot(x, z), rm = 0.25, k = r > rm ? rm / r : 1; p.setXYZ(i, x * k, Math.max(y, cut), z * k - 0.08); } }
     }
     const brow = (P[s === 'M' ? 'Eyebrows_Regular' : 'Eyebrows_Female'] || P.Eyebrows_Regular).geometry.clone();
     const ep = eyes.attributes.position, bx = [new THREE.Box3(), new THREE.Box3()];
