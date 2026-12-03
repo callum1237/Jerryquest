@@ -281,8 +281,9 @@ function edgeBelt(L, tries, place2, nearPath, free, dens = 0.55) {
   for (let i = 0; i < tries * 1.8 * Math.max(1, R / 150); i++) { // v99: more trees round the bigger lands
     const a = rng() * Math.PI * 2, rr = R - 44 + rng() * 64, x = L.x + Math.cos(a) * rr, z = L.z + Math.sin(a) * rr;
     if (z - L.z > C - 6 && Math.abs(x - L.x) < 40) continue;
-    if (rng() > (rr < R - 14 ? dens * 0.3 : dens) || nearPath(x, z) || !free(x, z, 1.4)) continue;
-    if ([...Object.values(L.zones), ...Object.values(L.arenas || {}), ...(L.camps || [])].some((q) => Math.hypot(q.x - x, q.z - z) < q.r + 3)) continue;
+    // v100: more space between trees and a wider clearing round every region, arena and camp
+    if (rng() > (rr < R - 14 ? dens * 0.18 : dens * 0.85) || nearPath(x, z) || !free(x, z, 2.8)) continue;
+    if ([...Object.values(L.zones), ...Object.values(L.arenas || {}), ...(L.camps || [])].some((q) => Math.hypot(q.x - x, q.z - z) < q.r + 6)) continue;
     place2(x, z);
   }
 }
@@ -334,12 +335,12 @@ export function buildLands() {
   // trees: a belt of snowy pines round the edge, thick in Icicle Woods, a few lone ones in between
   edgeBelt(L, 420, (x, z) => pineAt(x, z, 4.2 + rng() * 1.6), nearPath, (x, z, p) => free(x, z, p) && arenas.every((A) => Math.hypot(A.x - x, A.z - z) > A.r + 3));
   const W = Z.woods;
-  for (let i = 0; i < 70; i++) {
+  for (let i = 0; i < 55; i++) { // v100: a roomier pine wood
     const a = rng() * Math.PI * 2, rr = 7 + rng() * (W.r + 4), x = W.x + Math.cos(a) * rr, z = W.z + Math.sin(a) * rr;
-    if (nearPath(x, z) || !free(x, z, 1.6)) continue;
+    if (nearPath(x, z) || !free(x, z, 3)) continue;
     pineAt(x, z, 3.8 + rng() * 1.8);
   }
-  for (let i = 0; i < 40; i++) { const [x, z] = rnd(20, R - 16); if (!open(x, z, 3, 5)) continue; pineAt(x, z, 4 + rng() * 1.2); }
+  for (let i = 0; i < 26; i++) { const [x, z] = rnd(20, R - 16); if (!open(x, z, 5, 6)) continue; pineAt(x, z, 4 + rng() * 1.2); }
   // v81: painted pines whose tips are frosted with snow (same spots and sizes as the old cone pines)
   { const ph = (() => { const b = new THREE.Box3().setFromObject(snowPine()); return b.max.y - b.min.y; })() * 1.4;
     const P = new THREE.Vector3(), lists = [[], []];
@@ -485,10 +486,10 @@ export function buildMarsh() {
   edgeBelt(L, 380, (x, z) => willowAt(x, z, 3.6 + rng() * 1.4), nearPath, (x, z, p) => free(x, z, p) && Object.values(Z).every((q) => Math.hypot(q.x - x, q.z - z) > q.r + 3), 0.5);
   for (let i = 0; i < 40; i++) {
     const a = Math.PI + (rng() - 0.5) * 2.4, rr = MH.r + 3 + rng() * 10, x = MH.x + Math.cos(a) * rr, z = MH.z + Math.sin(a) * rr;
-    if (nearPath(x, z) || !free(x, z, 1.8)) continue;
+    if (nearPath(x, z) || !free(x, z, 3)) continue;
     willowAt(x, z, 3.2 + rng() * 1.4);
   }
-  for (let i = 0; i < 36; i++) { const [x, z] = rnd(18, R - 16); if (!open(x, z, 3, 5)) continue; willowAt(x, z, 3.4 + rng()); }
+  for (let i = 0; i < 24; i++) { const [x, z] = rnd(18, R - 16); if (!open(x, z, 5, 6)) continue; willowAt(x, z, 3.4 + rng()); }
   instanced(willow(), wil);
   // reeds round the puddles and pools, a few toadstools in Mire Hollow, a couple of mossy rocks
   const ts = [], tsB = [], rocks = [];
@@ -639,7 +640,7 @@ export function buildSands() {
   for (let i = 0; i < 90; i++) {
     const a = rng() * Math.PI * 2, rr = 52 + rng() * 22, x = DX + Math.cos(a) * rr, z = DZ + Math.sin(a) * rr;
     if (z - DZ > 40 && Math.abs(x - DX) < 38) continue;
-    if (rng() > 0.45 || nearPath(x, z) || !free(x, z, 2)) continue;
+    if (rng() > 0.4 || nearPath(x, z) || !free(x, z, 3.2)) continue;
     palmAt(x, z, 1.5 + rng() * 0.6);
   }
   instanced(palm(), palms);
@@ -788,7 +789,7 @@ export function buildMagma() {
   // stalagmites, basalt columns, obsidian and ember crystals, well apart
   const tall = [], cols = [], obs = [], emb = [];
   edgeBelt(L, 300, (x, z) => { if (rng() < 0.5) { tall.push(M(x, 0, z, 3.2 + rng() * 2.4, rng() * 6)); colliders.push({ x, z, r: 1.1 }); } else { cols.push(M(x, 0, z, 2.6 + rng() * 1.6, rng() * 6)); colliders.push({ x, z, r: 1.1 }); } }, nearPath, free, 0.5);
-  for (let i = 0; i < 40 && tall.length < 160; i++) { const [x, z] = rnd(18, R - 14); if (!open(x, z, 4, 3)) continue; tall.push(M(x, 0, z, 2.4 + rng() * 1.4, rng() * 6)); colliders.push({ x, z, r: 0.9 }); }
+  for (let i = 0; i < 30 && tall.length < 160; i++) { const [x, z] = rnd(18, R - 14); if (!open(x, z, 6, 5)) continue; tall.push(M(x, 0, z, 2.4 + rng() * 1.4, rng() * 6)); colliders.push({ x, z, r: 0.9 }); }
   for (let i = 0; i < 30 && obs.length < 7; i++) { const [x, z] = rnd(16, R - 14); if (!open(x, z, 5, 3)) continue; obs.push(M(x, 0, z, 1.4 + rng() * 0.8, rng() * 6)); colliders.push({ x, z, r: 0.5 }); }
   for (let i = 0; i < 30 && emb.length < 6; i++) { const [x, z] = rnd(16, R - 14); if (!open(x, z, 5, 3)) continue; emb.push(M(x, 0, z, 1.2 + rng() * 0.6, rng() * 6)); colliders.push({ x, z, r: 0.5 }); }
   instanced(stalagmite(), tall); instanced(basalt(), cols); instanced(crystal('#3a2a4a'), obs);

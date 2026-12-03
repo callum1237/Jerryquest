@@ -5425,7 +5425,7 @@ function skeletonize(e, T) {
   }
 }
 function buildEnemies() {
-  for (const [k, dx, dz] of [['skel_warrior', -3, -4], ['skel_minion', -6, 3], ['skel_mage', 2, 6], ['skel_minion', 5, -1], ['skel_minion', -1, 9]]) spawnEnemy(k, CAMP.x + dx, CAMP.z + dz);
+  for (const [k, dx, dz] of [['skel_warrior', -3, -4], ['skel_minion', -6, 3], ['skel_mage', 2, 6], ['skel_minion', 5, -1], ['skel_minion', -1, 9]]) spawnEnemy(k, CAMP.x + dx * 1.4, CAMP.z + dz * 1.4); // v100: a roomier camp
   const ring = (Z, list, r) => list.forEach((k, i) => { const a = (i / list.length) * Math.PI * 2 + 0.4; spawnEnemy(k, Z.x + Math.cos(a) * r, Z.z + Math.sin(a) * r); });
   ring(ZONES.crags, ['skel_warrior', 'skel_minion', 'skel_warrior', 'skel_minion'], 34);
   ring(ZONES.glimmer, ['skel_mage', 'mint_slime', 'skel_mage', 'mint_slime', 'jelly_slime'], 35);
@@ -5439,8 +5439,8 @@ function buildEnemies() {
   spawnEnemy('boss_gagron', INTERIORS.cave.lair.x, INTERIORS.cave.lair.z);
   buildTownMonsters();
   const FZs = LANDS.frost.zones;
-  // v78: land packs spread out more (1.5x the old spacing) so they have room to roam
-  const fring = (Z, list, r) => list.forEach((k, i) => { const a = (i / list.length) * Math.PI * 2 + 0.7, rr = r * 1.5; spawnEnemy(k, Z.x + Math.cos(a) * rr, Z.z + Math.sin(a) * rr); });
+  // v78: land packs spread out more so they have room to roam (v100: 1.75x the old spacing, was 1.5x)
+  const fring = (Z, list, r) => list.forEach((k, i) => { const a = (i / list.length) * Math.PI * 2 + 0.7, rr = r * 1.75; spawnEnemy(k, Z.x + Math.cos(a) * rr, Z.z + Math.sin(a) * rr); });
   fring(FZs.woods, ['frost_minion', 'frost_warrior', 'frost_minion', 'frost_mage', 'frost_minion'], 11);
   fring(FZs.hills, ['frost_mage', 'frost_minion', 'frost_warrior', 'frost_minion'], 6);
   fring({ x: FZs.palace.x + 16, z: FZs.palace.z + 18 }, ['frost_warrior', 'frost_mage', 'frost_warrior'], 5);
@@ -5479,7 +5479,7 @@ function buildEnemies() {
   spawnEnemy('boss_pomp', DZs.workshop.x, DZs.workshop.z);
   spawnEnemy('boss_colossus', DZs.colossus.x, DZs.colossus.z - 2);
   // v76: the bigger maps' outskirts have their own roaming packs (they come out Fierce, being so far from home)
-  const pack = (land, x, z, list) => { const [px, pz] = land ? landPt(LANDS[land], x, z) : [x, z]; fring({ x: px, z: pz }, list, 5); };
+  const pack = (land, x, z, list) => { const [px, pz] = land ? landPt(LANDS[land], x, z) : [x, z]; fring({ x: px, z: pz }, list, 6.5); };
   pack(null, 120, -130, ['skel_warrior', 'skel_mage', 'skel_minion', 'skel_warrior']);
   pack(null, -176, -20, ['skel_warrior', 'skel_minion', 'skel_warrior']);
   pack(null, 135, 122, ['honey_slime', 'mint_slime', 'jelly_slime', 'honey_slime']);
@@ -5512,7 +5512,7 @@ function buildWildMobs() {
     const Z = zoneOf(k); if (!Z) continue;
     packs.forEach((list, i) => {
       const a = (i / packs.length) * Math.PI * 2 + 0.6, rr = Z.r * 0.48, cx = Z.x + Math.cos(a) * rr, cz = Z.z + Math.sin(a) * rr;
-      list.forEach((t, j) => { const b = (j / list.length) * Math.PI * 2; spawnEnemy(t, cx + Math.cos(b) * 4, cz + Math.sin(b) * 4); });
+      list.forEach((t, j) => { const b = (j / list.length) * Math.PI * 2; spawnEnemy(t, cx + Math.cos(b) * 6, cz + Math.sin(b) * 6); }); // v100: wider camps (was 4)
     });
   }
   // a few roaming packs out in the open country of the new outer ring
@@ -5520,7 +5520,7 @@ function buildWildMobs() {
     ['frost', -60, -165, ['frost_wolf', 'frost_wolf', 'frost_wolf']], ['frost', 100, -130, ['ice_wraith', 'yeti']], ['marsh', 95, -135, ['drowned', 'choir_ghost', 'drowned']], ['marsh', -100, -130, ['bog_troll', 'rot_shroom']],
     ['sands', -60, -140, ['tomb_mummy', 'sand_demon']], ['sands', 70, -135, ['dune_stalker', 'tomb_wight']], ['magma', 80, -100, ['magma_imp', 'magma_imp', 'cinder_fiend']]]) {
     const cx = (land ? LANDS[land].x : 0) + dx, cz = (land ? LANDS[land].z : 0) + dz;
-    list.forEach((t, j) => { const b = (j / list.length) * Math.PI * 2; spawnEnemy(t, cx + Math.cos(b) * 4.5, cz + Math.sin(b) * 4.5); });
+    list.forEach((t, j) => { const b = (j / list.length) * Math.PI * 2; spawnEnemy(t, cx + Math.cos(b) * 6.5, cz + Math.sin(b) * 6.5); });
   }
 }
 
@@ -11275,7 +11275,7 @@ const remoteMayor = (id) => { const r = net.on && net.towns.get(id); return r &&
 function buildTownMonsters() {
   for (const T of TOWNS) {
     const mix = TOWN_MIX[T.stars];
-    mix.forEach((k, i) => { const a = (i / mix.length) * Math.PI * 2 + 0.3, r = 4.5 + (i % 2) * 2.5; spawnEnemy(`${T.id}_${k}`, T.x + Math.cos(a) * r, T.z + Math.sin(a) * r); });
+    mix.forEach((k, i) => { const a = (i / mix.length) * Math.PI * 2 + 0.3, r = 5.5 + (i % 2) * 3.5; /* v100: town gangs spread out a bit */ spawnEnemy(`${T.id}_${k}`, T.x + Math.cos(a) * r, T.z + Math.sin(a) * r); });
     spawnEnemy(`${T.id}_boss`, T.x + 2.6, T.z + 1.2);
   }
 }

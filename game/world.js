@@ -446,13 +446,13 @@ export function buildWorld(library) {
     rounds['ABC'[Math.floor(rng() * 3)]].push(M(x, 0, z, S_NATURE * (big ? 1.15 : 0.95) * (0.85 + rng() * 0.35), rng() * 6));
     colliders.push({ x, z, r: big ? 1.35 : 1.0 });
   };
-  for (let i = 0; i < 3100; i++) { // v99: more trees for the bigger valley (was 2100)
+  for (let i = 0; i < 2500; i++) { // v100: fewer, better-spaced trees (v99 had 3100)
     const a = rng() * Math.PI * 2, rr = 56 + rng() * (WORLD_R - 44);
     const x = Math.cos(a) * rr, z = Math.sin(a) * rr;
     if (blocked(x, z) || (Math.abs(x) < 4 && z > 0 && z < 40) || Math.hypot(x - 4, z + 48) < 14 || Math.hypot(x - 4, z + 66) < 22 || Math.hypot(x - 62, z + 63) < 13 || (Math.abs(x - 2) < 5 && z < 0 && z > -50)) continue;
-    if (nearRoad(x, z, 6) || inZone(x, z, 2) || !isFree(x, z, 2)) continue;
+    if (nearRoad(x, z, 8) || inZone(x, z, 5) || !isFree(x, z, 3.6)) continue;
     // a belt round the valley, thinner woods further out, open glades between
-    const belt = rr < 72 ? 0.75 : 0.3 + 0.3 * Math.sin(x * 0.05) * Math.cos(z * 0.04);
+    const belt = rr < 72 ? 0.5 : 0.16 + 0.34 * Math.sin(x * 0.05) * Math.cos(z * 0.04); // v100: open glades between woods
     if (rng() > belt) continue;
     treeAt(x, z, rr > 52);
   }
@@ -638,10 +638,10 @@ export function buildMeadow() {
     for (let k = 0; k < 2; k++) { const x = cx + (nr() - 0.5) * 2.4, z = cz + (nr() - 0.5) * 2.4; if (ok(x, z)) put(kind, x, z, 0.8 + nr() * 0.5); }
   }
   // bushes, ferns and toadstools along the edge of the woods
-  for (let i = 0; i < 340; i++) {
+  for (let i = 0; i < 230; i++) { // v100: fewer bushes (was 340)
     const a = nr() * Math.PI * 2, rr = 44 + nr() * (WORLD_R - 46), x = Math.cos(a) * rr, z = Math.sin(a) * rr;
     const zn = zoneAt(x, z); if (zn === 'hollow' || zn === 'crags') continue;
-    const r = nr(); if (!ok(x, z, r < 0.4 ? 1.2 : 0.5)) continue;
+    const r = nr(); if (!ok(x, z, r < 0.4 ? 2.2 : 1.2)) continue;
     put(r < 0.25 ? 'bush' : r < 0.4 ? 'bushF' : r < 0.6 ? 'bigFern' : r < 0.78 ? 'plant' : 'shroom', x, z, 0.8 + nr() * 0.5);
   }
   // pebbles along the roads
@@ -696,7 +696,7 @@ function buildCampfire(x, z) {
 // A town: a sandy square, a ring of houses facing it, a big flag in the middle and fences round the edge.
 // While monsters hold it there are tents, junk and a red flag. Freeing it swaps in the blue flag.
 function buildTown(T) {
-  const sq = new THREE.Mesh(new THREE.CircleGeometry(7.5, 40));
+  const sq = new THREE.Mesh(new THREE.CircleGeometry(8.5, 40));
   sq.rotation.x = -Math.PI / 2; sq.position.set(T.x, 0.035, T.z); sq.receiveShadow = true;
   registerMesh(sq, toon('#e9c98f', { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   scene.add(sq);
@@ -707,7 +707,7 @@ function buildTown(T) {
     // leave the side facing the village open as the way in
     const toVillage = townFacing(T); let gap = a - toVillage; gap = Math.atan2(Math.sin(gap), Math.cos(gap));
     if (Math.abs(gap) < 0.5) continue;
-    const x = T.x + Math.cos(a) * 11.5, z = T.z + Math.sin(a) * 11.5;
+    const x = T.x + Math.cos(a) * 13.5, z = T.z + Math.sin(a) * 13.5; // v100: houses stand further apart (was 11.5)
     place(houses[(i + T.stars) % houses.length], x, z, S_BUILD, Math.atan2(T.x - x, T.z - z));
   }
   T.flagRed = place('flag_red', T.x, T.z, S_PROP * 2.4, 0, { shrink: 0.25 });
@@ -716,7 +716,7 @@ function buildTown(T) {
   // the monsters' mess: tents, crates, barrels and bones
   T.junk = [];
   const junk = [['tent', 5.5, 0.8, S_PROP + 1], ['tent', -5, 2.2, S_PROP + 1], ['crate_A_big', 3, 4.5, S_PROP], ['barrel', -3.2, -4.6, S_PROP], ['barrel', -2.2, -5.4, S_PROP], ['crate_B_small', 4.4, -3.8, S_PROP], ['resource_stone', 1.6, 5.6, S_PROP]];
-  for (const [nm, dx, dz, sc] of junk) { const o = nm === 'tent' ? tentAt(T.x + dx, T.z + dz, rng() * 6, '#7a3a8a') : place(nm, T.x + dx, T.z + dz, sc, rng() * 6, { shrink: 0.6 }); if (o) T.junk.push(o); }
+  for (const [nm, dx0, dz0, sc] of junk) { const dx = dx0 * 1.25, dz = dz0 * 1.25; const o = nm === 'tent' ? tentAt(T.x + dx, T.z + dz, rng() * 6, '#7a3a8a') : place(nm, T.x + dx, T.z + dz, sc, rng() * 6, { shrink: 0.6 }); if (o) T.junk.push(o); }
   // a few homely things that appear once the town is free
   T.homely = [];
   const homely = [['bucket_water', 2.2, -2.4], ['sack', -4.6, 3.4], ['sack', -4, 4.2], ['wheelbarrow', 5.2, 3.6], ['resource_lumber', -6.2, -2]];
