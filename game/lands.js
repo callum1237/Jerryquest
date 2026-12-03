@@ -131,7 +131,7 @@ LANDS.clouds = {
 {
   const CL = LANDS.clouds, Z = CL.zones, I = (x, z, r, name) => ({ x: CX + x, z: CZ + z, r, name });
   // the islands: Windmere Dock, the two town islands, the Sky Plaza in the middle, then the five far islands
-  CL.isles = [I(0, 30, 26), I(-76, 34, 19), I(76, 34, 19), I(0, -34, 22, 'Sky Plaza'),
+  CL.isles = [I(0, 30, 26), I(-86, 34, 26), I(86, 34, 26), I(0, -34, 22, 'Sky Plaza'),
     { ...Z.bridges, r: 31 }, { ...Z.garden, r: 31 }, { ...Z.spire, r: 31 }, { ...Z.hall, r: 31 }, { ...Z.keep, r: 34 }].map(({ x, z, r, name }) => ({ x, z, r, name }));
   // each bridge runs from just inside one island's edge to just inside the next one's
   const link = (a, b) => { const A = CL.isles[a], B = CL.isles[b], dx = B.x - A.x, dz = B.z - A.z, d = Math.hypot(dx, dz), ux = dx / d, uz = dz / d;

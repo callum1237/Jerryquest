@@ -11575,6 +11575,16 @@ const TOWN_MIX = {
   2: ['skel_warrior', 'skel_mage', 'skel_minion', 'skel_warrior', 'skel_mage', 'skel_minion'],
   3: ['skel_warrior', 'skel_warrior', 'skel_mage', 'skel_mage', 'skel_warrior', 'skel_minion', 'skel_mage'],
 };
+// v102: market stall keepers for the freed towns (each town picks three)
+const STALL_FOLK = [
+  { name: 'Hattie the Greengrocer', model: 'heroine', tint: '#9ad84a', look: { sex: 'f', skin: 'peach', eyes: 'green', eyeStyle: 'happy', mouth: 'grin', hair: 'bun', hairCol: 'ginger', mark: 'freckles' }, lines: ['Fresh apples! Crunchy pears! Turnips shaped like famous knights!', 'Business is booming now the monsters are gone. They never paid for anything.'] },
+  { name: 'Bartholomew Buns', model: 'barbarian', tint: '#f0b83a', look: { skin: 'tan', eyes: 'brown', eyeStyle: 'sleepy', mouth: 'smile', hair: 'none', beard: 'full', hairCol: 'chestnut', head: 'chibi' }, lines: ['Buns! Hot buns! Cold buns! Buns of medium temperature!', 'A goblin once tried to buy a bun with a pebble. I took it. It was a nice pebble.'] },
+  { name: 'Madame Trinket', model: 'mage', tint: '#c88aff', look: { sex: 'f', skin: 'bronze', eyes: 'gold', eyeStyle: 'round', mouth: 'cat', hair: 'curls', hairLen: 'shoulder', hairCol: 'black' }, lines: ['Charms, trinkets and curiosities! Only slightly haunted.', 'Every hero needs a lucky charm. This one is lucky for me, because you will buy it.'] },
+  { name: 'Fenn the Fishmonger', model: 'knight', tint: '#4a8ad8', look: { skin: 'porcelain', eyes: 'sky', eyeStyle: 'happy', mouth: 'grin', hair: 'short', hairCol: 'blonde', beard: 'stache' }, lines: ['Fish! Caught this morning! Or this week. Definitely this month.', 'Do not ask what is in the mystery fish pie. Nobody knows. Not even the fish.'] },
+  { name: 'Granny Wool', model: 'mage', tint: '#e8a0b8', look: { sex: 'f', skin: 'tan', eyes: 'grey', eyeStyle: 'sleepy', mouth: 'smile', hair: 'bun', hairCol: 'snow' }, lines: ['Scarves! Mittens! A jumper with a dragon on it, for the brave.', 'I knitted a hat for the town tyrant once. He ate it. Rude.'] },
+  { name: 'Pip the Potter', model: 'heroine', tint: '#d88a5a', look: { sex: 'f', skin: 'honey', eyes: 'brown', eyeStyle: 'sharp', mouth: 'grin', hair: 'twin', hairLen: 'shoulder', hairCol: 'chestnut' }, lines: ['Pots, jugs and bowls! Only a few have cracks, and they are artistic cracks.', 'Smash a pot and you buy it. Smash a monster and the town buys YOU a pie.'] },
+  { name: 'Old Tom Tinker', model: 'barbarian', tint: '#a8a8b8', look: { skin: 'ebony', eyes: 'grey', eyeStyle: 'sleepy', mouth: 'calm', hair: 'none', beard: 'long', hairCol: 'snow' }, lines: ['Pots mended, knives sharpened, kettles un-dented!', 'Back in my day the monsters at least said please before taking over a town.'] },
+];
 const TOWN_FOLK = {
   thornbury: [{ name: 'Tuppence', model: 'barbarian', look: { skin: 'tan', eyes: 'brown', eyeStyle: 'happy', mouth: 'grin', hair: 'none', beard: 'curly', hairCol: 'snow', head: 'chibi' }, tint: '#ffd9a8' },
     { name: 'Clover', model: 'heroine', look: { sex: 'f', skin: 'peach', eyes: 'green', eyeStyle: 'round', mouth: 'smile', hair: 'twin', hairLen: 'shoulder', hairCol: 'ginger', mark: 'freckles' }, tint: '#c8f0a0' }],
@@ -11651,7 +11661,7 @@ function buildTownMonsters() {
   for (const T of TOWNS) {
     const mix = TOWN_MIX[T.stars];
     mix.forEach((k, i) => { const a = (i / mix.length) * Math.PI * 2 + 0.3, r = 5.5 + (i % 2) * 3.5; /* v100: town gangs spread out a bit */ spawnEnemy(`${T.id}_${k}`, T.x + Math.cos(a) * r, T.z + Math.sin(a) * r); });
-    spawnEnemy(`${T.id}_boss`, T.x + 2.6, T.z + 1.2);
+    spawnEnemy(`${T.id}_boss`, T.x + 4.6, T.z + 1.6);
   }
 }
 // after loading a save: towns you already freed stay free
@@ -11690,6 +11700,13 @@ function liberateTown(T, quiet = false, remote = false) {
         lines: [`Thank you, Mayor! ${T.name} is ours again!`, `We pay our taxes into your bank every game week. Talk to the town clerk to spend them on the town!`, `The monsters left an awful mess. And they never once wiped their feet.`] });
     });
     T.folk[0].name = `${T.folk[0].name}, town clerk`;
+    // v102: stall keepers stand behind the market stalls round the square once the town is free again
+    const f0 = townFacing(T), seed = Math.abs(Math.round(T.x * 3 + T.z * 7));
+    [1, 0.75, 1.25].forEach((k, i) => {
+      const n = (seed + i * 5) % STALL_FOLK.length, P = STALL_FOLK[n], a = f0 + Math.PI * k + (k === 1 ? 0.55 : 0), r = 9.2;
+      T.folk.push(makeNpc({ id: `${T.id}_stall${i}`, name: P.name, model: P.model, x: T.x + Math.cos(a) * r, z: T.z + Math.sin(a) * r, hide: [], tint: P.tint, look: P.look, lines: P.lines }));
+      T.folk[T.folk.length - 1].actor.face(T.x, T.z);
+    });
   }
   applyTownLooks(T);
   if (quiet) return;
@@ -13157,7 +13174,7 @@ function signTexture(T) {
   return c;
 }
 function buildTownSign(T) {
-  const a0 = townFacing(T), x = T.x + Math.cos(a0) * 9.5, z = T.z + Math.sin(a0) * 9.5;
+  const a0 = townFacing(T), side = a0 + Math.PI / 2, x = T.x + Math.cos(a0) * (T.r - 1) + Math.cos(side) * 4.4, z = T.z + Math.sin(a0) * (T.r - 1) + Math.sin(side) * 4.4; // v102: at the town gate, beside the main street
   const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = Math.atan2(Math.cos(a0), Math.sin(a0));
   const wood = toon('#7a4a26');
   for (const sx of [-1.25, 1.25]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 2.6, 8)); p.position.set(sx, 1.3, 0); registerMesh(p, wood); p.castShadow = true; g.add(p); }
