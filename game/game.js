@@ -5,7 +5,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import * as ENG from './engine.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { terrainH, buildWorld, buildFlowers, buildMeadow, place, tentAt, S_PROP, S_BUILD, colliders, clouds, dynamic, LAKE, CAMP, MINE, S_NATURE, blocked, isFree, ZONES, WORLD_R, VS, TOWNS, ROADS, townFacing, VALLEY_ARENAS } from './world.js';
-import { LANDS, landPt, VALLEY_DOCK, buildLands, buildWilds, makeSnow, makeEmbers, MAGMA_FX, landRoads, coastOf, SANDS_FX, palmNode, roundNode } from './lands.js';
+import { LANDS, landPt, VALLEY_DOCK, buildLands, buildWilds, makeSnow, makeEmbers, MAGMA_FX, landRoads, coastOf, SANDS_FX, palmNode, roundNode, cloudWalk } from './lands.js';
 import { ICONS } from './icons.js';
 import { HUMAN_ALIAS, HUMAN_LOOPS, makeHumanHair } from './human.js';
 import { EMOTE_MOVES, EMOTE_STOCK, buildEmoteClips } from './emotes.js';
@@ -242,6 +242,9 @@ const SELL = { treasure_map: 150, magma_shard: 220, obsidian_skull: 1200, dragon
 // v99 trophies from the wild regions' monsters: worth selling, and a reason to hunt out on the edges of the map
 Object.assign(ITEMS, { grave_charm: 'Grave charm', ghost_wisp: 'Ghost wisp in a jar', troll_tusk: 'Troll tusk', wolf_pelt: 'Wolf pelt', glow_cap: 'Glowing cap', imp_horn: 'Demon horn', yeti_fur: 'Yeti fur', stalker_eye: 'Stalker eye' });
 Object.assign(SELL, { grave_charm: 45, ghost_wisp: 60, troll_tusk: 70, wolf_pelt: 40, glow_cap: 45, imp_horn: 80, yeti_fur: 90, stalker_eye: 120 });
+// v101 Chapter 5 (the Castle in the Clouds): a trophy from its monsters, and one from each of its three bosses
+Object.assign(ITEMS, { sky_shard: 'Sky shard', storm_feather: "Zephyra's storm feather", giant_button: "Harold's giant button", steward_key: "The Steward's golden key" });
+Object.assign(SELL, { sky_shard: 160, storm_feather: 1800, giant_button: 2000, steward_key: 2600 });
 const NODES = {
   tree: { skill: 'woodcutting', req: 1, xp: 25, item: 'logs', name: 'Tree', verb: 'Chop', doing: 'Chopping', deplete: 0.3, respawn: 14 },
   oak: { skill: 'woodcutting', req: 5, xp: 40, item: 'oak_logs', name: 'Oak tree', verb: 'Chop', doing: 'Chopping', deplete: 0.22, respawn: 20 },
@@ -2722,8 +2725,8 @@ ITEMS.royal_jelly = 'Royal jelly'; SELL.royal_jelly = 400;
 ITEMS.golden_acorn = 'Golden acorn'; SELL.golden_acorn = 250;
 let wb = null, wbSlot = -1, wbWarned = -1, wbDmg = 0, wbAt = 0, wbRemote = false;
 const wbInfo = (t = Date.now()) => { const slot = Math.floor(t / WB_EVERY), into = t - slot * WB_EVERY; return { slot, spot: WB_SPOTS[slot % WB_SPOTS.length], live: into < WB_LIVE, left: WB_LIVE - into, next: (slot + 1) * WB_EVERY - t }; };
-const landName = (w) => (w === 'out' ? 'the Valley' : w === 'frost' ? 'Frostwhisker Peaks' : w === 'marsh' ? 'Gobbler Marsh' : w === 'magma' ? 'Magma Caverns' : 'Brassbolt Sands');
-const landOpen = (w) => w === 'out' || where === w || (LANDS[w] && LANDS[w].optional) || Object.keys(QUESTS).some((k) => QUESTS[k].land === w && S.quests[k] && S.quests[k].state !== 'todo');
+const landName = (w) => (w === 'out' ? 'the Valley' : w === 'frost' ? 'Frostwhisker Peaks' : w === 'marsh' ? 'Gobbler Marsh' : w === 'magma' ? 'Magma Caverns' : w === 'clouds' ? 'the Castle in the Clouds' : 'Brassbolt Sands');
+const landOpen = (w) => w === 'out' || where === w || (LANDS[w] && LANDS[w].optional) || (w === 'clouds' && beaten('boss_colossus')) || Object.keys(QUESTS).some((k) => QUESTS[k].land === w && S.quests[k] && S.quests[k].state !== 'todo');
 const WB_ON = false; // Callum asked to take the golden jelly world boss out
 function wbTick() {
   if (!WB_ON || !player || now < wbAt) return;
@@ -5186,6 +5189,17 @@ function buildNpcs() {
     { id: 'cinder', name: 'Old Cinder', model: 'mage', x: LANDS.magma.village.x - 6, z: LANDS.magma.village.z + 5, hide: [], tint: '#c86a4a', inside: 'magma',
       look: { skin: 'tan', eyes: 'red', eyeStyle: 'sleepy', mouth: 'calm', hair: 'none', beard: 'long', hairCol: 'snow', hat: true },
       lines: ['These caverns are not on any quest map, hero. Folk only come here to get rich... or get roasted.', 'The skeletons here burn forever. Their bones are hot enough to cook an egg on. Do not ask how I know.', 'Dragons nest in the Roost to the north-west. The really old ones sleep in the Molten Heart. Level 40 and up. Do not poke them.', 'Mind the lava pools. They will not kill you on the spot, but they will make you dance.'] },
+    // v101 Chapter 5: Windmere Dock on the cloud islands. Skykeeper Wren is the land's story-giver.
+    { id: 'captain6', name: 'Captain Barnaby Gale', model: 'barbarian', x: LANDS.clouds.captain.x, z: LANDS.clouds.captain.z, hide: [], tint: '#5a8ad8', sail: 'out', inside: 'clouds',
+      look: { skin: 'tan', eyes: 'blue', eyeStyle: 'happy', mouth: 'grin', hair: 'short', beard: 'full', hairCol: 'ginger' } },
+    { id: 'skykeeper', name: 'Skykeeper Wren', model: 'mage', x: LANDS.clouds.elder.x, z: LANDS.clouds.elder.z, hide: [], tint: '#b8c8ff', inside: 'clouds',
+      look: { sex: 'f', skin: 'porcelain', eyes: 'sky', eyeStyle: 'round', mouth: 'smile', hair: 'hime', hairLen: 'long', hairCol: 'snow' },
+      lines: ['Welcome to Windmere Dock, the last safe harbour in the sky. Mind the edges. It is a very long way down.', 'The Sky Keep floats at the far north end of the islands. Its Steward has not opened the gates in a hundred years.', 'A pale giant came up the clouds not long ago, carrying half of something that glowed. He has made himself at home in the old Sky Hall.', 'The gargoyles in the garden are statues. Mostly. Do not turn your back on them.'] },
+    { id: 'trader_clouds', name: 'Nimbus the Trader', model: 'barbarian', x: LANDS.clouds.village.x + 6, z: LANDS.clouds.village.z - 6, hide: [], shop: 'food', tint: '#c8d8ff', inside: 'clouds',
+      look: { skin: 'peach', eyes: 'sky', eyeStyle: 'happy', mouth: 'grin', hair: 'curls', hairCol: 'snow', beard: 'stache' } },
+    { id: 'kite_kid', name: 'Kip Kitestring', model: 'heroine', x: LANDS.clouds.village.x + 7, z: LANDS.clouds.village.z + 6, hide: [], tint: '#ffb8d8', inside: 'clouds',
+      look: { sex: 'f', skin: 'tan', eyes: 'brown', eyeStyle: 'round', mouth: 'grin', hair: 'twin', hairLen: 'shoulder', hairCol: 'pink', mark: 'freckles' },
+      lines: ['I dropped my kite off the edge once. It is still falling, I think.', 'The harpies on the Storm Spire steal anything shiny. Even spoons!', 'Grown-ups say the bridges are safe. Grown-ups also say carrots help you see in the dark.'] },
     { id: 'tinkerwell', name: 'Professor Tinkerwell', model: 'mage', x: LANDS.sands.elder.x, z: LANDS.sands.elder.z, hide: [], tint: '#d8a850', inside: 'sands',
       look: { skin: 'bronze', eyes: 'sky', eyeStyle: 'round', mouth: 'grin', hair: 'none', beard: 'long', hairCol: 'snow', head: 'chibi' } },
     { id: 'gizmo', name: 'Gizmo the Gearsmith', model: 'heroine', x: LANDS.sands.village.x - 7, z: LANDS.sands.village.z + 6, hide: [], shop: 'sands', tint: '#e0a050', inside: 'sands',
@@ -5422,6 +5436,22 @@ Object.assign(MON_LV, {
   tomb_mummy: 86, tomb_wight: 88, sand_demon: 90, dune_stalker: 92,
   magma_imp: 114, cinder_fiend: 120,
 });
+// v101 Chapter 5: the Castle in the Clouds. Gargoyles sit as still as statues until you walk past; storm harpies
+// call down lightning; empty suits of armour march about on their own; wisps of cloud wail at you.
+Object.assign(ENEMY_TYPES, {
+  cloud_wisp: wildBase('ghost', { name: 'Cloud Wisp', scale: 1.4, tintAll: '#f4f8ff', move: 'wail', ranged: true, fly: 0.7, inside: 'clouds', shape: SHAPE_GHOST, coins: [170, 270], trophy: 'sky_shard', eyeGlow: '#8fd0ff' }),
+  storm_harpy: wildBase('imp', { name: 'Storm Harpy', scale: 1.55, tintAll: '#b8c4f0', move: 'bolt', ranged: true, fly: 1.5, fast: 1.2, inside: 'clouds', shape: SHAPE_GHOST, coins: [190, 290], trophy: 'sky_shard', mass: 0.9, eyeGlow: '#ffe14a' }),
+  gargoyle: wildBase('demon', { name: 'Gargoyle', scale: 2.7, tintAll: '#aeacbc', move: 'quake', reach: 3.8, statue: true, inside: 'clouds', shape: SHAPE_BRUTE, mass: 8, coins: [230, 350], trophy: 'sky_shard', eyeGlow: '#7fe8ff' }),
+  living_armour: { name: 'Living Armour', model: 'skel_warrior', hp: 1, maxHit: 1, xp: 1, weapon: 'axe_2handed', tintAll: '#9aa6c0', inside: 'clouds', coins: [220, 340], noBones: true, scale: 1.75, mass: 3, trophy: 'sky_shard', eyeGlow: '#7fd8ff' },
+  storm_mage: { name: 'Storm Caster', model: 'skel_mage', hp: 1, maxHit: 1, xp: 1, weapon: 'Skeleton_Staff', ranged: true, tintAll: '#b8b0e0', inside: 'clouds', coins: [200, 320], noBones: true, scale: 1.4 },
+  // the three bosses of the clouds: the harpy queen, Harold (grown colossal on stolen magic) and the castle's Steward
+  boss_zephyra: wildBase('imp', { name: 'Zephyra', title: 'Queen of the Harpies', boss: true, scale: 3.6, tintAll: '#cbbcf4', fly: 1.8, fast: 1.25, inside: 'clouds', coins: [2400, 3200], drop: 'storm_feather', eyeGlow: '#ffe14a', mass: 20, slam: 6.5 }),
+  boss_colossal: { name: 'Harold the Colossal', title: 'Giant of the Sky Hall', model: 'barbarian', hp: 1, maxHit: 1, xp: 1, boss: true, scale: 5.6, coins: [2800, 3600], drop: 'giant_button', slam: 8.5, inside: 'clouds', tint: '#ffffff', suit: '#5a5078', hide: ['Barbarian_Hat', 'Mug'], mass: 40,
+    look: { skin: 'porcelain', eyes: 'grey', eyeStyle: 'sharp', mouth: 'fang', hair: 'afro', hairLen: 'short', hairCol: 'black', hairShade: -0.6, mark: 'freckles', head: 'big', skinShade: -0.42 } },
+  boss_steward: { name: 'The Steward', title: 'Keeper of the Sky Keep', model: 'knight', hp: 1, maxHit: 1, xp: 1, boss: true, scale: 3.0, weapon: 'sword_2handed_color', coins: [3400, 4400], drop: 'steward_key', slam: 7, inside: 'clouds', suit: '#6a5aa8', eyeGlow: '#bfa8ff', mass: 30 },
+});
+Object.assign(MON_LV, { cloud_wisp: 112, storm_mage: 114, storm_harpy: 115, living_armour: 117, gargoyle: 119, boss_zephyra: 128, boss_colossal: 134, boss_steward: 142 });
+Object.assign(BOSS_SHAPE, { boss_zephyra: [0.9, 1], boss_colossal: [1.2, 1.1], boss_steward: [1.15, 1.05] });
 // which monsters live in which wild region: two or three packs each
 const WILD_PACKS = {
   barrow: [['grave_ghoul', 'barrow_wight', 'grave_ghoul', 'barrow_wight'], ['grave_ghoul', 'grave_ghoul', 'barrow_wight']],
@@ -5708,6 +5738,18 @@ function buildWildMobs() {
     const cx = (land ? LANDS[land].x : 0) + dx, cz = (land ? LANDS[land].z : 0) + dz;
     list.forEach((t, j) => { const b = (j / list.length) * Math.PI * 2; spawnEnemy(t, cx + Math.cos(b) * 6.5, cz + Math.sin(b) * 6.5); });
   }
+  // v101 Chapter 5: the cloud islands' monsters and its three bosses (spawned here, with the other Quaternius monsters)
+  const CZs = LANDS.clouds.zones, CI = LANDS.clouds.isles, grp = (x, z, r, list, a0 = 0) => list.forEach((t, j) => { const b = a0 + (j / list.length) * Math.PI * 2; spawnEnemy(t, x + Math.cos(b) * r, z + Math.sin(b) * r); });
+  grp(CZs.bridges.x - 6, CZs.bridges.z - 4, 6.5, ['living_armour', 'storm_mage', 'living_armour']);
+  grp(CZs.bridges.x + 9, CZs.bridges.z + 9, 6, ['storm_harpy', 'storm_harpy', 'cloud_wisp']);
+  grp(CZs.bridges.x - 4, CZs.bridges.z + 16, 5.5, ['living_armour', 'storm_harpy']);
+  grp(CZs.garden.x, CZs.garden.z, 8.5, ['gargoyle', 'gargoyle', 'gargoyle', 'gargoyle'], Math.PI / 4);
+  grp(CZs.garden.x + 2, CZs.garden.z + 18, 5.5, ['cloud_wisp', 'cloud_wisp', 'storm_mage']);
+  grp(CI[3].x - 12, CI[3].z - 6, 4.5, ['cloud_wisp', 'cloud_wisp']);
+  grp(CZs.keep.x, CZs.keep.z + 29, 4, ['living_armour', 'living_armour']);
+  spawnEnemy('boss_zephyra', CZs.spire.x + 2, CZs.spire.z + 2);
+  spawnEnemy('boss_colossal', CZs.hall.x, CZs.hall.z + 2);
+  spawnEnemy('boss_steward', CZs.keep.x, CZs.keep.z + 2);
 }
 
 // ---------- inventory, xp, quests ----------
@@ -5931,7 +5973,7 @@ function questTarget(id) {
   const missing = Object.keys(q.need).find((k) => (S.inv[k] || 0) < q.need[k]);
   let best = null, bd = 1e9;
   // nodes in the land you're standing in come first; ones in other lands mean a trip on the ship
-  const landOf = (x) => (x > 3500 ? 'magma' : x > 2500 ? 'sands' : x > 1500 ? 'marsh' : x > 500 ? 'frost' : 'out');
+  const landOf = (x) => (x > 4500 ? 'clouds' : x > 3500 ? 'magma' : x > 2500 ? 'sands' : x > 1500 ? 'marsh' : x > 500 ? 'frost' : 'out');
   for (const n of nodes) if (n.def.item === missing) { const d = Math.hypot(n.x - P.x, n.z - P.z) + (landOf(n.x) === where ? 0 : 5000) + (n.alive === false ? 60 : 0); if (d < bd) { bd = d; best = n; } }
   return best ? { x: best.x, z: best.z, inside: landOf(best.x) } : npcAt(q.giver);
 }
@@ -6230,7 +6272,7 @@ function rollLoot(e) {
     if (rng() < (e.type === 'skel_minion' ? 0.003 : 0.0075)) { give('ruby'); toast('A ruby! That will sell for a lot.', ICONS.ruby, true); }
     cosDrop(e, at, false);
     // v99: wild-region monsters carry trophies (more of them the further from home the land is)
-    if (e.T.trophy && rng() < (e.T.elite ? 1 : 0.2)) give(e.T.trophy, ({ out: 1, frost: 2, marsh: 3, sands: 4, magma: 6 })[e.inside] || 1);
+    if (e.T.trophy && rng() < (e.T.elite ? 1 : 0.2)) give(e.T.trophy, ({ out: 1, frost: 2, marsh: 3, sands: 4, magma: 6, clouds: 6 })[e.inside] || 1);
     // Champions always drop something worth having
     if (e.T.elite && rng() < 0.25) give('treasure_map');
     else if (!e.temp && rng() < 0.004) give('treasure_map');
@@ -6382,7 +6424,7 @@ function openSail(npc) {
   d.innerHTML = '<h3></h3><p></p><div class="row"></div>';
   d.querySelector('h3').textContent = npc.name; d.querySelector('p').textContent = text;
   const row = d.querySelector('.row');
-  for (const to of dests) { const go = document.createElement('button'); go.className = 'primary'; go.textContent = to === 'out' ? 'Sail home' : LANDS[to].optional ? `Sail to ${LANDS[to].name} (Lv 28+ monsters!)` : `Sail to ${LANDS[to].name}`; go.onclick = () => { closeDialog(); sailTo(to); }; row.appendChild(go); }
+  for (const to of dests) { const go = document.createElement('button'); go.className = 'primary'; go.textContent = to === 'out' ? 'Sail home' : LANDS[to].sky ? `Fly to the ${LANDS[to].name} (sky-ship)` : LANDS[to].optional ? `Sail to ${LANDS[to].name} (Lv 28+ monsters!)` : `Sail to ${LANDS[to].name}`; go.onclick = () => { closeDialog(); sailTo(to); }; row.appendChild(go); }
   const no = document.createElement('button'); no.textContent = 'Not yet'; no.onclick = closeDialog; row.appendChild(no);
   showDialog(d, { talky: true });
   npc.actor.face(player.pos.x, player.pos.z);
@@ -6391,7 +6433,7 @@ function sailTo(to, at = null, label = null) {
   if (fading) return;
   fading = true; held = false; mouseHeld = false; moveTarget = null; pending = null; marker.visible = false; cancelTask();
   const name = to === 'out' ? 'Jerry Valley' : LANDS[to].name;
-  $('fade').dataset.label = label || `Sailing to ${name}...`; $('fade').classList.add('on', 'sail'); sfx('door');
+  $('fade').dataset.label = label || (to !== 'out' && LANDS[to].sky ? `Flying up to the ${name}...` : `Sailing to ${name}...`); $('fade').classList.add('on', 'sail'); sfx('door');
   setTimeout(() => {
     const pp = player.pos, A = at || (to === 'out' ? VALLEY_DOCK.arrive : LANDS[to].arrive);
     pp.set(A.x, 0, A.z); player.root.rotation.y = to === 'out' ? Math.PI / 2 : Math.PI;
@@ -6684,7 +6726,7 @@ const SPELLS = {
   tidal: { name: 'Tidal Wave', r: 3, cd: 20, price: 30000, sold: 'marsh', col: '#3ab0ff', desc: 'Summons a huge wave that rolls forward, smashing and knocking back everything in its path.', dmg: 22 },
   shadow: { name: 'Shadow Wave', r: 4, cd: 28, price: 150000, sold: 'sands', col: '#8a3aff', desc: 'Two rings of living shadow burst out around you, hurting and dazing every foe they touch.', dmg: 36 },
 };
-const SPELL_LAND = { out: ['zap', 'heal', 'scorch'], frost: ['gust', 'bigheal'], marsh: ['tidal', 'breath'], sands: ['shadow'], magma: ['breath', 'shadow', 'tidal'] };
+const SPELL_LAND = { out: ['zap', 'heal', 'scorch'], frost: ['gust', 'bigheal'], marsh: ['tidal', 'breath'], sands: ['shadow'], magma: ['breath', 'shadow', 'tidal'], clouds: ['zap', 'gust', 'shadow', 'bigheal'] };
 const spellCd = {};
 const spellCdK = () => 1 - Math.min(0.5, perkSum({ spellweaver: 0.2, archmage: 0.35 }));
 const spellsOwned = () => (S.spells = S.spells || {});
@@ -6922,7 +6964,7 @@ const SPELL_FX = {
 };
 // spells now and then fall from bosses: the land decides which
 function spellDrop(e) {
-  const land = ['frost', 'marsh', 'sands', 'magma'].includes(e.inside) ? e.inside : 'out';
+  const land = ['frost', 'marsh', 'sands', 'magma', 'clouds'].includes(e.inside) ? e.inside : 'out';
   const pool = SPELL_LAND[land].filter((k) => !spellsOwned()[k]);
   if (!pool.length || rng() > 0.08) return;
   const k = pool[Math.floor(rng() * pool.length)];
@@ -8726,14 +8768,14 @@ function bossCleanup(e, reset = false) {
 // On top of each boss's own moves, every big boss now has a set of telegraphed specials:
 // a charge, shockwave rings, a meteor rain and cross beams. At 66% and 33% health it calls
 // in helpers, and below 30% it gets ENRAGED and uses specials much more often.
-const ADD_FOR = { out: 'skel_minion', frost: 'frost_minion', marsh: 'bog_slime', sands: 'clock_soldier' };
+const ADD_FOR = { out: 'skel_minion', frost: 'frost_minion', marsh: 'bog_slime', sands: 'clock_soldier', clouds: 'living_armour' };
 function bossSpecial(e) {
   const ep = e.pos, k = e.hp / e.T.hp, land = e.inside && ADD_FOR[e.inside] ? e.inside : 'out';
   // helpers at 66% and 33%
   e.addWave = e.addWave || 0;
   if ((e.addWave === 0 && k <= 0.66) || (e.addWave === 1 && k <= 0.33)) {
     e.addWave++;
-    bossSay(e, e.addWave === 1 ? 'Minions! To me!' : 'More! Bring me MORE!');
+    bossSay(e, e.type === 'boss_steward' ? (e.addWave === 1 ? 'My armour serves me still. RISE!' : 'Every plate of me will fight you!') : e.addWave === 1 ? 'Minions! To me!' : 'More! Bring me MORE!');
     const n = land === 'out' ? 3 : 2;
     for (let i = 0; i < n; i++) { const a = (i / n) * 6.28 + rng(); bossAdd(e, ADD_FOR[land], ep.x + Math.cos(a) * 5, ep.z + Math.sin(a) * 5); }
     e.nextSpecial = now + 4; return true;
@@ -8815,6 +8857,8 @@ const SIG = {
   cage: (n, r, k = 1.4) => (e, c) => { const gap = Math.floor(rng() * n), tx = c.tp.x, tz = c.tp.z; for (let i = 0; i < n; i++) if (i !== gap) { const a = (i / n) * Math.PI * 2; sigBlast(e, tx + Math.cos(a) * r, tz + Math.sin(a) * r, 2.4, 1.3, k, c.col); } sigBlast(e, tx, tz, 2.2, 1.6, k, c.col); return 1.8; },
   // one huge slam on where you stand, after a long wind-up: run!
   crater: (R, k = 2.2) => (e, c) => { sigBlast(e, c.tp.x, c.tp.z, R, 1.7, k, c.col); later(1.7, () => burst(new THREE.Vector3(c.tp.x, 0.6, c.tp.z), c.col || '#ffb070', 40, 8, 1.4)); return 2.0; },
+  // v101: lightning strikes all round you, one after another, with a strike right on you every third one
+  storm: (n, R, k = 1.3) => (e, c) => { for (let i = 0; i < n; i++) later(i * 0.2, () => { if (e.hp <= 0) return; const tp = aimTargetPos(), a = rng() * 6.28, r = i % 3 === 0 ? 0 : 2.5 + rng() * 6, x = tp.x + Math.cos(a) * r, z = tp.z + Math.sin(a) * r; sigBlast(e, x, z, R, 1.0, k, c.col); later(1.0, () => boltFx(x, z, '#fff6c0')); }); return 1.5 + n * 0.2; },
   // the boss leaps onto you, landing in a big circle, then shakes off a ring
   leap: (R, k = 1.8) => (e, c) => {
     const [tx, tz] = e.home ? nearHome(e, c.tp.x, c.tp.z, bossLeash(e)) : [c.tp.x, c.tp.z];
@@ -8824,6 +8868,14 @@ const SIG = {
     return 2.4;
   },
 };
+// a bolt of lightning: a bright column that flashes and fades where a strike lands
+const boltGeo = new THREE.CylinderGeometry(0.35, 0.18, 24, 6, 1, true);
+function boltFx(x, z, col = '#fff6c0') {
+  if (!player || Math.hypot(x - player.pos.x, z - player.pos.z) > 45) return;
+  const m = new THREE.Mesh(boltGeo, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  m.position.set(x, 12, z); m.layers.set(1); scene.add(m); burst(new THREE.Vector3(x, 0.5, z), col, 14, 4, 0.8);
+  tween(0.28, (q) => { m.material.opacity = 0.95 * (1 - q); m.scale.x = m.scale.z = 1 + q; }, () => { scene.remove(m); m.material.dispose(); });
+}
 const BOSS_SIG = {
   boss_crusher: [{ name: 'Bone Breaker', col: '#ffb070', run: SIG.leap(4.5), anim: 'Jump_Full_Long' }, { name: 'Crushing Line', col: '#ff8a5a', run: SIG.march(6, 2.8, 2.4), anim: '2H_Melee_Attack_Chop' }],
   boss_rattle: [{ name: 'Cannon Volley', col: '#ffcf5a', run: SIG.march(7, 2.6, 2.3), anim: 'Spellcast_Shoot' }, { name: 'Cutlass Fan', col: '#ff9a6a', run: SIG.fan(5, 0.38, 13), anim: '1H_Melee_Attack_Chop' }],
@@ -8837,6 +8889,10 @@ const BOSS_SIG = {
   boss_gobbler: [{ name: 'Belly Flop', col: '#8ad85a', run: SIG.leap(6.5, 2), anim: '1H_Melee_Attack_Chop' }, { name: 'Slime Ripples', col: '#a8f07a', run: SIG.ripple(4, 2.2), anim: 'Spellcasting' }],
   boss_pomp: [{ name: 'Golden Fan', col: '#ffd23f', run: SIG.fan(7, 0.3, 15), anim: '2H_Melee_Attack_Chop' }, { name: 'Glorious Leap', col: '#ffcf5a', run: SIG.leap(5), anim: 'Jump_Full_Long' }],
   boss_colossus: [{ name: 'Laser Sweep', col: '#ff4a3a', run: SIG.sweep(11, 22, 1.5), anim: 'Spellcast_Shoot' }, { name: 'Seismic Rings', col: '#ffb03a', run: SIG.ripple(4, 2.6, 1.4), anim: '2H_Melee_Attack_Chop' }],
+  // v101 Chapter 5
+  boss_zephyra: [{ name: 'Lightning Storm', col: '#ffe14a', run: SIG.storm(10, 2.5), anim: 'Spellcasting' }, { name: 'Feather Fan', col: '#c8b8ff', run: SIG.fan(7, 0.26, 18, 1.4), anim: 'Spellcast_Shoot' }, { name: 'Gale Rings', col: '#bfe8ff', run: SIG.ripple(4, 2.4, 1.3), anim: 'Spellcasting' }],
+  boss_colossal: [{ name: 'Colossal Leap', col: '#ffb070', run: SIG.leap(7, 2), anim: 'Jump_Full_Long' }, { name: 'Fist of the Sky', col: '#ff8a5a', run: SIG.crater(8.5, 2.4), anim: '2H_Melee_Attack_Chop' }, { name: 'Table Sweep', col: '#ffcf5a', run: SIG.sweep(9, 22, 1.5), anim: '2H_Melee_Attack_Chop' }],
+  boss_steward: [{ name: 'Royal Cage', col: '#bfa8ff', run: SIG.cage(10, 5), anim: 'Spellcasting' }, { name: 'Marching Guard', col: '#d8c8ff', run: SIG.march(8, 3, 2.6, 1.4), anim: '2H_Melee_Attack_Chop' }, { name: "Keeper's Spiral", col: '#a890ff', run: SIG.spiral(18, 1.2), anim: 'Spellcasting' }],
   boss_pyrrhax: [{ name: 'Ashen Spiral', col: '#ff5a1a', run: SIG.spiral(20, 1.3), anim: 'Spellcasting' }, { name: 'Meteor Crater', col: '#ff3a0a', run: SIG.crater(8, 2.4), anim: 'Spellcast_Shoot' }, { name: 'Flame Fan', col: '#ff8a2a', run: SIG.fan(9, 0.24, 20, 1.5), anim: 'Spellcast_Shoot' }],
 };
 
@@ -9836,7 +9892,7 @@ function slamTick(dt) {
 let shake = 0;
 // v68.2: signature moves for ordinary monsters. Each one is telegraphed on the floor so you can step out,
 // jump or dash through it: warriors cleave, casters drop a burning circle under you, slimes belly-flop, bats dive.
-const MOB_FX_COL = { frost: '#7fd8ff', marsh: '#8aff6a' };
+const MOB_FX_COL = { frost: '#7fd8ff', marsh: '#8aff6a', clouds: '#bfe0ff' };
 function mobKind(e) { const m = e.T.model || e.type; return e.T.move ? e.T.move : m === 'skel_warrior' || m === 'knight' || m === 'barbarian' ? 'cleave' : m === 'skel_mage' || m === 'mage' ? 'circle' : m === 'slime' ? 'flop' : m === 'bat' ? 'dive' : null; }
 function mobSpecial(e) {
   const k = mobKind(e); if (!k) return false;
@@ -9906,6 +9962,11 @@ function mobSpecial(e) {
     e.play('Spellcast_Shoot', { once: true, fade: 0.1, onFinish: () => e.play('Idle_Combat') });
     hazard({ x: P.x, z: P.z, R: 2.6, dur: 1.0, dmg: bossDmg(e, 1.4), col: '#ff7a2a' });
     hold(0.9);
+  } else if (k === 'bolt') {
+    // v101: storm harpies shriek and call lightning down on you, then again just beside you
+    e.play('Spellcast_Shoot', { once: true, fade: 0.1, onFinish: () => e.play('Idle_Combat') });
+    for (let i = 0; i < 2; i++) later(i * 0.45, () => { if (e.hp <= 0) return; const x = P.x + (i ? (rng() - 0.5) * 5 : 0), z = P.z + (i ? (rng() - 0.5) * 5 : 0); hazard({ x, z, R: 2.4, dur: 0.95, dmg: bossDmg(e, 1.3), col: '#ffe14a', magic: true }); later(0.95, () => boltFx(x, z)); });
+    hold(1.1);
   } else if (k === 'quake') {
     // v99: demons stamp and the ground cracks in a ring round them: stand close in, or get well away
     const R = 7.5, inner = 2.6;
@@ -9937,6 +9998,8 @@ const enrageMult = (e) => (e && e.enraged ? 1.5 : 1);
 function enemyTick(e, dt) {
   const ep = e.pos;
   knockTick(e, dt);
+  // v101: gargoyles stand frozen like statues until something wakes them, then crack into life
+  if (e.T.statue) { const still = e.state === 'idle' || e.state === 'walk'; if (!still && e.mixer.timeScale === 0) { e.mixer.timeScale = 1; if (e.state !== 'dead') { burst(ep.clone().setY(2), '#c8c4d4', 24, 4, 1.2); floatText(ep.clone().setY((e.T.scale || 2) * 2), 'It moves!', 'crit'); } } else if (still && e.mixer.timeScale !== 0) e.mixer.timeScale = 0; }
   if (e.state === 'dead' || e.state === 'rising' || e.state === 'gone') return;
   if (e.T.boss && !e.T.world && player) enrageTick(e);
   if (e.poison && now > e.poison.at && e.hp > 0) {
@@ -10014,6 +10077,7 @@ function enemyTick(e, dt) {
     if (d < 0.5) { e.state = 'idle'; e.hp = e.T.hp; e.swings = 0; e.play('Idle'); if (e.T.boss) bossCleanup(e, true); }
     else { ep.x += (dx / d) * 4 * dt; ep.z += (dz / d) * 4 * dt; pushOut(ep, big ? 1.3 : 0.6); e.face(e.home.x, e.home.y); e.play('Walking_A'); }
     if (d >= 0.5 && now - (e.stuckAt || 0) > 6) { e.stuckAt = now; if (Math.hypot(ep.x - (e.lastX || 0), ep.z - (e.lastZ || 0)) < 1) { ep.x = e.home.x; ep.z = e.home.y; } e.lastX = ep.x; e.lastZ = ep.z; }
+  } else if (e.T.statue) { e.state = 'idle';
   } else {
     e.timer -= dt;
     if (e.timer < 0) {
@@ -10117,8 +10181,12 @@ function landMap(L) {
   const LR = landMapR(L), CO = coastOf(L);
   const M2x = (v) => ((v - L.x + LR) / (LR * 2)) * MAP_PX, M2z = (v) => ((v - L.z + LR) / (LR * 2)) * MAP_PX, R2 = (r) => (r / (LR * 2)) * MAP_PX, ink = '#3a2010';
   g.fillStyle = C.bg; g.fillRect(0, 0, MAP_PX, MAP_PX);
-  g.fillStyle = C.sea; g.fillRect(M2x(L.x - 34), M2z(L.z + CO + 12), R2(68), MAP_PX);
-  g.beginPath(); g.arc(M2x(L.x), M2z(L.z), R2(L.r), 0, 7); g.fillStyle = C.ground; g.fill();
+  if (L.isles) { // v101: the cloud islands, each its own little board
+    for (const Q of L.isles) { g.beginPath(); g.arc(M2x(Q.x), M2z(Q.z), R2(Q.r), 0, 7); g.fillStyle = C.ground; g.fill(); g.lineWidth = 6; g.strokeStyle = ink; g.stroke(); }
+  } else {
+    g.fillStyle = C.sea; g.fillRect(M2x(L.x - 34), M2z(L.z + CO + 12), R2(68), MAP_PX);
+    g.beginPath(); g.arc(M2x(L.x), M2z(L.z), R2(L.r), 0, 7); g.fillStyle = C.ground; g.fill();
+  }
   for (const [k, Z] of Object.entries(L.zones)) { g.beginPath(); g.arc(M2x(Z.x), M2z(Z.z), R2(Z.r + 3), 0, 7); g.fillStyle = k === L.boss ? C.boss : C.zone; g.fill(); g.lineWidth = 4; g.strokeStyle = 'rgba(58,32,16,.4)'; g.setLineDash([10, 8]); g.stroke(); g.setLineDash([]); }
   for (const A of Object.values(L.arenas || {})) { g.beginPath(); g.arc(M2x(A.x), M2z(A.z), R2(A.r + 2), 0, 7); g.fillStyle = C.boss; g.fill(); g.lineWidth = 4; g.strokeStyle = 'rgba(58,32,16,.4)'; g.setLineDash([10, 8]); g.stroke(); g.setLineDash([]); }
   g.beginPath(); g.arc(M2x(L.pond.x), M2z(L.pond.z), R2(L.pond.r), 0, 7); g.fillStyle = C.pond; g.fill(); g.lineWidth = 4; g.strokeStyle = '#fff'; g.stroke();
@@ -10134,7 +10202,7 @@ function landMap(L) {
     g.beginPath(); g.arc(M2x(c.x), M2z(c.z), R2(c.r * 1.7), 0, 7); g.fillStyle = C.tree; g.fill(); g.lineWidth = 1.5; g.strokeStyle = 'rgba(20,40,40,.8)'; g.stroke();
     g.beginPath(); g.arc(M2x(c.x) - 2, M2z(c.z) - 3, R2(c.r * 0.7), 0, 7); g.fillStyle = C.treeHi; g.fill();
   }
-  g.beginPath(); g.arc(M2x(L.x), M2z(L.z), R2(L.r), 0, 7); g.lineWidth = 8; g.strokeStyle = ink; g.stroke();
+  if (!L.isles) { g.beginPath(); g.arc(M2x(L.x), M2z(L.z), R2(L.r), 0, 7); g.lineWidth = 8; g.strokeStyle = ink; g.stroke(); }
   // the ship in the harbour
   g.fillStyle = '#8a5230'; g.beginPath(); g.ellipse(M2x(L.x), M2z(L.z + CO + 22), R2(2), R2(4), 0, 0, 7); g.fill(); g.strokeStyle = ink; g.lineWidth = 2; g.stroke();
   L.places = [...TOWNS.filter((T) => T.land === L.id).map((T) => [T.name, T.x, T.z - 9]), [L.villageName, V.x, V.z - 9], ['Harbour', L.x, L.z + CO + 14], ...Object.values(Z).map((z2) => [z2.name, z2.x, z2.z - z2.r * 0.6]), ...Object.values(L.arenas || {}).filter((A) => A.name).map((A) => [A.name, A.x, A.z - A.r * 0.6]), [L.pond.name, L.pond.x, L.pond.z - L.pond.r - 2]];
@@ -10264,6 +10332,7 @@ function pushOut(p, r) {
     const d = Math.hypot(dx, dz);
     if (d < m && d > 0.0001) { p.x = c.x + (dx / d) * m; p.z = c.z + (dz / d) * m; }
   }
+  if (p.x > 4600) cloudWalk(p); // monsters on the cloud islands never wander off the edge
 }
 function collide(p, r = 0.7) {
   for (const c of colliders) {
@@ -10273,6 +10342,7 @@ function collide(p, r = 0.7) {
     if (d < m && d > 0.0001) { p.x = c.x + (dx / d) * m; p.z = c.z + (dz / d) * m; }
   }
   const Lw = LANDS[where];
+  if (Lw && Lw.sky) { cloudWalk(p, Math.max(0, r - 0.7)); return; } // v101: the cloud islands: stay on the islands and bridges
   if (Lw) {
     // stay on the land: inside its ring, and on the shore side of the harbour
     let dx = p.x - Lw.x, dz = p.z - Lw.z; const d = Math.hypot(dx, dz);
@@ -10325,10 +10395,10 @@ function dayTick(dt, force) {
 // The valley, the frost land and the rooms are far apart, so only the one the hero is in
 // gets drawn or updated at all. The others are skipped wholesale each frame.
 const regions = {};
-const regionOfX = (x) => (x > 3500 ? 'magma' : x > 2500 ? 'sands' : x > 1600 ? 'marsh' : x > 700 ? 'frost' : x > 272 ? 'rooms' : 'valley'); // v99: the valley reaches x 250 now
+const regionOfX = (x) => (x > 4500 ? 'clouds' : x > 3500 ? 'magma' : x > 2500 ? 'sands' : x > 1600 ? 'marsh' : x > 700 ? 'frost' : x > 272 ? 'rooms' : 'valley'); // v99: the valley reaches x 250 now
 function groupRegions(objs) {
   const box = new THREE.Box3(), c = new THREE.Vector3();
-  for (const k of ['valley', 'rooms', 'frost', 'marsh', 'sands', 'magma']) { regions[k] = new THREE.Group(); regions[k].name = 'region_' + k; scene.add(regions[k]); }
+  for (const k of ['valley', 'rooms', 'frost', 'marsh', 'sands', 'magma', 'clouds']) { regions[k] = new THREE.Group(); regions[k].name = 'region_' + k; scene.add(regions[k]); }
   for (const o of objs) {
     box.setFromObject(o); if (box.isEmpty()) c.copy(o.position); else box.getCenter(c);
     regions[regionOfX(c.x)].attach(o);
@@ -10853,7 +10923,7 @@ let musicAt = 0;
 // ---------- boss intros ----------
 // The first time a boss notices you (and again after a while), the action pauses: black bars slide in,
 // the camera swoops to the boss, it roars, and its name slams onto the screen.
-const BOSS_TITLES = { boss_pyrrhax: 'Lord of the Magma Caverns', boss_pomp: 'In a Stolen Battle-Suit', boss_colossus: 'Guardian of the Old Kingdom', boss_mire: 'Bog Witch of Mire Hollow', boss_sogg: 'The Sunken Knight', boss_gobbler: 'Terror of Gobbler Marsh', boss_goon: 'Giant of the Stuffy Bog', boss_frost: 'Ice Queen of Frostwhisker Peaks', boss_crusher: 'Brute of the Grumble Crags', boss_gloom: 'Giant of Glimmerwood', boss_rattle: 'Terror of Haunted Hollow', boss_gagron: 'Fire Dragon of the Ember Cave' };
+const BOSS_TITLES = { boss_pyrrhax: 'Lord of the Magma Caverns', boss_pomp: 'In a Stolen Battle-Suit', boss_colossus: 'Guardian of the Old Kingdom', boss_mire: 'Bog Witch of Mire Hollow', boss_sogg: 'The Sunken Knight', boss_gobbler: 'Terror of Gobbler Marsh', boss_goon: 'Giant of the Stuffy Bog', boss_frost: 'Ice Queen of Frostwhisker Peaks', boss_crusher: 'Brute of the Grumble Crags', boss_gloom: 'Giant of Glimmerwood', boss_rattle: 'Terror of Haunted Hollow', boss_gagron: 'Fire Dragon of the Ember Cave', boss_zephyra: 'Queen of the Harpies', boss_colossal: 'Giant of the Sky Hall', boss_steward: 'Keeper of the Sky Keep' };
 let bossIntro = null;
 // ---------- sealed final bosses ----------
 // A chapter's last boss stays behind a shimmering seal until you've beaten the one before it.
@@ -11053,7 +11123,7 @@ function musicTick() {
   const boss = player && enemies.some((e) => e.T.boss && e.inside === where && e.hp > 0 && (e.state === 'chase' || e.state === 'slam') && Math.hypot(e.pos.x - player.pos.x, e.pos.z - player.pos.z) < 32);
   if (boss) playMusic('boss');
   else if (where === 'cave') playMusic('cave');
-  else if (LANDS[where]) playMusic(where === 'magma' || where === 'marsh' || where === 'sands' ? where : 'frost');
+  else if (LANDS[where]) playMusic(where === 'magma' || where === 'marsh' || where === 'sands' ? where : where === 'clouds' ? 'field' : 'frost');
   else if (where !== 'out' || (player && Math.hypot(player.pos.x, player.pos.z) < 50) || (player && Math.hypot(player.pos.x - 4, player.pos.z + 64) < 28)) playMusic('village');
   else playMusic('field');
 }
@@ -11496,6 +11566,8 @@ const TOWN_BOSS = {
   toadstool: { name: 'The Toadstool Witch', model: 'skel_mage', weapon: 'Skeleton_Staff', ranged: true, spread: true, drop: 'golden_crown' },
   rustwater: { name: 'Captain Corrode', model: 'skel_warrior', weapon: 'Skeleton_Blade', drop: 'ruby' },
   gearhaven: { name: 'The Gear Duke', model: 'skel_warrior', weapon: 'axe_2handed', drop: 'golden_crown' },
+  featherfall: { name: 'Baron Rattlewing', model: 'skel_mage', weapon: 'Skeleton_Staff', ranged: true, spread: true, drop: 'ruby' },
+  chainlink: { name: 'The Iron Bailiff', model: 'skel_warrior', weapon: 'axe_2handed', drop: 'golden_crown' },
 };
 // which monsters guard each town: tougher towns have more of the nasty ones
 const TOWN_MIX = {
@@ -11544,11 +11616,16 @@ const TOWN_FOLK = {
     { name: 'Old Bolts', model: 'barbarian', look: { skin: 'tan', eyes: 'grey', eyeStyle: 'sleepy', mouth: 'calm', hair: 'none', beard: 'long', hairCol: 'snow', head: 'chibi' }, tint: '#c89850' }],
   gearhaven: [{ name: 'Duchess Cogsworth', model: 'mage', look: { sex: 'f', skin: 'ebony', eyes: 'gold', eyeStyle: 'round', mouth: 'smile', hair: 'braid', hairLen: 'long', hairCol: 'black' }, tint: '#e8b860' },
     { name: 'Tinker Ned', model: 'knight', look: { skin: 'peach', eyes: 'green', eyeStyle: 'happy', mouth: 'grin', hair: 'short', hairCol: 'chestnut' }, tint: '#d0a050' }],
+  featherfall: [{ name: 'Mistress Plume', model: 'mage', look: { sex: 'f', skin: 'peach', eyes: 'sky', eyeStyle: 'round', mouth: 'smile', hair: 'bun', hairCol: 'snow' }, tint: '#c8d8ff' },
+    { name: 'Gusty Gil', model: 'knight', look: { skin: 'tan', eyes: 'green', eyeStyle: 'happy', mouth: 'grin', hair: 'spiky', hairCol: 'blonde' }, tint: '#b8d0f0' }],
+  chainlink: [{ name: 'Old Linka', model: 'heroine', look: { sex: 'f', skin: 'bronze', eyes: 'gold', eyeStyle: 'sharp', mouth: 'grin', hair: 'braid', hairLen: 'long', hairCol: 'black' }, tint: '#a8b0c8' },
+    { name: 'Clank', model: 'barbarian', look: { skin: 'ebony', eyes: 'grey', eyeStyle: 'sleepy', mouth: 'calm', hair: 'none', beard: 'full', hairCol: 'snow', head: 'chibi' }, tint: '#9098b0' }],
 };
 // frost towns are a chapter harder: they use the frost monsters, and pay (and cost) more
 const LAND_TOWN = { frost: { mobs: { skel_minion: 'frost_minion', skel_warrior: 'frost_warrior', skel_mage: 'frost_mage' }, mult: 2.5, hp: 1.8, hit: 1.7, xp: 3 },
   marsh: { mobs: { skel_minion: 'bog_knight', skel_warrior: 'bog_knight', skel_mage: 'bog_witchling' }, mult: 5, hp: 3.2, hit: 2.8, xp: 8 },
-  sands: { mobs: { skel_minion: 'clock_soldier', skel_warrior: 'clock_soldier', skel_mage: 'clock_conjurer' }, mult: 9, hp: 4.8, hit: 4, xp: 14 } };
+  sands: { mobs: { skel_minion: 'clock_soldier', skel_warrior: 'clock_soldier', skel_mage: 'clock_conjurer' }, mult: 9, hp: 4.8, hit: 4, xp: 14 },
+  clouds: { mobs: { skel_minion: 'living_armour', skel_warrior: 'living_armour', skel_mage: 'storm_mage' }, mult: 14, hp: 6.6, hit: 5.4, xp: 22 } };
 const townMult = (T) => (T.land ? LAND_TOWN[T.land].mult : 1);
 for (const T of TOWNS) {
   const tier = TOWN_TIERS[T.stars];
@@ -11561,7 +11638,7 @@ for (const T of TOWNS) {
   ENEMY_TYPES[`${T.id}_boss`] = { ...TOWN_BOSS[T.id], title: `Tyrant of ${T.name}`, hp: Math.round((110 + 90 * T.stars) * (T.land ? LAND_TOWN[T.land].hp : 1)), maxHit: Math.round((5 + 2 * T.stars) * (T.land ? LAND_TOWN[T.land].hit : 1)), xp: Math.round((500 + 400 * T.stars) * (T.land ? LAND_TOWN[T.land].xp : 1)), boss: true,
     scale: 2 + 0.15 * T.stars, coins: [Math.round(80 * T.stars * m), Math.round(140 * T.stars * m)], slam: 4.5 + T.stars * 0.5, town: T.id, tint: tier.tint, inside };
   // town tyrants: Chapter 1 levels 11-15, then about a chapter higher in each land
-  ENEMY_TYPES[`${T.id}_boss`].lv = ({ out: 14, frost: 38, marsh: 62, sands: 92 }[inside] || 14) + 3 * T.stars + (T.outer ? 6 : 0);
+  ENEMY_TYPES[`${T.id}_boss`].lv = ({ out: 14, frost: 38, marsh: 62, sands: 92, clouds: 116 }[inside] || 14) + 3 * T.stars + (T.outer ? 6 : 0);
   ENEMY_TYPES[`${T.id}_boss`].shape = [0.8, 0.9];
   toughen(ENEMY_TYPES[`${T.id}_boss`]);
 }
@@ -12331,9 +12408,9 @@ function myPetTick(dt) {
 }
 for (const [id, c] of Object.entries(COS.outfit)) c.id = id;
 // how cosmetics drop: monsters rarely, bosses often. Better lands roll better rarities.
-const COS_ODDS = { magma: [8, 20, 30, 27, 12, 3], out: [70, 24, 5, 1, 0, 0], frost: [50, 32, 13, 4.5, 0.5, 0], marsh: [35, 33, 20, 10, 1.8, 0.2], sands: [22, 30, 25, 17, 5.2, 0.8] };
+const COS_ODDS = { magma: [8, 20, 30, 27, 12, 3], out: [70, 24, 5, 1, 0, 0], frost: [50, 32, 13, 4.5, 0.5, 0], marsh: [35, 33, 20, 10, 1.8, 0.2], sands: [22, 30, 25, 17, 5.2, 0.8], clouds: [14, 26, 28, 22, 8.5, 1.5] };
 function cosDrop(e, at, boss) {
-  const land = ['frost', 'marsh', 'sands', 'magma'].includes(e.inside) ? e.inside : 'out';
+  const land = ['frost', 'marsh', 'sands', 'magma', 'clouds'].includes(e.inside) ? e.inside : 'out';
   if (rng() > (boss ? 0.3 : e.temp ? 0.001 : e.T.elite ? 0.1 : land === 'magma' ? (e.T.dragon ? 0.12 : 0.02) : 0.006) * (perkOn('lucky') ? 2 : 1)) return;
   const odds = COS_ODDS[land].slice(); if (boss) { odds[0] *= 0.4; odds[3] *= 1.6; odds[4] *= 2; odds[5] *= 2; }
   let roll = rng() * odds.reduce((a, b) => a + b, 0), r = 0;

@@ -32,6 +32,9 @@ export const TOWNS = [
   { id: 'copperspring', name: 'Copperspring', x: 3046, z: 32, r: 14, stars: 3, land: 'sands', home: [3000, 30] },
   { id: 'rustwater', name: 'Rustwater', x: 2916, z: -4, r: 14, stars: 2, land: 'sands', home: [3000, 30], outer: true },
   { id: 'gearhaven', name: 'Gearhaven', x: 3086, z: -6, r: 14, stars: 3, land: 'sands', home: [3000, 30], outer: true },
+  // v101 Chapter 5: the Castle in the Clouds (x = 5000). Each town has its own floating island.
+  { id: 'featherfall', name: 'Featherfall', x: 4924, z: 34, r: 14, stars: 2, land: 'clouds', home: [5000, 28] },
+  { id: 'chainlink', name: 'Chainlink Rest', x: 5076, z: 34, r: 14, stars: 3, land: 'clouds', home: [5000, 28] },
 ];
 // which way a town's open side faces: towards its land's main village
 export const townFacing = (T) => Math.atan2((T.home ? T.home[1] : 0) - T.z, (T.home ? T.home[0] : 0) - T.x);
