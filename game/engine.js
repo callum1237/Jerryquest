@@ -23,30 +23,35 @@ camera.layers.enableAll();
 // ---------- lighting presets ----------
 export const PRESETS = {
   day: {
-    top: '#3f8fe6', horizon: '#e2f1ff', fog: '#eceaee',
-    sun: '#ffe9c8', sunI: 2.5, sunDir: [26, 48, 18],
-    hemiSky: '#cfe6ff', hemiGround: '#7a9a50', hemiI: 1.25,
-    rim: '#fff3c4', rimI: 0.45, motes: 0.55, fire: 0.6,
+    // v99: warm buttery sun, a cool lavender-blue sky fill (so shade reads blue-purple, never black)
+    top: '#3a7fe0', horizon: '#f3e9f4', fog: '#dfe2f2',
+    sun: '#ffe3b8', sunI: 2.45, sunDir: [26, 48, 18],
+    hemiSky: '#c2cdff', hemiGround: '#8a9466', hemiI: 1.3,
+    rim: '#fff0c8', rimI: 0.42, motes: 0.55, fire: 0.6, cloud: '#fffaf2', haze: '#d8def4',
+    shadeMul: [0.86, 0.9, 1.12], shadeAdd: [0.03, 0.028, 0.07],
   },
   golden: {
-    top: '#4a62b8', horizon: '#ffc08e', fog: '#f7c39a',
-    sun: '#ffc78f', sunI: 2.1, sunDir: [50, 26, 8],
-    hemiSky: '#ffe0c4', hemiGround: '#5d6e48', hemiI: 1.05,
-    rim: '#ffb36b', rimI: 0.75, motes: 1.0, fire: 1.0, cloud: '#ffe2c8',
+    top: '#4a5cb4', horizon: '#ffbf94', fog: '#f2b9a2',
+    sun: '#ffc07f', sunI: 2.15, sunDir: [50, 26, 8],
+    hemiSky: '#d8c4f0', hemiGround: '#6a6448', hemiI: 1.1,
+    rim: '#ffb36b', rimI: 0.75, motes: 1.0, fire: 1.0, cloud: '#ffd8c0', haze: '#e8b8b4',
+    shadeMul: [0.84, 0.86, 1.12], shadeAdd: [0.04, 0.02, 0.07],
   },
   // a storybook night: deep blue but never murky, with a cool moon and lots of fireflies
   night: {
-    top: '#1c2a6b', horizon: '#6b6fb8', fog: '#4a5290',
-    sun: '#b8ccff', sunI: 1.35, sunDir: [-30, 52, 22],
-    hemiSky: '#9aaaf0', hemiGround: '#46506e', hemiI: 1.15,
-    rim: '#a8c4ff', rimI: 0.7, motes: 1.4, fire: 1.3, night: 1, cloud: '#7f86c8',
+    top: '#182463', horizon: '#6a62b0', fog: '#443f88',
+    sun: '#9fb4ff', sunI: 1.0, sunDir: [-30, 52, 22],
+    hemiSky: '#8290ea', hemiGround: '#463e78', hemiI: 1.05,
+    shadeMul: [0.8, 0.86, 1.16], shadeAdd: [0.02, 0.022, 0.06], night: 1,
+    rim: '#a8c4ff', rimI: 0.75, motes: 1.4, fire: 1.3, cloud: '#7a7cc4', haze: '#4a4c96',
   },
   // v68: Magma Caverns. A smoky red cave lit from below by lava: warm and moody, but never murky
   magma: {
     top: '#1e1418', horizon: '#6a2a20', fog: '#3a2224',
     sun: '#ffe2cc', sunI: 2.1, sunDir: [18, 52, 14],
     hemiSky: '#d8c4c8', hemiGround: '#3a2a2a', hemiI: 1.1,
-    rim: '#ff9a5a', rimI: 0.55, motes: 0, fire: 1.4, cloud: '#5a2a26',
+    rim: '#ff9a5a', rimI: 0.55, motes: 0, fire: 1.4, cloud: '#5a2a26', haze: '#4e2a26',
+    shadeMul: [1.0, 0.9, 0.95], shadeAdd: [0.025, 0.008, 0.018],
   },
 };
 const rimUniform = { value: new THREE.Color(PRESETS.day.rim) };
@@ -64,19 +69,23 @@ sun.shadow.intensity = 0.55; // softer, lighter storybook shadows
 sun.shadow.camera.layers.enable(2); // cut-out leaves live on layer 2 (see FOLIAGE below)
 scene.add(sun, sun.target);
 
-const skyUniforms = { top: { value: new THREE.Color() }, horizon: { value: new THREE.Color() }, cloudCol: { value: new THREE.Color('#ffffff') }, time: { value: 0 } };
+const skyUniforms = { top: { value: new THREE.Color() }, horizon: { value: new THREE.Color() }, cloudCol: { value: new THREE.Color('#ffffff') }, time: { value: 0 }, sunV: { value: new THREE.Vector3(0.45, 0.83, 0.31) }, sunCol: { value: new THREE.Color('#ffe3b8') } };
 // v81: a painted storybook sky: soft billowy clouds drift round the horizon, with a warm glow under them
 export const sky = new THREE.Mesh(
   new THREE.SphereGeometry(450, 48, 24),
   new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false, uniforms: skyUniforms,
     vertexShader: `varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
-    fragmentShader: `uniform vec3 top; uniform vec3 horizon; uniform vec3 cloudCol; uniform float time; varying vec3 vP;
+    fragmentShader: `uniform vec3 top; uniform vec3 horizon; uniform vec3 cloudCol; uniform float time; uniform vec3 sunV; uniform vec3 sunCol; varying vec3 vP;
       float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
         return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y); }
       float fbm(vec2 p){ float v = 0., a = .5; for (int i = 0; i < 5; i++){ v += a*noise(p); p = p*2.03 + 7.1; a *= .5; } return v; }
       void main(){ float h = clamp(vP.y*1.6+0.05,0.,1.); vec3 c = mix(horizon, top, pow(h,0.7));
+        // v99 dreamy sky: a soft lilac band just above the horizon and a warm glow round the sun
+        c = mix(c, mix(horizon, top, 0.5) * vec3(1.06, 0.96, 1.12), smoothstep(0.02, 0.2, vP.y) * (1. - smoothstep(0.2, 0.5, vP.y)) * 0.35);
+        float sg = max(dot(vP, sunV), 0.);
+        c += sunCol * (pow(sg, 6.) * 0.22 + pow(sg, 40.) * 0.35);
         // clouds live on a band above the horizon; wrap them round the sky using the view angle
         float ang = atan(vP.z, vP.x);
         vec2 q = vec2(ang * 3.2 + time * 0.004, vP.y * 9.);
@@ -84,8 +93,10 @@ export const sky = new THREE.Mesh(
         float n = fbm(q + vec2(fbm(q * 0.7), 0.)) ;
         float cl = smoothstep(0.46, 0.66, n) * band;
         float shade = smoothstep(0.5, 0.85, fbm(q * 1.3 + 3.));
-        vec3 cc = mix(mix(cloudCol, horizon, 0.35), cloudCol, shade);
-        c = mix(c, cc, cl * 0.85);
+        // painted clouds: cool lilac undersides, bright warm tops, a little sun on the edges facing it
+        vec3 cc = mix(mix(cloudCol, horizon, 0.35) * vec3(0.94, 0.93, 1.04), cloudCol, shade);
+        cc += sunCol * pow(sg, 4.) * 0.18 * (1. - shade);
+        c = mix(c, cc, cl * 0.88);
         gl_FragColor = vec4(c,1.);
         #include <colorspace_fragment>
       }`,
@@ -110,30 +121,35 @@ export function blendPresets(na, nb, k) {
   mixC(skyUniforms.horizon.value, a.horizon, b.horizon, k);
   mixC(scene.fog.color, a.fog, b.fog, k);
   mixC(skyUniforms.cloudCol.value, a.cloud || '#ffffff', b.cloud || '#ffffff', k);
+  mixC(postMat.uniforms.haze.value, a.haze || a.fog, b.haze || b.fog, k);
+  const pu = postMat.uniforms;
+  pu.shadeMul.value.set(...[0, 1, 2].map((i) => mixN(a.shadeMul[i], b.shadeMul[i], k)));
+  pu.shadeAdd.value.set(...[0, 1, 2].map((i) => mixN(a.shadeAdd[i], b.shadeAdd[i], k)));
   mixC(sun.color, a.sun, b.sun, k); sun.intensity = mixN(a.sunI, b.sunI, k);
   mixC(hemi.color, a.hemiSky, b.hemiSky, k); mixC(hemi.groundColor, a.hemiGround, b.hemiGround, k); hemi.intensity = mixN(a.hemiI, b.hemiI, k);
   mixC(rimUniform.value, a.rim, b.rim, k); rimStrength.value = mixN(a.rimI, b.rimI, k);
   const n = env.cur;
   n.motes = mixN(a.motes, b.motes, k); n.fire = mixN(a.fire, b.fire, k); n.night = mixN(a.night || 0, b.night || 0, k);
   for (let i = 0; i < 3; i++) n.sunDir[i] = mixN(a.sunDir[i], b.sunDir[i], k);
+  skyUniforms.sunV.value.fromArray(n.sunDir).normalize(); skyUniforms.sunCol.value.copy(sun.color).multiplyScalar(n.night > 0.5 ? 0.35 : 1);
   // v90 /og: the classic soft look has gentler sun, more sky fill and a hazier, warmer air
   if (OG.on) { sun.intensity *= 0.82; hemi.intensity *= 1.18; scene.fog.color.lerp(_cb.set('#f4e6d2'), 0.35); }
 }
 // v90 admin /og: the whole world swaps to the classic soft "storybook watercolour" look and back.
 // It only changes light, shading, outlines and colour grade; models and the map stay as they are.
 export const OG = { on: false };
-const GRAD_NOW = [0.36, 0.64, 0.86, 1.0], GRAD_OG = [0.6, 0.78, 0.92, 1.0];
+// v99: a softer painted ramp. The light still steps from shade to sun, but the steps melt into each other
+const GRAD_NOW = [0.44, 0.66, 0.9, 1.0], GRAD_OG = [0.6, 0.78, 0.92, 1.0];
 export function setOG(on) {
   OG.on = !!on;
   const st = OG.on ? GRAD_OG : GRAD_NOW;
   for (let i = 0; i < 4; i++) gradient.image.data[i] = Math.round(st[i] * 255);
-  gradient.minFilter = gradient.magFilter = OG.on ? THREE.LinearFilter : THREE.NearestFilter;
+  gradient.minFilter = gradient.magFilter = THREE.LinearFilter;
   gradient.needsUpdate = true;
   postMat.uniforms.og.value = OG.on ? 1 : 0;
   postMat.uniforms.ink.value.set(OG.on ? '#8a6a52' : '#5a3626');
   applyPreset(env.preset);
 }
-applyPreset('day');
 
 // ---------- toon materials ----------
 function makeGradient(stops) {
@@ -144,7 +160,8 @@ function makeGradient(stops) {
   t.needsUpdate = true;
   return t;
 }
-export const gradient = makeGradient([0.36, 0.64, 0.86, 1.0]);
+export const gradient = makeGradient(GRAD_NOW);
+gradient.minFilter = gradient.magFilter = THREE.LinearFilter;
 
 export const styled = { on: true };
 const swapables = [];
@@ -156,7 +173,7 @@ function addRim(m) {
     s.fragmentShader = 'uniform vec3 rimColor;\nuniform float rimStrength;\n' + s.fragmentShader.replace(
       '#include <opaque_fragment>',
       `float rimF = 1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0);
-       rimF = smoothstep(0.62, 0.9, rimF);
+       rimF = smoothstep(0.58, 0.95, rimF); // v99: a wider, gentler glow round the edges
        outgoingLight += rimColor * rimF * rimStrength;
        #include <opaque_fragment>`
     );
@@ -374,17 +391,20 @@ const postMat = new THREE.ShaderMaterial({
     tColor: { value: null }, tNormal: { value: null }, tNDepth: { value: null }, tGlow: { value: null }, glow: { value: 0.55 },
     res: { value: new THREE.Vector2() }, near: { value: camera.near }, far: { value: camera.far },
     thick: { value: 1.25 * pr }, ink: { value: new THREE.Color('#5a3626') }, og: { value: 0 },
+    haze: { value: new THREE.Color('#d8def4') }, hazeR: { value: new THREE.Vector2(40, 200) }, night: { value: 0 },
+    shadeMul: { value: new THREE.Vector3(0.86, 0.9, 1.12) }, shadeAdd: { value: new THREE.Vector3(0.03, 0.028, 0.07) },
   },
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`,
   fragmentShader: `
-    uniform sampler2D tColor, tNormal, tNDepth, tGlow; uniform vec2 res; uniform float near, far, thick, glow, og; uniform vec3 ink;
+    uniform sampler2D tColor, tNormal, tNDepth, tGlow; uniform vec2 res, hazeR; uniform float near, far, thick, glow, og, night; uniform vec3 ink, haze, shadeMul, shadeAdd;
     varying vec2 vUv;
     float lin(float d){ float z = d*2.-1.; return 2.*near*far/(far+near-z*(far-near)); }
     vec3 N(vec2 uv){ return texture2D(tNormal, uv).rgb*2.-1.; }
     void main(){
       vec2 px = thick / res;
       vec3 col = texture2D(tColor, vUv).rgb;
-      float d0 = lin(texture2D(tNDepth, vUv).r);
+      float rawD = texture2D(tNDepth, vUv).r;
+      float d0 = lin(rawD);
       vec3 n0 = N(vUv);
       float de = 0., ne = 0.;
       vec2 o[8];
@@ -399,12 +419,27 @@ const postMat = new THREE.ShaderMaterial({
       float edge = max(smoothstep(0.045, 0.1, de), smoothstep(0.5, 0.85, ne) * 0.7);
       edge *= 1. - smoothstep(90., 200., d0);
       float l = dot(col, vec3(.299,.587,.114));
-      col = mix(vec3(l), col, 1.2); // bright, toy-box colours (v82: a little softer, more painterly)
+      // v99 painted-storybook grade. Rich colours, but neon greens are calmed towards a deep leafy green
+      float gx = clamp(col.g - max(col.r, col.b) - 0.12, 0., 1.);
+      col = mix(col, vec3(l) * vec3(0.92, 1.04, 0.96), gx * 0.2);
+      col = mix(vec3(l), col, 1.24);
       col = col * vec3(1.03, 1.0, 0.95) + vec3(0.012, 0.006, 0.0);
-      // v82 storybook grade: sunny highlights glow warm, shadows lean a soft cool violet
-      col += smoothstep(0.55, 1.0, l) * 0.07 * vec3(1.0, 0.9, 0.62);
-      col = mix(col, col * vec3(0.9, 0.93, 1.1), (1. - smoothstep(0.12, 0.5, l)) * 0.55);
+      // sunny highlights glow warm and buttery
+      col += smoothstep(0.55, 1.0, l) * 0.07 * vec3(1.0, 0.88, 0.6);
+      // shade is never black: it is lifted into a soft blue-violet
+      float shd = 1. - smoothstep(0.1, 0.52, l);
+      col = mix(col, col * shadeMul + shadeAdd, shd * 0.62);
+      // moonlight: at night the whole picture cools to a deep storybook blue (lamps and magic still glow warm)
+      col = mix(col, vec3(l) * vec3(0.68, 0.66, 1.1) + col * 0.3, night * 0.42);
+      // gentle atmospheric haze: far-off land melts softly into the air (not the sky itself)
+      float hz = smoothstep(hazeR.x, hazeR.y, d0) * (1. - step(0.99999, rawD));
+      col = mix(col, haze, hz * 0.36);
+      // a painterly wash across the picture: a warm foreground melting into a cooler, airier distance
+      col *= mix(vec3(1.035, 1.0, 0.95), vec3(0.97, 0.985, 1.04), smoothstep(0.15, 0.95, vUv.y));
       col += texture2D(tGlow, vUv).rgb * glow; // soft storybook glow
+      // soft shoulder: bright snow, sand and sky roll off gently instead of burning to flat white
+      vec3 hiC = max(col - 0.8, 0.);
+      col = min(col, 0.8) + 0.2 * (1. - exp(-hiC * 5.));
       if (og > 0.5) {
         // classic soft look: gentle colours, milky lifted shadows, a warm paper wash and a dreamy glow
         float lo = dot(col, vec3(.299,.587,.114));
@@ -417,7 +452,7 @@ const postMat = new THREE.ShaderMaterial({
       col = clamp(col, 0., 1.);
       col = mix(col, ink, edge * 0.62);
       vec2 q = vUv - .5;
-      col *= mix(1., 0.9, smoothstep(0.35, 0.85, length(q*vec2(1.1,1.))));
+      col *= mix(vec3(1.), vec3(0.9, 0.88, 0.95), smoothstep(0.35, 0.85, length(q*vec2(1.1,1.)))); // a soft lilac vignette
       gl_FragColor = vec4(col, 1.);
       #include <colorspace_fragment>
     }`,
@@ -460,6 +495,7 @@ function glowPass(cam) {
 const postScene = new THREE.Scene();
 const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), postMat));
+applyPreset('day'); // (after the post pass exists, since the presets also set its haze colour)
 
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
@@ -517,7 +553,9 @@ export function render() {
   showLayers();
   const u = postMat.uniforms;
   if (!noPlants) glowPass(postCam); // (Low graphics skips the glow)
-  postMat.uniforms.glow.value = noPlants ? 0 : 0.55;
+  postMat.uniforms.glow.value = noPlants ? 0 : 0.5 + env.cur.night * 0.3; // lamps and magic glow a little more at night
+  u.night.value = env.cur.night;
+  if (scene.fog) u.hazeR.value.set(scene.fog.near * 0.42, scene.fog.far * 0.9);
   u.tColor.value = RT.color.texture; u.tNormal.value = RT.normal.texture; u.tNDepth.value = RT.normal.depthTexture; u.tGlow.value = RT.glowA.texture;
   u.res.value.set(RT.color.width, RT.color.height);
   renderer.setRenderTarget(null);

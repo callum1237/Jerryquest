@@ -179,7 +179,9 @@ export function natural(name, { pal = PAL.valley, h = 0, w = 0, fit = null, sway
       if (puff && !flower) puffNormals(geo); else if (!geo.attributes.normal) geo.computeVertexNormals();
       geo.computeBoundingBox();
       m.geometry = geo;
-      registerMesh(m, foliageMat(std.map, { lo: pal[0], hi: pal[1], y0: geo.boundingBox.min.y, y1: geo.boundingBox.max.y, sway, cut: ud.cut ? 0.5 : 0, paint: paint && !flower, mul, puff: puff && !flower }));
+      // v99: tree and bush canopies breathe in the breeze too (a slow, small sway, sized to the canopy)
+      const sw = sway || (small ? 0 : +((geo.boundingBox.max.y - geo.boundingBox.min.y) * 0.025).toFixed(3));
+      registerMesh(m, foliageMat(std.map, { lo: pal[0], hi: pal[1], y0: geo.boundingBox.min.y, y1: geo.boundingBox.max.y, sway: sw, cut: ud.cut ? 0.5 : 0, paint: paint && !flower, mul, puff: puff && !flower }));
       // small plants go on layer 3: drawn in colour only (no ink, no shadow) to keep things quick
       m.layers.set(small ? 3 : 2); m.castShadow = cast && !small; m.receiveShadow = true;
     } else {
@@ -290,10 +292,12 @@ export const blocked = (x, z) => Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE.r + 3
 const roadDist = (x, z) => { let m = 1e9; for (const [tx, tz, fx, fz] of ROADS) { const dx = tx - fx, dz = tz - fz, L2 = dx * dx + dz * dz; const t = Math.max(0, Math.min(1, ((x - fx) * dx + (z - fz) * dz) / L2)); m = Math.min(m, Math.hypot(x - (fx + dx * t), z - (fz + dz * t))); } return m; };
 const sstep = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 export const HILL_H = 4.2;
+// v99: rooms built far outside the valley can shape their own floor (the castle's grand staircase and dais).
+export const floorH = { fn: null };
 const WILD_ZONES = Object.values(ZONES).filter((Z) => Z.wild);
 export function terrainH(x, z) {
   const d = Math.hypot(x, z);
-  if (d > WORLD_R - 6 || d < 62) return 0;
+  if (d > WORLD_R - 6 || d < 62) return d > WORLD_R + 60 && floorH.fn ? floorH.fn(x, z) : 0;
   // a few broad lumps (sum of soft waves), only the tops of them are kept
   const n = Math.sin(x * 0.043 + 1.3) * Math.cos(z * 0.039 - 0.7) + 0.6 * Math.sin(x * 0.081 - z * 0.067 + 2.1) + 0.35 * Math.cos(x * 0.13 + z * 0.11);
   let h = sstep(0.35, 1.25, n);
