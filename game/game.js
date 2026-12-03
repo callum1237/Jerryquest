@@ -420,8 +420,123 @@ Object.assign(QUESTS, {
     done: 'The Heartstone shattered into shards when the seal broke. Find them, hero.',
     need: { kills: 3 }, prefer: 'skel', reward: { coins: 60, xp: { hero: 200 } }, desc: 'Defeat 3 skeletons at the camp south-west of the village, then return to King Jerrold.',
   },
+  // Story steps between the bosses (Dec 3, Callum: "a lot longer", and "not just running back and forth").
+  // hunt: one big named monster wakes at a spot. spots: glowing clues to find, some guarded by an ambush.
+  st_watch: {
+    story: true, chapter: 'Chapter 1', name: 'The Night Watch', giver: 'king', after: ['st_1'],
+    intro: `Every night the dead march out of Haunted Hollow, and every night there are more of them. Captain Rowan's scouts saw who leads them: a huge skeleton in rusted armour, swinging an axe as big as a door. The Barrow Captain. Go north to the edge of the Hollow and put him back in the ground.`,
+    ready: `The Barrow Captain is dust! Rowan says you fought like three of his guards. But as he fell, he kept saying one word, over and over. A name. When I told Fenwick, he dropped his teacup.`, done: `The Barrow Captain sleeps again. The roads are safer at night.`,
+    need: { hunt: 1 }, hunt: { key: 'barrow', base: 'skel_warrior', name: 'The Barrow Captain', lv: 10, big: 1.9, hp: 5, tint: '#56606e', weapon: 'axe_2handed', x: -7, z: -80, in: 'out', adds: ['skel_minion', 3], shout: "The King's little soldier! Join my guard... FOREVER!" },
+    reward: { coins: 160, xp: { hero: 500 } }, desc: 'Find and defeat the Barrow Captain at the southern edge of Haunted Hollow.',
+  },
+  st_records: {
+    story: true, chapter: 'Chapter 1', name: 'The Torn Pages', giver: 'king', after: ['st_watch'],
+    intro: `Fenwick opened the old record vault and found every book about the Heartstone... with a hundred years of pages torn out. But the wind has been blowing old paper all over the valley this week. Find the torn pages before the dead do. Look for the glowing spots near the Crags, Honeymeadow and Glimmerwood.`,
+    ready: `Three pages. The Royal Wizard went into the deep caves and came back white as chalk. A stone cut big enough to hold a man. And his name, never to be spoken again, signed with a little shaky "F". Fenwick says lots of names start with F. He said it very fast. Well. The biggest shard is still in the Ember Cave. It is time to face Gagron.`, done: `The torn pages sit on my desk. Fenwick will not look at them.`,
+    need: { clues: 3 }, clueName: 'Torn pages found',
+    spots: [
+      { x: -73, z: -4, in: 'out', title: 'A torn page', text: '"...the Royal Wizard went down into the deep caves alone, and came back white as chalk. He would not say what he saw. He only said: it is waking."' },
+      { x: 3, z: 75, in: 'out', title: 'A torn page', text: '"...the King has ordered a great stone cut from the heart of the mountain. The Royal Wizard says it must be big enough to hold a man. Nobody understands why."', ambush: ['skel_minion', 3] },
+      { x: 75, z: 5, in: 'out', title: 'A torn page', text: '"...by order of the King, the name of the Royal Wizard is never to be spoken again, and every record of him is to be destroyed." At the bottom, a small, shaky signature: just the letter F.', ambush: ['skel_warrior', 2] },
+    ],
+    reward: { coins: 180, xp: { hero: 600 } }, desc: 'Find the 3 torn pages (glowing spots near the Grumble Crags, Honeymeadow and Glimmerwood), then return to King Jerrold.',
+  },
+  st_trail: {
+    story: true, chapter: 'Chapter 1', name: "Harold's Trail", giver: 'king', after: ['st_crags', 'st_hollow'],
+    intro: `Grey is creeping out of Glimmerwood like spilled ink, and it is following a trail of enormous footprints. Harold's. Follow them through the edge of the forest and find out what he is up to. His shadow copies will be watching, so keep your sword handy.`,
+    ready: `A wet hanky with an "H" on it, and words scratched in the dirt: "HE PROMISED NOBODY WOULD LAUGH." So Harold is lonely and angry, and somebody is feeding that. Be careful in there, hero. Sad giants hit the hardest.`, done: `You followed Harold's trail to the heart of Glimmerwood.`,
+    need: { clues: 3 }, clueName: 'Footprints followed',
+    spots: [
+      { x: 74, z: -12, in: 'out', title: 'A giant footprint', text: 'A grey footprint as big as a bathtub. The grass inside it has gone the colour of ash, and it crunches when you step on it.', ambush: ['gloom_shadow', 2] },
+      { x: 74, z: 22, in: 'out', title: 'A dropped hanky', text: 'A hanky the size of a bedsheet, embroidered with a curly "H". It is soaking wet. Has Harold been... crying?', ambush: ['gloom_shadow', 3] },
+      { x: 79, z: -22, in: 'out', title: 'Words in the dirt', text: 'A ring of grey mushrooms. In the middle, scratched deep into the dirt with a giant finger: "HE PROMISED NOBODY WOULD EVER LAUGH AGAIN."', ambush: ['skel_mage', 2] },
+    ],
+    reward: { coins: 240, xp: { hero: 800 } }, desc: "Follow Harold's footprints (glowing spots on the near edge of Glimmerwood), then return to King Jerrold.",
+  },
+  st_frost_supply: {
+    story: true, chapter: 'Chapter 2', name: "Rimejaw's Hoard", giver: 'elder', after: ['st_frost1'], land: 'frost',
+    intro: `The road to the palace is buried under ice as hard as stone, and Frida needs frostsilver to forge picks. Trouble is, every scrap of frostsilver for miles has been stolen by Old Rimejaw, an ancient yeti who sleeps on his pile of it in Snowman Hills, east of here. Wake him up. Then take it back.`,
+    ready: `Rimejaw's whole hoard! Enough picks for the village. While Frida hammers, let me tell you a story. The Queen has sat beside the North Wardstone for a hundred years. She never sleeps. My granny said she was waiting for a friend who never came back.`, done: `The ice road is cut. Ogre's Pass lies ahead.`,
+    need: { hunt: 1 }, hunt: { key: 'rimejaw', base: 'yeti', name: 'Old Rimejaw', lv: 22, big: 1.25, hp: 5, x: 1060, z: 8, in: 'frost', adds: ['frost_minion', 3], shout: 'RIMEJAW\'S SILVER! MINE! ALL MINE!' },
+    reward: { coins: 500, xp: { hero: 4500 } }, desc: 'Defeat Old Rimejaw in Snowman Hills (east of Snowdrop), then return to Elder Mittens.',
+  },
+  st_frost_letters: {
+    story: true, chapter: 'Chapter 2', name: 'Letters in the Ice', giver: 'elder', after: ['st_grumble'], land: 'frost',
+    intro: `Since Grumblefrost fell, travellers keep finding little letters frozen inside blocks of ice, all over the peaks. Frost skeletons guard some of them. Find four and bring them back. I want to know who the Queen has been writing to.`,
+    ready: `A hundred years of letters, all to one person: ${DK}. Hero, the Queen KNEW the Dark King, before he was the Dark King. Whatever she has been guarding, she has been doing it for love. ...The Avalanche Twins still stand between you and her, though.`, done: `The Queen's letters sit drying by the fire. Nobody wants to read them twice.`,
+    need: { clues: 4 }, clueName: 'Frozen letters found',
+    spots: [
+      { x: 948, z: 8, in: 'frost', title: 'A frozen letter', text: '"My dear old friend ${DK}, it has been one year. The snow is holding. I am holding. Please come back."' },
+      { x: 972, z: 32, in: 'frost', title: 'A frozen letter', text: '"...ten years now. The village children call me the Ice Queen and run away. I let them. Better they fear me than learn what sleeps under the mountain."', ambush: ['frost_minion', 3] },
+      { x: 1052, z: 16, in: 'frost', title: 'A frozen letter', text: '"...fifty years. I do not remember the sound of your laugh any more. I only remember your promise: do not let it out. I will not."' },
+      { x: 1010, z: -12, in: 'frost', title: 'A frozen letter', text: '"...one hundred years. Something has changed. The stone is warm. I think you are waking, ${DK}. I think you are angry. I am so sorry."', ambush: ['frost_warrior', 2] },
+    ],
+    reward: { coins: 700, xp: { hero: 7000 } }, desc: 'Find the 4 frozen letters (glowing spots around Frostwhisker Peaks), then return to Elder Mittens.',
+  },
+  st_frost_harold: {
+    story: true, chapter: 'Chapter 2', name: 'Footprints in the Snow', giver: 'elder', after: ['st_thaw'], land: 'frost',
+    intro: `Harold left footprints in the snow as big as bathtubs, and shadow wolves are following them like ducklings. Follow the trail north towards the cliffs. Find out where he went with half our Wardstone.`,
+    ready: `The footprints stopped at the cliff edge and went UP, into the clouds? And you saw chains up there? Then whatever he is taking the Wardstone to, it is not on the ground. Go south for now, hero. The marsh folk sent a bird begging for help.`, done: `The footprints end at the cliff edge. Captain Barnaby can sail you south to Gobbler Marsh for Chapter 3.`,
+    need: { clues: 3 }, clueName: 'Trail followed',
+    spots: [
+      { x: 986, z: -24, in: 'frost', title: 'A giant footprint', text: 'A footprint as big as a bathtub, full of grey slush. The snow around it has gone the colour of ash.' },
+      { x: 1022, z: -34, in: 'frost', title: 'Torn grey cloth', text: 'A strip of grey cloth caught on an icicle, and paw prints all around it. Shadow wolves have been following him.', ambush: ['thaw_shadow', 2] },
+      { x: 1028, z: -60, in: 'frost', title: 'The cliff edge', text: 'The footprints stop dead at the edge of the cliff. High above, through the clouds, you see the faint shape of enormous chains, swinging in the wind... Then the shadow wolves attack!', ambush: ['thaw_shadow', 4] },
+    ],
+    reward: { coins: 1500, xp: { hero: 16000 } }, desc: "Follow Harold's trail (glowing spots north of Snowdrop) towards the cliffs, then return to Elder Mittens.",
+  },
+  st_reeds: {
+    story: true, chapter: 'Chapter 3', name: 'Voices in the Reeds', giver: 'croakley', after: ['st_marsh1'], land: 'marsh',
+    intro: `The singing comes from deep in the reeds, where the bog-folk live now. Follow it. Find out what happened to my fishermen. And hero... whatever you find out there, try not to hurt them too much. They were my neighbours.`,
+    ready: `You found Old Bartholomew? Green as a frog and singing with his eyes shut? And he said "the witch... the cauldron"? Then it is Mother Mire. It has always been Mother Mire.`, done: `The singing in the reeds is quieter in the daytime now.`,
+    need: { clues: 3 }, clueName: 'Signs in the reeds',
+    spots: [
+      { x: 1974, z: 18, in: 'marsh', title: 'A fishing boot', text: 'A fishing boot stuck in the mud, still warm. Somewhere out in the reeds, someone is humming a sad little song.', ambush: ['mud_gloop', 3] },
+      { x: 1966, z: -14, in: 'marsh', title: 'A tangled net', text: 'A fishing net wound round a reed, with a green, webbed handprint pressed into it. The humming is louder now. It is coming from all around you.', ambush: ['bog_witchling', 2] },
+      { x: 1986, z: -34, in: 'marsh', title: 'Old Bartholomew', text: 'Old Bartholomew the fisherman, waist-deep in black water, green as a frog, singing with his eyes shut. He opens one eye and whispers: "the witch... the cauldron..." Then the bog-folk rise out of the water around you!', ambush: ['bog_knight', 3] },
+    ],
+    reward: { coins: 1900, xp: { hero: 25000 } }, desc: 'Follow the singing through the reeds (glowing spots west of Lilypad Landing), then return to Mayor Croakley.',
+  },
+  st_cure: {
+    story: true, chapter: 'Chapter 3', name: 'Clean Water', giver: 'croakley', after: ['st_mire'], land: 'marsh',
+    intro: `Mother Mire said clean water turns them back. Bramblewick can build a filter for the village well, but it needs mireiron from the bottom of the Deep Pool. Fish up 5 mireiron ore and bring it here, and we will bring our neighbours home.`,
+    ready: `The filter works! Old Bartholomew drank a cup and went from green to... a sort of pale green. He knew his own name! He says the bog-folk were singing to something under the Gobbler's pool. Something with a glowing stone in its belly.`, done: `The well runs clean. The bog-folk come to drink, one or two at a time.`,
+    need: { mireiron_ore: 5 }, reward: { coins: 2600, xp: { hero: 32000 } }, desc: 'Fish 5 mireiron ore from the Deep Pool in Gobbler Marsh and bring it to Mayor Croakley.',
+  },
+  st_hunters: {
+    story: true, chapter: 'Chapter 3', name: "The Dark King's Hound", giver: 'croakley', after: ['st_choice'], land: 'marsh',
+    intro: `Hero, something is hunting you. A shadow-wolf as tall as a house, with far too many eyes, has been sniffing round the edge of the marsh, asking for "the one who touched the stone". They call it Skulk, the Dark King's Hound. It is east of the village, by the Deep Pool. Better you find it than it finds you.`,
+    ready: `It carried orders with a black seal: "Bring me the one who touched the stone. Unharmed. I want to talk." TALK? The Dark King wants to talk to you? Well, he can wait. Professor Tinkerwell has written from Brassbolt Sands. Captain Barnaby can sail you south.`, done: `Skulk is gone. Captain Barnaby can sail you to Brassbolt Sands for Chapter 4.`,
+    need: { hunt: 1 }, hunt: { key: 'skulk', base: 'frost_wolf', name: "Skulk, the Dark King's Hound", lv: 34, big: 2.6, hp: 5, tintAll: '#3a2858', x: 2034, z: 22, in: 'marsh', adds: ['thaw_shadow', 4], shout: 'Found you. HE wants a word.' },
+    reward: { coins: 3600, xp: { hero: 40000 } }, desc: "Hunt down Skulk, the Dark King's Hound, east of Lilypad Landing near the Deep Pool.",
+  },
+  st_dig: {
+    story: true, chapter: 'Chapter 4', name: 'The Deep Scan', giver: 'tinkerwell', after: ['st_sand1'], land: 'sands',
+    intro: `My deep-scanner can see right through the sand, but it runs on sunstone. Mine me 6 sunstone from the glowing rocks and I will show you what the old clockwork kingdom is hiding down there.`,
+    ready: `Look at the screen! There is the old city... the Colossus... and under ALL of it, deeper than anything should be, something huge and round and pale. Like a moon, buried in the earth. And it is moving, hero. Slowly. It is breathing.`, done: `Tinkerwell's scanner hums quietly. He has covered the screen with a tea towel.`,
+    need: { sunstone_ore: 6 }, reward: { coins: 4500, xp: { hero: 42000 } }, desc: 'Mine 6 sunstone in Brassbolt Sands and bring it to Professor Tinkerwell.',
+  },
+  st_pomp_trail: {
+    story: true, chapter: 'Chapter 4', name: 'The Shiny Trail', giver: 'tinkerwell', after: ['st_storm'], land: 'sands',
+    intro: `That invitation was for Pompington, and the clockwork soldiers out there have all been polished to a mirror shine. He has been here. Search the dunes for anything he dropped, and watch out for his shiny soldiers.`,
+    ready: `His diary pages! He pried the core out of the Heartstone himself, for a promise of glory, and it whispers to him at night. Oh, Pompington. And now he is in Rustwind Yard in my battle-suit. Go and get him, hero.`, done: `Pompington's diary sits on Tinkerwell's bench, under a heavy spanner.`,
+    need: { clues: 3 }, clueName: 'Diary pages found',
+    spots: [
+      { x: 2978, z: 6, in: 'sands', title: "Pompington's diary", text: '"Dear Diary, a letter came today with a black seal. HE says when the Heartstone opens, everyone will finally know my name!"', ambush: ['clock_soldier', 2] },
+      { x: 3028, z: 4, in: 'sands', title: "Pompington's diary", text: '"Dear Diary, I did it. I took out the little stone in the middle. It is so heavy. It is so cold. It whispers to me at night."', ambush: ['clock_conjurer', 2] },
+      { x: 3022, z: -24, in: 'sands', title: "Pompington's diary", text: '"Dear Diary, HE wants the Professor\'s battle-suit next. Then I shall be a legend. Then they will cheer for me. Won\'t they?"', ambush: ['clock_soldier', 3] },
+    ],
+    reward: { coins: 6000, xp: { hero: 52000 } }, desc: "Find Pompington's 3 lost diary pages (glowing spots in the dunes), then return to Professor Tinkerwell.",
+  },
+  st_last_guard: {
+    story: true, chapter: 'Chapter 4', name: 'The Thing from the Crack', giver: 'tinkerwell', after: ['st_colossus'], land: 'sands',
+    intro: `With the Colossus down, cracks have opened across the plaza, and pale light is leaking out of them. Something came up through the biggest crack last night. Something pale, and huge, and wrong. It is east of the plaza. Stop it before it reaches Oasis Rest!`,
+    ready: `You beat it? Good. That light, hero. It is the same pale light I saw on my scanner. Whatever is under the sand, it knows the Colossus is gone, and it is sending things up. And... what is that shape rising in the north?`, done: `The cracks in the plaza glow faintly at night. Nobody walks there after dark.`,
+    need: { hunt: 1 }, hunt: { key: 'crackthing', base: 'dune_stalker', name: 'The Thing from the Crack', lv: 48, big: 1.3, hp: 6, tintAll: '#e6ecf8', x: 3018, z: -32, in: 'sands', adds: ['sand_gloop', 4], shout: '*a sound like the moon breathing*' },
+    reward: { coins: 8000, xp: { hero: 70000 } }, desc: 'Defeat the Thing from the Crack, east of Colossus Plaza.',
+  },
   st_dragon: {
-    story: true, chapter: 'Chapter 1', name: "Gagron's Lair", giver: 'king', after: ['st_1'], bossType: 'boss_gagron',
+    story: true, chapter: 'Chapter 1', name: "Gagron's Lair", giver: 'king', after: ['st_records'], bossType: 'boss_gagron',
     intro: `When the Heartstone broke, its biggest shard fell into the Ember Cave, north-east of the castle. Something woke up down there: Gagron the Hideous, a fire dragon, and he is guarding it. Watch the ground: when it glows, his fire is coming. Jump, dash or run!`,
     ready: `You beat Gagron and brought back the shard! It is warm as a hearth. But he told you something else, did he not? That he GUARDED the Heartstone once, long before I was born, and that I "do not know what I guard". Hmph. Dragons say all sorts of things. He also says a pale giant threw the shard into his cave. Harold the Grotesque.`, done: `The Ember shard glows on its stand. Gagron lives by the village well now, and he keeps staring up at the castle.`,
     need: { boss: 1 }, reward: { coins: 200, xp: { hero: 700 } }, desc: 'Defeat Gagron the Hideous in the Ember Cave (north-east of the castle).',
@@ -433,7 +548,7 @@ Object.assign(QUESTS, {
     need: { boss: 1 }, reward: { coins: 150, xp: { hero: 500 } }, desc: 'Defeat Bonecrusher in the Grumble Crags (west).',
   },
   st_glimmer: {
-    story: true, chapter: 'Chapter 1', name: 'Harold the Grotesque', giver: 'king', after: ['st_crags', 'st_hollow'], bossType: 'boss_gloom',
+    story: true, chapter: 'Chapter 1', name: 'Harold the Grotesque', giver: 'king', after: ['st_trail'], bossType: 'boss_gloom',
     intro: `Bonecrusher and Rattlebones both said the same name: Harold. Harold the Grotesque, a giant as pale as milk, who handed out the shards like party favours. He sits in Glimmerwood, to the east, drinking the colour out of the forest with the last shard. He is ${DARK_KING}'s right hand in this land. Beat him, and bring that shard home.`,
     ready: `The Glimmerwood shard! All four pieces are home... and yet the Heartstone will not mend. And Harold got away? He laughed, said "HE is calling me", stepped into a shadow and was gone? I do not like that at all. Come back and speak with me.`, done: `The shards are home, but something is still wrong with the Heartstone. And Harold is out there somewhere.`,
     need: { boss: 1 }, reward: { coins: 300, xp: { hero: 900 } }, desc: 'Defeat Harold the Grotesque in Glimmerwood (east).',
@@ -459,13 +574,13 @@ Object.assign(QUESTS, {
     need: { kills: 6 }, reward: { coins: 300, xp: { hero: 2500 } }, desc: 'Defeat 6 frost monsters in Frostwhisker Peaks.',
   },
   st_grumble: {
-    story: true, chapter: 'Chapter 2', name: 'The Ogre of the Pass', giver: 'elder', after: ['st_frost1'], bossType: 'boss_grumble', land: 'frost',
+    story: true, chapter: 'Chapter 2', name: 'The Ogre of the Pass', giver: 'elder', after: ['st_frost_supply'], bossType: 'boss_grumble', land: 'frost',
     intro: 'The path to the Ice Palace is blocked by Grumblefrost, a snow ogre the size of a house. He rolls snowballs bigger than my cottage. When you see the long line on the ground, get out of its way! And when his axe sticks in the ice, hit him hard.',
     ready: 'Grumblefrost is snoring in a snowdrift! The pass is open.', done: 'The pass to the palace is clear, thanks to you.',
     need: { boss: 1 }, reward: { coins: 600, xp: { hero: 6000 } }, desc: 'Defeat Grumblefrost at Ogre\'s Pass (north-west of Snowdrop).',
   },
   st_twins: {
-    story: true, chapter: 'Chapter 2', name: 'The Avalanche Twins', giver: 'elder', after: ['st_grumble'], bossType: 'boss_twin_a', land: 'frost',
+    story: true, chapter: 'Chapter 2', name: 'The Avalanche Twins', giver: 'elder', after: ['st_frost_letters'], bossType: 'boss_twin_a', land: 'frost',
     intro: 'Hail and Sleet, the Avalanche Twins, guard Twins\' Ridge for the Queen. They share one strength between them: hurt one and the other gets furious. Bring a friend if you can, one for each twin!',
     ready: 'Both twins beaten at once! The snowmen are cheering. Well, they would be, if they could move.', done: 'Twins\' Ridge is quiet again.',
     need: { boss: 1 }, reward: { coins: 700, xp: { hero: 7000 } }, desc: 'Defeat both Avalanche Twins on Twins\' Ridge (north-east).',
@@ -480,24 +595,24 @@ Object.assign(QUESTS, {
     story: true, chapter: 'Chapter 2', name: 'Thaw', giver: 'elder', after: ['st_frost_boss'], land: 'frost', onStart: () => startThaw(),
     intro: 'Oh dear, oh dear. The Queen was right: her cold was holding the darkness back. The Wardstone of the North is cracking, and shadow wolves are coming for it. She will re-freeze it, but she needs time. Go to the palace and hold them off!',
     ready: `The Wardstone is frozen again... but only HALF of it. That pale giant, Harold, came out of the storm, ripped the other half clean off and walked away into the sky with it. He was BIGGER, hero. Much bigger than the stories say. And the Queen sends a warning: a man in very shiny armour came to her palace last month, asking all about Wardstones. Oh, and the Wardstone glowed when you touched it. Another memory.`,
-    done: `The north is safe, for now. Captain Barnaby can sail you south to Gobbler Marsh for Chapter 3.`,
+    done: `The north is safe, for now. But where did Harold go?`,
     need: { kills: 12 }, reward: { coins: 1200, xp: { hero: 12000 } }, desc: 'Defend the Wardstone at the Ice Palace: defeat 12 shadow wolves or frost monsters.',
   },
   // Chapter 3: Gobbler Marsh. Captain Barnaby sails there once the north is safe.
   st_marsh1: {
-    story: true, chapter: 'Chapter 3', name: 'Welcome to the Murk', giver: 'croakley', after: ['st_thaw'], land: 'marsh',
+    story: true, chapter: 'Chapter 3', name: 'Welcome to the Murk', giver: 'croakley', after: ['st_frost_harold'], land: 'marsh',
     intro: `Ribbit! Oh! Sorry, a visitor. I am Mayor Croakley of Lilypad Landing. Things keep VANISHING here: boots, boats, a whole bridge. And now... people. Three of my fishermen went out last week and never came home. Something is wrong in this marsh, and the slimes and bats are getting bolder every night. Thin them out for us, would you?`,
     ready: `The bog is a bit less bitey. But listen. At night, out in the reeds, I can hear my fishermen SINGING. They should not be singing, hero. They should be home.`, done: 'Lilypad Landing breathes easier, thanks to you.',
     need: { kills: 8 }, reward: { coins: 1500, xp: { hero: 20000 } }, desc: 'Defeat 8 monsters in Gobbler Marsh.',
   },
   st_mire: {
-    story: true, chapter: 'Chapter 3', name: 'Mother Mire', giver: 'croakley', after: ['st_marsh1'], bossType: 'boss_mire', land: 'marsh',
+    story: true, chapter: 'Chapter 3', name: 'Mother Mire', giver: 'croakley', after: ['st_reeds'], bossType: 'boss_mire', land: 'marsh',
     intro: `Mother Mire, the bog witch of Mire Hollow, says she is guarding the Marsh Wardstone. But her cauldron bubbles all night, and every time it does, someone else goes missing. Go and ask her some questions. With your sword out.`,
     ready: `She was turning my villagers into bog creatures? For the Dark King's army? All for a promise of being young again? That is the most horrible thing I have ever heard. The poor things are still out in the reeds, singing.`, done: `Mire Hollow is quiet. The cauldron has gone cold, and the singing is softer now.`,
     need: { boss: 1 }, reward: { coins: 2500, xp: { hero: 30000 } }, desc: 'Defeat Mother Mire in Mire Hollow (west).',
   },
   st_sogg: {
-    story: true, chapter: 'Chapter 3', name: 'The Sunken Knight', giver: 'croakley', after: ['st_mire'], bossType: 'boss_sogg', land: 'marsh',
+    story: true, chapter: 'Chapter 3', name: 'The Sunken Knight', giver: 'croakley', after: ['st_cure'], bossType: 'boss_sogg', land: 'marsh',
     intro: 'A knight has risen out of the Sunken Ruins! Rusty, soggy and VERY cross. Mother Mire must have woken him. He has been underwater for a hundred years, so he might know where the Wardstone went. Beat some sense into him!',
     ready: 'Sir Soggington says the Wardstone is in the Gobbler\'s BELLY? Well, that explains the burping.', done: 'Sir Soggington dries out by the well now, teaching sword drills to the tadpoles.',
     need: { boss: 1 }, reward: { coins: 2800, xp: { hero: 34000 } }, desc: 'Defeat Sir Soggington in the Sunken Ruins (east).',
@@ -523,18 +638,18 @@ Object.assign(QUESTS, {
   st_choice: {
     story: true, chapter: 'Chapter 3', name: 'Light or Dark', giver: 'croakley', after: ['st_gobbler'], land: 'marsh', onStart: () => openPathChoice(),
     intro: 'The Marsh Wardstone has split into a black half and a white half. They hum when you come near. Mother Mire says whoever touches them first takes in their power. Dark, light... or neither. Choose carefully, hero. (The King\'s wizard can undo it later, for a price.)',
-    ready: 'It is done. The halves have gone quiet. You feel... different.', done: 'You made your choice at the Marsh Wardstone.',
+    ready: 'It is done. The halves have gone quiet. You feel... different.', done: 'You made your choice at the Marsh Wardstone. Something out in the marsh felt it too.',
     need: { choice: 1 }, reward: { coins: 3000, xp: { hero: 30000 } }, desc: 'Touch the Wardstone halves and choose: Vampire, Angel or Human. (Talk to Mayor Croakley.)',
   },
   // Chapter 4: Brassbolt Sands. Captain Barnaby sails there once you have chosen your path.
   st_sand1: {
-    story: true, chapter: 'Chapter 4', name: 'Sand in Everything', giver: 'tinkerwell', after: ['st_choice'], land: 'sands',
+    story: true, chapter: 'Chapter 4', name: 'Sand in Everything', giver: 'tinkerwell', after: ['st_hunters'], land: 'sands',
     intro: 'Ah! A visitor! Mind the gears. I am Professor Tinkerwell, last engineer of old Brassbolt. Under this sand sleeps a whole clockwork kingdom, and something is WINDING IT BACK UP. Clockwork soldiers marching about, sand gloops in my socks... Clear some out so I can think!',
     ready: 'Splendid! Those soldiers had fresh oil in their joints. Someone is maintaining them. Someone with very shiny taste.', done: 'Oasis Rest can hear itself think again.',
     need: { kills: 10 }, reward: { coins: 5000, xp: { hero: 45000 } }, desc: 'Defeat 10 monsters in Brassbolt Sands.',
   },
   st_sphinx: {
-    story: true, chapter: 'Chapter 4', name: 'The Sphinx Engine', giver: 'tinkerwell', after: ['st_sand1'], land: 'sands',
+    story: true, chapter: 'Chapter 4', name: 'The Sphinx Engine', giver: 'tinkerwell', after: ['st_dig'], land: 'sands',
     intro: 'The Sphinx Engine guards the old kingdom\'s memory. It knows where the Desert Wardstone went, but it only talks to people who answer its riddles. Three right answers. Wrong answers make it... cross. Its voicebox, Cogsworth, stands between its paws.',
     ready: `Three riddles! You clever thing. The Sphinx says the Desert Wardstone sits in the chest of the Colossus, and has for nine hundred years, "to guard the sleeper below". What sleeper? Oh, I do not like the sound of that at all.`, done: 'The Sphinx Engine purrs when you walk past now.',
     need: { riddles: 3 }, reward: { coins: 4000, xp: { hero: 40000 } }, desc: 'Answer 3 riddles at the Sphinx Engine (west). Talk to Cogsworth.',
@@ -546,7 +661,7 @@ Object.assign(QUESTS, {
     need: { crates: 4 }, reward: { coins: 4500, xp: { hero: 42000 } }, desc: 'Find the 4 lost caravan crates in the sandstorm.',
   },
   st_pomp: {
-    story: true, chapter: 'Chapter 4', name: 'The Shiny Traitor', giver: 'tinkerwell', after: ['st_storm'], bossType: 'boss_pomp', land: 'sands',
+    story: true, chapter: 'Chapter 4', name: 'The Shiny Traitor', giver: 'tinkerwell', after: ['st_pomp_trail'], bossType: 'boss_pomp', land: 'sands',
     intro: `Pompington is working for the Dark King! He has stolen my battle-suit from Rustwind Yard: rockets, a big sword, the lot. I think he is the one who cracked your Heartstone, hero. Go and get my suit back, and get the truth out of him.`,
     ready: `So it WAS him. Pompington pried the core out of the Heartstone with his own hands, for a promise of glory. And then a letter came for him, and every scrap of gold on that suit burned away in front of you? The Dark King does not forgive failure. Remember that.`, done: `Pompington sits at Oasis Rest, staring at nothing. Somebody should talk to him, one day.`,
     need: { boss: 1 }, reward: { coins: 7000, xp: { hero: 60000 } }, desc: 'Defeat Sir Percival Pompington in Rustwind Yard (east).',
@@ -558,7 +673,7 @@ Object.assign(QUESTS, {
     need: { boss: 1 }, reward: { coins: 10000, xp: { hero: 90000 } }, desc: 'Defeat the Brassbolt Colossus in Colossus Plaza (north).',
   },
   st_castle: {
-    story: true, chapter: 'Chapter 4', name: 'The Floating Castle', giver: 'tinkerwell', after: ['st_colossus'], land: 'sands',
+    story: true, chapter: 'Chapter 4', name: 'The Floating Castle', giver: 'tinkerwell', after: ['st_last_guard'], land: 'sands',
     intro: 'Something huge is rising behind the plaza. Go to the lookout on the north road and see what it is. Take your friends. Take biscuits.',
     ready: `A castle. Floating. That is HIS castle, hero. And a bird just came from King Jerrold. He says he is sorry. He has always known who was locked inside the Heartstone. His grandfather made him promise never to tell anyone, not even you.`, done: `The Floating Castle hangs in the sky. Chapter 5 is coming soon!`,
     need: { castle: 1 }, reward: { coins: 6000, xp: { hero: 50000 } }, desc: 'Go to the lookout north of Oasis Rest and see what is rising.',
@@ -568,10 +683,10 @@ Object.assign(QUESTS, {
 // The Prologue and Chapters 1 to 4 are playable; Chapter 5 is the plan.
 const CHAPTERS = [
   { id: 'pro', tag: 'Prologue', name: 'The Crack', land: 'Jerry Valley', quests: ['st_1'] },
-  { id: 'c1', tag: 'Chapter 1', name: 'The Shards', land: 'Jerry Valley', quests: ['st_dragon', 'st_crags', 'st_glimmer', 'st_hollow', 'st_socket'] },
-  { id: 'c2', tag: 'Chapter 2', name: 'The Frozen North', land: 'Frostwhisker Peaks', quests: ['st_frost1', 'st_grumble', 'st_twins', 'st_frost_boss', 'st_thaw'] },
-  { id: 'c3', tag: 'Chapter 3', name: 'The Hungry Swamp', land: 'Gobbler Marsh', quests: ['st_marsh1', 'st_mire', 'st_sogg', 'st_goon', 'st_lantern', 'st_gobbler', 'st_choice'] },
-  { id: 'c4', tag: 'Chapter 4', name: 'The Clockwork Ruins', land: 'Brassbolt Sands', quests: ['st_sand1', 'st_sphinx', 'st_storm', 'st_pomp', 'st_colossus', 'st_castle'] },
+  { id: 'c1', tag: 'Chapter 1', name: 'The Shards', land: 'Jerry Valley', quests: ['st_watch', 'st_records', 'st_dragon', 'st_crags', 'st_hollow', 'st_trail', 'st_glimmer', 'st_socket'] },
+  { id: 'c2', tag: 'Chapter 2', name: 'The Frozen North', land: 'Frostwhisker Peaks', quests: ['st_frost1', 'st_frost_supply', 'st_grumble', 'st_frost_letters', 'st_twins', 'st_frost_boss', 'st_thaw', 'st_frost_harold'] },
+  { id: 'c3', tag: 'Chapter 3', name: 'The Hungry Swamp', land: 'Gobbler Marsh', quests: ['st_marsh1', 'st_reeds', 'st_mire', 'st_cure', 'st_sogg', 'st_goon', 'st_lantern', 'st_gobbler', 'st_choice', 'st_hunters'] },
+  { id: 'c4', tag: 'Chapter 4', name: 'The Clockwork Ruins', land: 'Brassbolt Sands', quests: ['st_sand1', 'st_dig', 'st_sphinx', 'st_storm', 'st_pomp_trail', 'st_pomp', 'st_colossus', 'st_last_guard', 'st_castle'] },
   { id: 'c5', tag: 'Chapter 5', name: 'Castle in the Clouds', land: 'The Floating Castle', quests: [], soon: true },
 ];
 function chapterNow() {
@@ -648,6 +763,9 @@ function parseSave(d) {
       // v87: perks moved to levels 10, 25, 40, 50, then 60, 75, 90, 100 (inside levels 20, 50, 80, 100, 120...)
       if (!d.v87) { S.v87 = 1; if (S.started && S.hero.xp > 0) S.v87Note = 1; const mv = { 25: 20, 75: 80, 125: 120, 175: 180 }; for (const key of ['perks', 'perkBan']) if (S[key]) { const o = {}; for (const [k, v] of Object.entries(S[key])) o[mv[k] || k] = v; S[key] = o; } }
       if (!d.v80) { S.v80 = 1; if (Object.values(S.hero.alloc).some((v) => v > 0)) { S.hero.alloc = { atk: 0, def: 0, hp: 0, mag: 0 }; S.v80Refund = 1; } }
+      // Dec 3: new story steps were added between the bosses. Steps before a quest you've started count as done.
+      const passed = (k) => { for (const a of (QUESTS[k].after || [])) if (S.quests[a] && S.quests[a].state !== 'done') { S.quests[a].state = 'done'; passed(a); } };
+      for (const k of Object.keys(QUESTS)) if (QUESTS[k].story && S.quests[k] && S.quests[k].state !== 'todo') passed(k);
       S.owned = S.owned.filter((k) => GEAR[k]);
       for (const sl of ['weapon', 'shield', 'armour']) if (!GEAR[S.equip[sl]]) S.equip[sl] = f.equip[sl];
       delete S.cls;
@@ -5382,13 +5500,13 @@ function spawnEnemy(k, x, z) {
   // monsters far from the land's village are naturally fiercer (up to +80% health and damage, and better rewards)
   // v68: they are a few levels higher (up to +6), which raises everything else with it
   const far = farMult(e.inside, x, z), extra = Math.round((far - 1) * 8);
-  if (!T.boss && !T.town && !T.world && T.lv && extra >= 1) {
+  if (!T.boss && !T.town && !T.world && !T.hunt && T.lv && extra >= 1) {
     e.T = { ...T, coins: T.coins ? T.coins.map((c) => Math.round(c * (1 + extra * 0.15))) : T.coins, name: extra >= 2 ? `Fierce ${T.name}` : T.name };
     setLevel(e.T, T.lv + extra);
   }
   // v68.2: now and then a Champion: a few levels higher, tougher, glowing gold, with much better rewards.
   // Which monsters are Champions comes from their spot on the map, so every player sees the same ones.
-  if (!T.boss && !T.town && !T.world && !T.dragon && e.T.lv && nidHash(e.nid) % 100 < 6) {
+  if (!T.boss && !T.town && !T.world && !T.dragon && !T.hunt && e.T.lv && nidHash(e.nid) % 100 < 6) {
     const B = e.T; e.T = { ...B, elite: true, name: `Champion ${B.name.replace(/^Fierce /, '')}`, coins: B.coins ? B.coins.map((c) => c * 3) : [20, 60] };
     setLevel(e.T, B.lv + 5); e.T.hp = Math.round(e.T.hp * 1.5); e.T.xp *= 2;
     // v71: every Champion has one trick of its own (the same one for every player)
@@ -5744,7 +5862,7 @@ function levelFanfare(col) {
   if (!player.air) { player.air = true; player.vy = 9; }
   player.play('Cheer', { once: true, fade: 0.1, speed: 1.2 });
 }
-const QUEST_COUNTERS = ['kills', 'boss', 'lanterns', 'choice', 'riddles', 'crates', 'castle'];
+const QUEST_COUNTERS = ['kills', 'boss', 'lanterns', 'choice', 'riddles', 'crates', 'castle', 'clues', 'hunt'];
 const needHave = (k, st) => (QUEST_COUNTERS.includes(k) ? st[k] || 0 : S.inv[k] || 0);
 function questReady(id) {
   const q = QUESTS[id], st = S.quests[id];
@@ -5766,7 +5884,7 @@ function questNeeds(id) {
   const q = QUESTS[id], st = S.quests[id];
   return Object.entries(q.need).map(([k, n]) => ({
     key: k, n, have: Math.min(n, needHave(k, st)),
-    label: k === 'kills' ? (q.prefer === 'skel' ? 'Skeletons defeated' : 'Monsters defeated') : k === 'boss' ? `Defeat ${q.bossType === 'boss_twin_a' ? 'the Avalanche Twins' : ENEMY_TYPES[q.bossType].name}` : k === 'lanterns' ? 'Lanterns lit' : k === 'choice' ? 'Choose your path' : k === 'riddles' ? 'Riddles answered' : k === 'crates' ? 'Crates found' : k === 'castle' ? 'Reach the lookout' : ITEMS[k],
+    label: k === 'kills' ? (q.prefer === 'skel' ? 'Skeletons defeated' : 'Monsters defeated') : k === 'boss' ? `Defeat ${q.bossType === 'boss_twin_a' ? 'the Avalanche Twins' : ENEMY_TYPES[q.bossType].name}` : k === 'lanterns' ? 'Lanterns lit' : k === 'choice' ? 'Choose your path' : k === 'riddles' ? 'Riddles answered' : k === 'crates' ? 'Crates found' : k === 'castle' ? 'Reach the lookout' : k === 'clues' ? (q.clueName || 'Clues found') : k === 'hunt' ? `Defeat ${q.hunt.name}` : ITEMS[k],
   }));
 }
 // ---------- quest guide arrow ----------
@@ -5788,6 +5906,11 @@ function questTarget(id) {
     if (b) return { x: b.home.x, z: b.home.y, inside: b.inside };
   }
   if (id === 'st_thaw') { const z = LANDS.frost.zones.palace; return { x: z.x, z: z.z, inside: 'frost' }; }
+  if (q.hunt && !st.hunt) { const h = enemies.find((e) => e.T.huntQ === id && e.hp > 0); return h ? { x: h.pos.x, z: h.pos.z, inside: q.hunt.in } : { x: q.hunt.x, z: q.hunt.z, inside: q.hunt.in }; }
+  if (q.spots) {
+    const left = q.spots.map((sp, i) => ({ sp, i })).filter(({ i }) => !(st.found || []).includes(i)).sort((a, b) => (a.sp.in === where ? 0 : 1e4) + Math.hypot(a.sp.x - P.x, a.sp.z - P.z) - (b.sp.in === where ? 0 : 1e4) - Math.hypot(b.sp.x - P.x, b.sp.z - P.z));
+    if (left.length) return { x: left[0].sp.x, z: left[0].sp.z, inside: left[0].sp.in };
+  }
   if (q.need.kills || q.need.bones) {
     let best = null, bd = 1e9;
     const zone = q.land || 'out', skel = q.prefer === 'skel' || q.need.bones;
@@ -5904,7 +6027,7 @@ function questProgress(id) {
   const q = QUESTS[id], st = S.quests[id];
   return Object.entries(q.need).map(([k, n]) => {
     const have = Math.min(n, needHave(k, st));
-    return `${k === 'kills' ? (q.prefer === 'skel' ? 'Skeletons' : 'Monsters') : k === 'boss' ? (q.bossType === 'boss_twin_a' ? 'Avalanche Twins' : ENEMY_TYPES[q.bossType].name) : k === 'lanterns' ? 'Lanterns lit' : k === 'choice' ? 'Choice made' : k === 'riddles' ? 'Riddles answered' : k === 'crates' ? 'Crates found' : k === 'castle' ? 'Lookout reached' : ITEMS[k]} ${have}/${n}`;
+    return `${k === 'kills' ? (q.prefer === 'skel' ? 'Skeletons' : 'Monsters') : k === 'boss' ? (q.bossType === 'boss_twin_a' ? 'Avalanche Twins' : ENEMY_TYPES[q.bossType].name) : k === 'lanterns' ? 'Lanterns lit' : k === 'choice' ? 'Choice made' : k === 'riddles' ? 'Riddles answered' : k === 'crates' ? 'Crates found' : k === 'castle' ? 'Lookout reached' : k === 'clues' ? (q.clueName || 'Clues found') : k === 'hunt' ? q.hunt.name : ITEMS[k]} ${have}/${n}`;
   }).join(', ');
 }
 
@@ -7201,6 +7324,11 @@ function showDialog(d, opts = {}) {
   document.body.classList.add('talking');
   if (fresh) { d.classList.remove('pop'); void d.offsetWidth; d.classList.add('pop'); }
   d.classList.toggle('talky', !!opts.talky);
+  // story talks get cinematic bars, a chapter ribbon and a closer camera
+  const story = !!(opts.story || (opts.talky && talking && (talking.king || storyStep().some((k) => QUESTS[k].giver === talking.id))));
+  d.classList.toggle('story', story);
+  if (story) { let r = d.querySelector('.chapribbon'); if (!r) { r = document.createElement('span'); r.className = 'chapribbon'; d.appendChild(r); } r.textContent = `${chapterNow().tag} · ${chapterNow().name}`; }
+  cine(story || !!opts.cine);
   if (opts.talky && !d.querySelector('.skiphint')) d.insertAdjacentHTML('beforeend', `<span class="skiphint">${keyOf('interact')} to skip</span>`);
   const p = d.querySelector('p');
   if (talking && talking.accent) d.style.setProperty('--accent', talking.accent);
@@ -7260,7 +7388,7 @@ function advanceDialog() {
   return false;
 }
 let dlgClosedAt = 0;
-function closeDialog() { if (dlg) dlgClosedAt = performance.now(); $('dialog').hidden = true; $('dialog').classList.remove('shopmode'); shopState = null; talking = null; dlg = null; clearInterval(typing); document.body.classList.remove('talking'); }
+function closeDialog() { if (!$('memory')) cine(false); $('dialog').classList.remove('story'); if (dlg) dlgClosedAt = performance.now(); $('dialog').hidden = true; $('dialog').classList.remove('shopmode'); shopState = null; talking = null; dlg = null; clearInterval(typing); document.body.classList.remove('talking'); }
 
 // ---------- input ----------
 // Keybinds: every action has two keys, and the player can change both from Options.
@@ -8269,6 +8397,7 @@ function hurtEnemy(e, dmg, src = null, power = 1) {
       floatText(e.pos.clone().setY(4.2), 'It\'s going to blow!', 'miss');
     }
     if (e.T.boss && (!e.temp || e.T.world) && !bossRemote && !mobRemote && !wbRemote) bossAnnounce(e);
+    if (e.T.huntQ && S.quests[e.T.huntQ] && S.quests[e.T.huntQ].state === 'active' && !S.quests[e.T.huntQ].hunt) { S.quests[e.T.huntQ].hunt = 1; lastBossKill = now; toast(`${e.T.name} is beaten! Go back to ${npcName(QUESTS[e.T.huntQ].giver)}.`, ICONS.star, true); refreshUI(); save(); }
     const life = e.life = (e.life || 0) + 1; // each death gets its own id, so old timers can't touch a respawned monster
     e.play('Death_A', { once: true, clamp: true, fade: 0.1 });
     if (!e.T.noBones) later(0.75, () => { if (e.state === 'dead' && e.life === life) collapse(e); });
@@ -9169,6 +9298,107 @@ function makeLanterns() {
     glow.rotation.x = -Math.PI / 2; glow.position.y = 0.12; glow.layers.set(1); g.add(glow);
     addInk(g); scene.add(g); colliders.push({ x, z, r: 0.4 });
     lanterns.push({ g, lamp, glow, x, z, lit: false });
+  }
+}
+// ---------- story hunts and clues (Dec 3) ----------
+// A hunt quest wakes one big named monster (and its pack) when you get near its spot.
+// A clue quest scatters glowing spots to find: each one shows a clue, and some are guarded by an ambush.
+const questSpots = {};
+function huntType(id) {
+  const q = QUESTS[id], H = q.hunt, k = `hunt_${H.key}`;
+  if (!ENEMY_TYPES[k]) {
+    const B = ENEMY_TYPES[H.base];
+    const T = { ...B, model: B.model || H.base, inside: H.in, name: H.name, scale: (B.scale || 1.3) * (H.big || 1.8), elite: true, hunt: true, huntQ: id, mass: (B.mass || 1) * 4, coins: (B.coins || [10, 20]).map((c) => c * 8), stuck: 0 };
+    if (H.tint) T.tint = H.tint;
+    if (H.tintAll) T.tintAll = H.tintAll;
+    if (H.weapon) T.weapon = H.weapon;
+    setLevel(T, H.lv, [H.hp || 5, 1.3, 5]);
+    ENEMY_TYPES[k] = T;
+  }
+  return k;
+}
+function ambush(type, n, x, z) {
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * 6.28 + rng(), m = spawnEnemy(type, x + Math.cos(a) * 7, z + Math.sin(a) * 7);
+    m.temp = true; m.state = 'chase'; burst(m.pos.clone().setY(0.8), '#6a4a8a', 14, 4, 0.8);
+  }
+}
+function spotMesh(sp) {
+  const g = new THREE.Group();
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.8, 5, 20, 1, true), new THREE.MeshBasicMaterial({ map: pillarTex, color: '#ffe3a0', transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+  beam.position.y = 2.5; g.add(beam);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.15, 32), new THREE.MeshBasicMaterial({ color: '#ffd77a', transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.08; g.add(ring);
+  g.position.set(sp.x, 0, sp.z); g.userData.ring = ring; g.userData.beam = beam;
+  scene.add(g); return g;
+}
+function clearSpots(id) { for (const m of questSpots[id] || []) if (m) scene.remove(m); delete questSpots[id]; }
+function showClue(sp, n, total, then) {
+  talking = null;
+  const d = $('dialog');
+  d.innerHTML = `<h3></h3><p class="via">Clue ${n} of ${total}</p><div class="letter"></div><div class="row"><button class="primary" data-e="1">${n < total ? 'Keep looking' : 'Head back'}</button></div>`;
+  d.querySelector('h3').textContent = sp.title; d.querySelector('.letter').textContent = sp.text.replace(/\$\{DK\}/g, DK);
+  d.querySelector('button').onclick = () => { closeDialog(); if (then) then(); };
+  showDialog(d, { cine: true });
+}
+function cine(on) {
+  if (!$('cinebars')) { const b = document.createElement('div'); b.id = 'cinebars'; b.innerHTML = '<i></i><i></i>'; document.body.appendChild(b); }
+  document.body.classList.toggle('cine', !!on);
+}
+// "A memory in the stone": a full-screen dream scene. The lines drift in one by one; click to show them all.
+function showMemory(id, onClose) {
+  const n = +id.slice(7), el = document.createElement('div'); el.id = 'memory';
+  const paras = LETTERS[id].split('\n\n');
+  el.innerHTML = `<div class="mem-glow"></div><div class="mem-card"><small>A memory in the stone · ${n} of 4</small><h2>${['', 'The Royal Wizard', 'The Thing Below', 'The Promise', 'The Sealing'][n] || 'A memory'}</h2><div class="mem-text"></div><button class="primary big" type="button">Remember it</button></div><div class="mem-hint">Click to go on</div>`;
+  const box = el.querySelector('.mem-text');
+  for (const t of paras) { const p = document.createElement('p'); p.textContent = t; box.appendChild(p); }
+  const ps = [...box.children]; let i = 0, timer = null;
+  const step = () => { if (i < ps.length) { ps[i++].classList.add('on'); if (i >= ps.length) el.classList.add('done'); } };
+  const all = () => { while (i < ps.length) step(); };
+  const close = () => { clearInterval(timer); removeEventListener('keydown', key, true); el.classList.add('out'); setTimeout(() => el.remove(), 650); cine(false); if (onClose) onClose(); };
+  const key = (ev) => { if (!['KeyE', 'Enter', 'Space', 'Escape'].includes(ev.code)) return; ev.preventDefault(); ev.stopPropagation(); if (el.classList.contains('done')) close(); else all(); };
+  el.addEventListener('click', (ev) => { if (ev.target.closest('button')) close(); else if (!el.classList.contains('done')) all(); });
+  addEventListener('keydown', key, true);
+  document.body.appendChild(el); cine(true); sfx('whoosh');
+  setTimeout(step, 700); timer = setInterval(() => { step(); if (i >= ps.length) clearInterval(timer); }, 1900);
+}
+function questTick(dt) {
+  if (!player) return;
+  for (const id of Object.keys(QUESTS)) {
+    const q = QUESTS[id], st = S.quests[id];
+    if (!q.hunt && !q.spots) continue;
+    if (!st || st.state !== 'active') { if (questSpots[id]) clearSpots(id); continue; }
+    if (player.dead) continue;
+    if (q.hunt && !st.hunt && where === q.hunt.in && now > (st.huntAt || 0) && Math.hypot(player.pos.x - q.hunt.x, player.pos.z - q.hunt.z) < 42) {
+      const k = huntType(id);
+      if (!enemies.some((e) => e.type === k && e.hp > 0)) {
+        const H = q.hunt, e = spawnEnemy(k, H.x, H.z); e.temp = true; e.state = 'chase'; st.huntAt = now + 30;
+        burst(e.pos.clone().setY(1.5), '#ffd23f', 30, 6, 1.4); sfx('whoosh');
+        if (H.adds) ambush(H.adds[0], H.adds[1], H.x, H.z);
+        toast(`${H.name} appears!`, ICONS.star, true);
+        if ($('dialog').hidden) { camMoment = { t: 0, dur: 2.6, target: e.root.position }; cine(true); later(2.6, () => { if ($('dialog').hidden && !$('memory')) cine(false); }); }
+        if (H.shout) later(0.8, () => floatText(e.pos.clone().setY(e.T.scale * 2.2), H.shout, 'big'));
+      }
+    }
+    if (q.spots) {
+      st.found = st.found || [];
+      if (!questSpots[id]) questSpots[id] = q.spots.map((sp, i) => (st.found.includes(i) ? null : spotMesh(sp)));
+      q.spots.forEach((sp, i) => {
+        const m = questSpots[id][i]; if (!m) return;
+        m.userData.ring.rotation.z += dt * 0.8; m.userData.beam.material.opacity = 0.32 + Math.sin(now * 3 + i) * 0.12;
+        if (where !== sp.in) return;
+        if (rng() < dt * 4) burst(new THREE.Vector3(sp.x, 1 + rng() * 2, sp.z), '#ffe7a0', 1, 1.2, 0.5);
+        if (!$('dialog').hidden || Math.hypot(player.pos.x - sp.x, player.pos.z - sp.z) > 2.6) return;
+        st.found.push(i); st.clues = st.found.length; scene.remove(m); questSpots[id][i] = null;
+        sfx('win'); burst(new THREE.Vector3(sp.x, 1.2, sp.z), '#ffd77a', 36, 6, 1.2);
+        const done = st.clues >= q.spots.length;
+        showClue(sp, st.clues, q.spots.length, () => {
+          if (sp.ambush) ambush(sp.ambush[0], sp.ambush[1], sp.x, sp.z);
+          if (done) toast(`All clues found! Go back to ${npcName(q.giver)}.`, ICONS.quests || ICONS.star, true);
+        });
+        refreshUI(); save();
+      });
+    }
   }
 }
 function startLanternNight() {
@@ -10305,7 +10535,7 @@ function tick() {
   regionTick(); lightTick(); vigTick(); chipsTick();
   if (player) { goldenTick(); tinyTick(dt); pompTick(dt); }
 
-  if (player) { breathTick(); if (wolfOn && !player.wolf) wolfSet(player, true); wolfTick(player, dt, player.name); if (humanOn && !player.human) humanSet(player, true); humanTick(player, dt); if (dogOn && !player.dog) dogSet(player, true); dogTick(player, dt); gulpTick(); lanternTick(dt); wingTick(); stormTick(dt); castleTick(dt); colossusTick(dt); cosTick(); wbTick(); bossSyncTick(); if (net.on) mobFlush(); weaponSparkle(); flairTick(player, dt, player.name === 'Running_A' || player.name === 'Walking_A' || (player.name || '').startsWith('Running')); }
+  if (player) { breathTick(); if (wolfOn && !player.wolf) wolfSet(player, true); wolfTick(player, dt, player.name); if (humanOn && !player.human) humanSet(player, true); humanTick(player, dt); if (dogOn && !player.dog) dogSet(player, true); dogTick(player, dt); gulpTick(); lanternTick(dt); questTick(dt); wingTick(); stormTick(dt); castleTick(dt); colossusTick(dt); cosTick(); wbTick(); bossSyncTick(); if (net.on) mobFlush(); weaponSparkle(); flairTick(player, dt, player.name === 'Running_A' || player.name === 'Walking_A' || (player.name || '').startsWith('Running')); }
   if (player && !player.dead && !uiLock() && !gulped) {
     const busy = now < player.busyUntil;
     let mx = 0, mz = 0;
@@ -11087,9 +11317,9 @@ function talkCam(dt) {
   // stand off to one side of the pair so the speaker's face is in view and the hero isn't in the way
   const side = (a) => [dx * Math.cos(a) - dz * Math.sin(a), dx * Math.sin(a) + dz * Math.cos(a)];
   const A = side(1.5), B = side(-1.5), [cx, cz] = A[1] > B[1] ? A : B;
-  const dist = phone ? 12 : 10;
+  const story = $('dialog').classList.contains('story'), dist = (phone ? 12 : 10) * (story ? 0.78 : 1);
   const mid = tmpT.set(n.x + (pp.x - n.x) * 0.25, 0, n.z + (pp.z - n.z) * 0.25);
-  camPos.lerp(tmpV.set(mid.x + cx * dist, phone ? 5.6 : 4.4, mid.z + cz * dist), 1 - Math.pow(0.004, dt));
+  camPos.lerp(tmpV.set(mid.x + cx * dist, (phone ? 5.6 : 4.4) * (story ? 0.82 : 1), mid.z + cz * dist), 1 - Math.pow(0.004, dt));
   camera.position.copy(camPos);
   camera.lookAt(mid.x, 2.5, mid.z);
   // slice away walls, rocks and bushes between the camera and the speaker
@@ -13174,7 +13404,9 @@ function letterTick() {
   if (uiLock() || !$('dialog').hidden || !$('sheet').hidden || pomp || player.dead || (camMoment && camMoment.t < camMoment.dur)) return;
   if (enemies.some((e) => e.T.boss && e.hp > 0 && (e.state === 'chase' || e.state === 'slam'))) return;
   if (bossIntro || now - lastBossKill < 6) return;
+  if ($('memory')) return;
   const id = S.letterQueue.shift(); save();
+  if (id.startsWith('memory_')) { letterOpen = id; showMemory(id, () => { letterOpen = null; }); return; }
   // Flapsworth swoops down beside you
   sfx('whoosh'); burst(player.pos.clone().setY(3), id.startsWith('memory_') ? '#bfe0ff' : '#5a3a7a', 30, 5, 1);
   const d = $('dialog');
