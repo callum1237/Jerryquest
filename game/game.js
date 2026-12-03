@@ -1703,14 +1703,17 @@ function sbTick(a, dt) {
   const fem = a.sbSpec && a.sbSpec.sex === 'f';
   if (h.buildFem !== fem) {
     h.buildFem = fem; h.build = []; h.bulk = []; h.shape = [];
-    for (const nm of ['upperarm_l', 'upperarm_r', 'thigh_l', 'thigh_r']) { const b = h.root.getObjectByName(nm); if (b) h.build.push([b, (b.userData.p0 || (b.userData.p0 = b.position.clone())).clone().multiplyScalar(/thigh/.test(nm) ? (fem ? 1.0 : 1.04) : (fem ? 0.95 : 1))]); }
+    const BT = window.__bodyTune || {};
+    // v99 (Callum: "make bodies better and less weird"): slimmer, more natural people: legs closer together, a little
+    // narrower in the shoulders, arms and legs less chunky, smaller hands and feet
+    for (const nm of ['upperarm_l', 'upperarm_r', 'thigh_l', 'thigh_r']) { const b = h.root.getObjectByName(nm); if (b) h.build.push([b, (b.userData.p0 || (b.userData.p0 = b.position.clone())).clone().multiplyScalar(/thigh/.test(nm) ? (BT.LX ?? (fem ? 0.88 : 0.9)) : (BT.SX ?? (fem ? 0.92 : 0.96)))]); }
     // v88.2 (Callum: "not too slim"): sturdier limbs like the references: fuller arms and legs, big hands, chunky boots.
     // Each bone's own y runs along the limb, so x and z set its thickness (and the hand and foot inherit it).
     // v94: the upper arm is a little less full and the forearm (which inherits it) makes up the rest, so the shoulder no
     // longer bulges up like a pad; her arms and hands are a little slimmer, and her thighs a little less (her wider hips
     // already fill them out)
-    const ua = fem ? 1.2 : 1.3, la = fem ? 1.08 : 1.09, hd = fem ? 1.0 : 1.08, th = fem ? 1.1 : 1.2;
-    for (const [nm, x, y] of [['upperarm_l', ua, 1], ['upperarm_r', ua, 1], ['lowerarm_l', la, 1], ['lowerarm_r', la, 1], ['hand_l', hd, 1.12], ['hand_r', hd, 1.12], ['thigh_l', th, 1], ['thigh_r', th, 1], ['calf_l', 1.12, 1], ['calf_r', 1.12, 1], ['foot_l', 1.12, 1.12], ['foot_r', 1.12, 1.12]]) { const b = h.root.getObjectByName(nm); if (b) h.bulk.push([b, x, y]); }
+    const ua = BT.UA ?? (fem ? 1.06 : 1.14), la = BT.LA ?? (fem ? 1.0 : 1.02), hd = BT.HD ?? (fem ? 0.9 : 0.95), th = BT.TH ?? (fem ? 1.02 : 1.08), cf = BT.CF ?? (fem ? 0.98 : 1.02), ft = BT.FT ?? (fem ? 0.84 : 0.9);
+    for (const [nm, x, y] of [['upperarm_l', ua, 1], ['upperarm_r', ua, 1], ['lowerarm_l', la, 1], ['lowerarm_r', la, 1], ['hand_l', hd, 1.0], ['hand_r', hd, 1.0], ['thigh_l', th, 1], ['thigh_r', th, 1], ['calf_l', cf, 1], ['calf_r', cf, 1], ['foot_l', ft, ft], ['foot_r', ft, ft]]) { const b = h.root.getObjectByName(nm); if (b) h.bulk.push([b, x, y]); }
     // v94 (Callum: "make sure female bodies are good"): her torso is shaped down the spine: wider hips, a nipped-in
     // waist, a fuller chest. Each spine bone's x is its width and z its depth; each one undoes its parent's shaping
     // so only its own slice of the body changes (SB_SHAPE holds the wanted width and depth of each slice)
@@ -1720,6 +1723,21 @@ function sbTick(a, dt) {
   for (const [b, p] of h.build) b.position.copy(p);
   for (const [b, x, y] of h.bulk) b.scale.set(x, y, x);
   for (const [b, x, z] of h.shape) b.scale.set(x, 1, z);
+  // v99: arms hang closer to the sides when standing and walking (the idle held them out like a cowboy)
+  {
+    const calmA = /^(Idle|Walking)/.test(name) ? 1 : 0;
+    h.armInK = (h.armInK || 0) + (calmA - (h.armInK || 0)) * Math.min(1, dt * 6);
+    const ang = (window.__bodyTune && window.__bodyTune.AI !== undefined ? window.__bodyTune.AI : 0.14) * h.armInK;
+    if (ang > 0.001) {
+      h.root.updateMatrixWorld(true); h.root.getWorldQuaternion(_sbArmR);
+      for (const [nm, sd] of [['upperarm_l', -1], ['upperarm_r', 1]]) {
+        const b = h.root.getObjectByName(nm); if (!b || !b.parent) continue;
+        b.parent.getWorldQuaternion(_sbArmP);
+        _sbArmW.setFromAxisAngle(_sbArmZ.set(0, 0, 1).applyQuaternion(_sbArmR), sd * ang);
+        b.quaternion.premultiply(_sbArmQ.copy(_sbArmP).invert().multiply(_sbArmW).multiply(_sbArmP));
+      }
+    }
+  }
   // v95: in a long robe the steps are a little shorter, so knees and feet stay inside the skirt
   if (a.sbSpec && a.sbSpec.style === 'robe') {
     if (!h.thighs) { h.thighs = []; for (const [nm, k] of [['thigh_l', 0.65], ['thigh_r', 0.65], ['calf_l', 0.6], ['calf_r', 0.6]]) { const b = h.root.getObjectByName(nm), r = sbRestRig()[nm]; if (b && r) h.thighs.push([b, r.quaternion.clone(), k]); } }
@@ -1740,7 +1758,8 @@ function sbTick(a, dt) {
     } else hr.quaternion.copy(hr.userData.q0);
   }
 }
-const SB_SHAPE = { f: [['pelvis', 1.1, 1.05], ['spine_01', 0.87, 0.95], ['spine_02', 0.93, 1.08], ['spine_03', 0.96, 1.04]], m: [['pelvis', 1, 1], ['spine_01', 1, 1], ['spine_02', 1.03, 1.01], ['spine_03', 1.03, 1.01]] };
+const SB_SHAPE = { f: [['pelvis', 1.1, 1.05], ['spine_01', 0.87, 0.95], ['spine_02', 0.93, 1.08], ['spine_03', 0.96, 1.04]], m: [['pelvis', 0.96, 0.98], ['spine_01', 0.95, 0.97], ['spine_02', 0.97, 0.98], ['spine_03', 0.95, 0.98]] };
+const _sbArmR = new THREE.Quaternion(), _sbArmP = new THREE.Quaternion(), _sbArmW = new THREE.Quaternion(), _sbArmQ = new THREE.Quaternion(), _sbArmZ = new THREE.Vector3();
 const _sbHq = new THREE.Quaternion(), _sbHw = new THREE.Quaternion(), _sbHe = new THREE.Euler();
 // after the hero's own pose: hide the body's own head and seat the hero's head on its neck
 const _sbP = new THREE.Vector3(), _sbQ = new THREE.Quaternion(), _sbM = new THREE.Matrix4(), _sbI = new THREE.Matrix4(), _sbS = new THREE.Vector3(), _sbQ2 = new THREE.Quaternion(), _sbU = new THREE.Vector3();
