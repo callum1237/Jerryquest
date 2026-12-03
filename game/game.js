@@ -678,8 +678,93 @@ Object.assign(QUESTS, {
   st_castle: {
     story: true, chapter: 'Chapter 4', name: 'The Floating Castle', giver: 'tinkerwell', after: ['st_last_guard'], land: 'sands',
     intro: 'Something huge is rising behind the plaza. Go to the lookout on the north road and see what it is. Take your friends. Take biscuits.',
-    ready: `A castle. Floating. That is HIS castle, hero. And a bird just came from King Jerrold. He says he is sorry. He has always known who was locked inside the Heartstone. His grandfather made him promise never to tell anyone, not even you.`, done: `The Floating Castle hangs in the sky. Chapter 5 is coming soon!`,
+    ready: `A castle. Floating. That is HIS castle, hero. And a bird just came from King Jerrold. He says he is sorry. He has always known who was locked inside the Heartstone. His grandfather made him promise never to tell anyone, not even you.`, done: `The Floating Castle hangs in the sky. Captain Barnaby can fly you up there in the sky-ship. Skykeeper Wren is waiting at Windmere Dock.`,
     need: { castle: 1 }, reward: { coins: 6000, xp: { hero: 50000 } }, desc: 'Go to the lookout north of Oasis Rest and see what is rising.',
+  },
+  // Chapter 5: Castle in the Clouds. Skykeeper Wren at Windmere Dock gives the quests.
+  st_sky1: {
+    story: true, chapter: 'Chapter 5', name: 'Harbour in the Sky', giver: 'skykeeper', after: ['st_castle'], land: 'clouds',
+    intro: `You came up in a sky-ship? Brave, or silly. Welcome to Windmere Dock, the last safe harbour in the sky. Not very safe this week, mind: storm harpies have been raiding us every night since that castle woke up. Drive them off the dock islands, and then we can talk about why you are here.`,
+    ready: `The dock is quiet for the first time in weeks. Now. You are here for the Dark King, yes? Then you should know: the Sky Keep at the north end has been sealed for a hundred years. Whatever woke it up came from below. From your valley.`, done: `Windmere Dock is safe, for now.`,
+    need: { kills: 12 }, reward: { coins: 9000, xp: { hero: 80000 } }, desc: 'Defeat 12 monsters around Windmere Dock and the sky islands.',
+  },
+  st_sky_pomp: {
+    story: true, chapter: 'Chapter 5', name: 'A Shiny Stowaway', giver: 'skykeeper', after: ['st_sky1'], land: 'clouds',
+    intro: `Someone stowed away on your sky-ship. My kite-watchers saw him: a sad man in a dented pot for a helmet, creeping between the islands and leaving little notes. He is dropping something for you. Follow the notes before the harpies eat them.`,
+    ready: `So it is Pompington. He kept the Dark King's invitation with the gold seal, and he wants to use it to get you through the Keep's gate. "Nobody will cheer," he wrote. "I know. I want to help anyway." ...I think I like him.`, done: `Pompington is hiding in a crate at Windmere Dock, holding his invitation very carefully.`,
+    need: { clues: 3 }, clueName: "Pompington's notes found",
+    spots: [
+      { x: 4958, z: 32, in: 'clouds', title: 'A note in a teacup', text: '"To the Hero. It is me. Percival. Please do not hit me. I came to say sorry, and I brought something useful. Follow the notes. P."' },
+      { x: 5042, z: 32, in: 'clouds', title: 'A note under a stone', text: '"I still have HIS invitation, with the gold seal. The Keep\'s gate opens for that seal. I could open it for you. If you want. P." Then the harpies swoop down!', ambush: ['storm_harpy', 3] },
+      { x: 5008, z: -40, in: 'clouds', title: 'A note on the plaza', text: '"Nobody will cheer for me. I know that now. I want to help anyway. That is allowed, I think? Your friend (I hope), Percival."', ambush: ['living_armour', 2] },
+    ],
+    reward: { coins: 9500, xp: { hero: 85000 } }, desc: "Follow Pompington's notes (glowing spots on the bridges to the towns and on the Sky Plaza), then return to Skykeeper Wren.",
+  },
+  st_sky_garden: {
+    story: true, chapter: 'Chapter 5', name: 'The Gardener', giver: 'skykeeper', after: ['st_sky_pomp'], land: 'clouds',
+    intro: `The way to Storm Spire runs through the Gargoyle Garden, east of the plaza. The statues there only move when nobody is looking, and the biggest of them, the one we call the Gardener, has woken up properly. It is smashing the bridges. Stop it, and keep your eyes on the little ones.`,
+    ready: `The Gardener is rubble! The bridge to Storm Spire is open again. And look what was inside it: a storm feather. Zephyra, Queen of the Harpies, has been setting the statues on us.`, done: `The Gargoyle Garden is quiet. Mostly.`,
+    need: { hunt: 1 }, hunt: { key: 'gardener', base: 'gargoyle', name: 'The Gardener', lv: 122, big: 1.45, hp: 6, x: 5088, z: -44, in: 'clouds', adds: ['gargoyle', 3], shout: '*stone grinding on stone*' },
+    reward: { coins: 10000, xp: { hero: 90000 } }, desc: 'Defeat the Gardener in the Gargoyle Garden (east of the Sky Plaza).',
+  },
+  st_zephyra: {
+    story: true, chapter: 'Chapter 5', name: 'Queen of the Harpies', giver: 'skykeeper', after: ['st_sky_garden'], bossType: 'boss_zephyra', land: 'clouds',
+    intro: `Zephyra rules the storm at the top of Storm Spire, north-west of the plaza. She serves whoever pays in thunder, and the Dark King pays well. Watch the sky: where lightning is coming, the ground glows first. And do not stand near the edge when she flaps her wings.`,
+    ready: `You grounded Zephyra! The storms are breaking up already. She told you the Keep's chains are anchored on the Broken Bridges? Then that is where the castle is being pulled from.`, done: `Storm Spire is just a tall rock with a nice view now.`,
+    need: { boss: 1 }, reward: { coins: 14000, xp: { hero: 130000 } }, desc: 'Defeat Zephyra at the top of Storm Spire (north-west).',
+  },
+  st_sky_bridges: {
+    story: true, chapter: 'Chapter 5', name: 'Cut the Chains', giver: 'skykeeper', after: ['st_zephyra'], land: 'clouds',
+    intro: `Those chains are dragging the whole castle towards your valley, a little more every night. They are anchored at four great iron rings on the Broken Bridges island, west of the plaza. Break the anchors. The castle's living armour will try to stop you.`,
+    ready: `All four anchors broken! The castle groaned and stopped drifting. But one chain did not snap. It runs straight to the Sky Hall, and something on the other end is holding it. Something very big.`, done: `The chains hang loose over the Broken Bridges.`,
+    need: { clues: 4 }, clueName: 'Chain anchors broken',
+    spots: [
+      { x: 4900, z: -38, in: 'clouds', title: 'A chain anchor', text: 'A great iron ring, bolted into the rock, with a chain as thick as a tree trunk running up into the clouds. You break the bolt. CLANG.' },
+      { x: 4924, z: -62, in: 'clouds', title: 'A chain anchor', text: 'The second anchor is warm to the touch, and the chain hums with dark magic. You break it. The whole island shudders. Something heard that!', ambush: ['living_armour', 3] },
+      { x: 4898, z: -62, in: 'clouds', title: 'A chain anchor', text: 'Scratched into the third ring, in tiny letters: "Property of HIS MAJESTY. Do NOT touch. This means you, Harold." You break it.', ambush: ['storm_mage', 2] },
+      { x: 4922, z: -38, in: 'clouds', title: 'The last anchor', text: 'The last anchor. When it breaks, the chain whips away towards the Sky Hall, and from far off you hear a giant voice: "HEY! THAT WAS MINE!"', ambush: ['gargoyle', 2] },
+    ],
+    reward: { coins: 12000, xp: { hero: 110000 } }, desc: 'Break the 4 chain anchors on the Broken Bridges island (west of the plaza), then return to Skykeeper Wren.',
+  },
+  st_colossal: {
+    story: true, chapter: 'Chapter 5', name: 'Harold the Colossal', giver: 'skykeeper', after: ['st_sky_bridges'], bossType: 'boss_colossal', land: 'clouds',
+    intro: `It is Harold. The pale giant from your valley, only now he is three times bigger, with half of your North Wardstone glowing in his chest. He has made the old Sky Hall, north-east of here, his home. When he lifts a fist, the floor goes with it. Do not be under it.`,
+    ready: `Harold is beaten. He is sitting in the rubble of his hall, shrinking back to his normal size, holding half a Wardstone and crying. He says "HE promised", over and over. Hero... what should we do with him? Come and tell me.`, done: `Harold the Colossal is beaten.`,
+    need: { boss: 1 }, reward: { coins: 15000, xp: { hero: 140000 } }, desc: "Defeat Harold the Colossal in Harold's Hall (north-east).",
+  },
+  st_sky_mercy: {
+    story: true, chapter: 'Chapter 5', name: "Harold's Fate", giver: 'skykeeper', after: ['st_colossal'], land: 'clouds',
+    intro: `Harold has given back the half Wardstone. He has nowhere to go, and nobody has ever been kind to him in his life. Some here want him thrown off the edge of the islands. Some say he should be given a second chance. You beat him. It is your choice.`,
+    ready: `It is decided, then. I will remember what you chose. So will he.`, done: `You decided Harold's fate.`,
+    need: { mercy: 1 }, reward: { coins: 6000, xp: { hero: 60000 } }, desc: "Talk to Skykeeper Wren and decide what happens to Harold.",
+  },
+  st_sky_key: {
+    story: true, chapter: 'Chapter 5', name: 'The Broken Bridge', giver: 'skykeeper', after: ['st_sky_mercy'], land: 'clouds',
+    intro: `The last bridge to the Sky Keep was smashed long ago. We can rebuild it with sky shards, the bits of sky-crystal that the castle's monsters carry. Bring me 6 sky shards, and Pompington will hold his invitation up to the gate.`,
+    ready: `Six sky shards! The bridge is shining. Pompington walked up to the gate and held up the invitation, shaking like a leaf, and it OPENED. He fainted. He is fine. The Steward is waiting inside.`, done: `The bridge to the Sky Keep glitters over the clouds.`,
+    need: { sky_shard: 6 }, reward: { coins: 11000, xp: { hero: 100000 } }, desc: 'Collect 6 sky shards from the monsters of the sky islands and bring them to Skykeeper Wren.',
+  },
+  st_steward: {
+    story: true, chapter: 'Chapter 5', name: 'The Steward', giver: 'skykeeper', after: ['st_sky_key'], bossType: 'boss_steward', land: 'clouds',
+    intro: `The Steward has guarded the Sky Keep for a hundred years. It is a suit of armour with nobody inside, kept moving by the Dark King's will alone. When it falls apart, it is not beaten. It is gathering itself up to strike from every side. Watch for the cage of light.`,
+    ready: `The Steward is scrap! It said "The King is not here" as it fell? What does that mean? Go up to the throne room. I have a bad feeling about this.`, done: `The Steward's armour lies in pieces on the Keep floor.`,
+    need: { boss: 1 }, reward: { coins: 18000, xp: { hero: 160000 } }, desc: 'Defeat the Steward in the Sky Keep (far north).',
+  },
+  st_sky_throne: {
+    story: true, chapter: 'Chapter 5', name: 'The Empty Throne', giver: 'skykeeper', after: ['st_steward'], land: 'clouds',
+    intro: `The throne room is at the very top of the Keep, behind where the Steward stood. Go and see what is there. If the Dark King is waiting for you... well. Do not keep him waiting.`,
+    ready: `Empty? The throne was EMPTY? Just a letter, with your name on it? Then the whole castle was a trap, to pull every hero up into the sky and away from the valley. Oh no. Hero, look down. Look at the valley.`, done: `The throne at the top of the Sky Keep sits empty.`,
+    need: { clues: 1 }, clueName: 'Throne room searched',
+    spots: [
+      { x: 5000, z: -186, in: 'clouds', title: 'The empty throne', text: 'A great black throne, carved with moons. It is empty. Dust on the seat. On the cushion lies a single letter, sealed in black, with your name on it. Somewhere far below, you hear a sound like a dam breaking.', ambush: ['living_armour', 4] },
+    ],
+    reward: { coins: 12000, xp: { hero: 110000 } }, desc: 'Search the throne room at the top of the Sky Keep, then return to Skykeeper Wren.',
+  },
+  st_sky_flood: {
+    story: true, chapter: 'Chapter 5', name: 'The Valley Floods', giver: 'skykeeper', after: ['st_sky_throne'], land: 'clouds',
+    intro: `A bird just came from King Jerrold. The lake under Jerry Village has burst its banks, and the water is full of drowned things. The Dark King went DOWN, not up. The castle is tipping without its chains, and its monsters are going mad. Fight your way back to the dock: defeat 20 of them, and Captain Barnaby will fly you home.`,
+    ready: `You made it back! The sky-ship is ready. Go home, hero. Your valley needs you, and something old is waking under the lake.`, done: `The Valley Floods. Chapter 6, The Sunken Kingdom, is coming soon!`,
+    need: { kills: 20 }, reward: { coins: 16000, xp: { hero: 150000 } }, desc: 'Defeat 20 monsters on the tipping sky islands, then return to Skykeeper Wren.',
   },
 });
 // The story is split into chapters, and each new chapter takes you to a new land.
@@ -690,7 +775,8 @@ const CHAPTERS = [
   { id: 'c2', tag: 'Chapter 2', name: 'The Frozen North', land: 'Frostwhisker Peaks', quests: ['st_frost1', 'st_frost_supply', 'st_grumble', 'st_frost_letters', 'st_twins', 'st_frost_boss', 'st_thaw', 'st_frost_harold'] },
   { id: 'c3', tag: 'Chapter 3', name: 'The Hungry Swamp', land: 'Gobbler Marsh', quests: ['st_marsh1', 'st_reeds', 'st_mire', 'st_cure', 'st_sogg', 'st_goon', 'st_lantern', 'st_gobbler', 'st_choice', 'st_hunters'] },
   { id: 'c4', tag: 'Chapter 4', name: 'The Clockwork Ruins', land: 'Brassbolt Sands', quests: ['st_sand1', 'st_dig', 'st_sphinx', 'st_storm', 'st_pomp_trail', 'st_pomp', 'st_colossus', 'st_last_guard', 'st_castle'] },
-  { id: 'c5', tag: 'Chapter 5', name: 'Castle in the Clouds', land: 'The Floating Castle', quests: [], soon: true },
+  { id: 'c5', tag: 'Chapter 5', name: 'Castle in the Clouds', land: 'Castle in the Clouds', quests: ['st_sky1', 'st_sky_pomp', 'st_sky_garden', 'st_zephyra', 'st_sky_bridges', 'st_colossal', 'st_sky_mercy', 'st_sky_key', 'st_steward', 'st_sky_throne', 'st_sky_flood'] },
+  { id: 'c6', tag: 'Chapter 6', name: 'The Sunken Kingdom', land: 'The Sunken Kingdom', quests: [], soon: true },
 ];
 function chapterNow() {
   for (const c of CHAPTERS) if (c.soon || c.quests.some((k) => !S.quests[k] || S.quests[k].state !== 'done')) return c;
@@ -5904,7 +5990,7 @@ function levelFanfare(col) {
   if (!player.air) { player.air = true; player.vy = 9; }
   player.play('Cheer', { once: true, fade: 0.1, speed: 1.2 });
 }
-const QUEST_COUNTERS = ['kills', 'boss', 'lanterns', 'choice', 'riddles', 'crates', 'castle', 'clues', 'hunt'];
+const QUEST_COUNTERS = ['kills', 'boss', 'lanterns', 'choice', 'riddles', 'crates', 'castle', 'clues', 'hunt', 'mercy'];
 const needHave = (k, st) => (QUEST_COUNTERS.includes(k) ? st[k] || 0 : S.inv[k] || 0);
 function questReady(id) {
   const q = QUESTS[id], st = S.quests[id];
@@ -5926,7 +6012,7 @@ function questNeeds(id) {
   const q = QUESTS[id], st = S.quests[id];
   return Object.entries(q.need).map(([k, n]) => ({
     key: k, n, have: Math.min(n, needHave(k, st)),
-    label: k === 'kills' ? (q.prefer === 'skel' ? 'Skeletons defeated' : 'Monsters defeated') : k === 'boss' ? `Defeat ${q.bossType === 'boss_twin_a' ? 'the Avalanche Twins' : ENEMY_TYPES[q.bossType].name}` : k === 'lanterns' ? 'Lanterns lit' : k === 'choice' ? 'Choose your path' : k === 'riddles' ? 'Riddles answered' : k === 'crates' ? 'Crates found' : k === 'castle' ? 'Reach the lookout' : k === 'clues' ? (q.clueName || 'Clues found') : k === 'hunt' ? `Defeat ${q.hunt.name}` : ITEMS[k],
+    label: k === 'kills' ? (q.prefer === 'skel' ? 'Skeletons defeated' : 'Monsters defeated') : k === 'boss' ? `Defeat ${q.bossType === 'boss_twin_a' ? 'the Avalanche Twins' : ENEMY_TYPES[q.bossType].name}` : k === 'lanterns' ? 'Lanterns lit' : k === 'choice' ? 'Choose your path' : k === 'riddles' ? 'Riddles answered' : k === 'crates' ? 'Crates found' : k === 'castle' ? 'Reach the lookout' : k === 'clues' ? (q.clueName || 'Clues found') : k === 'hunt' ? `Defeat ${q.hunt.name}` : k === 'mercy' ? "Decide Harold's fate" : ITEMS[k],
   }));
 }
 // ---------- quest guide arrow ----------
@@ -6069,7 +6155,7 @@ function questProgress(id) {
   const q = QUESTS[id], st = S.quests[id];
   return Object.entries(q.need).map(([k, n]) => {
     const have = Math.min(n, needHave(k, st));
-    return `${k === 'kills' ? (q.prefer === 'skel' ? 'Skeletons' : 'Monsters') : k === 'boss' ? (q.bossType === 'boss_twin_a' ? 'Avalanche Twins' : ENEMY_TYPES[q.bossType].name) : k === 'lanterns' ? 'Lanterns lit' : k === 'choice' ? 'Choice made' : k === 'riddles' ? 'Riddles answered' : k === 'crates' ? 'Crates found' : k === 'castle' ? 'Lookout reached' : k === 'clues' ? (q.clueName || 'Clues found') : k === 'hunt' ? q.hunt.name : ITEMS[k]} ${have}/${n}`;
+    return `${k === 'kills' ? (q.prefer === 'skel' ? 'Skeletons' : 'Monsters') : k === 'boss' ? (q.bossType === 'boss_twin_a' ? 'Avalanche Twins' : ENEMY_TYPES[q.bossType].name) : k === 'lanterns' ? 'Lanterns lit' : k === 'choice' ? 'Choice made' : k === 'riddles' ? 'Riddles answered' : k === 'crates' ? 'Crates found' : k === 'castle' ? 'Lookout reached' : k === 'clues' ? (q.clueName || 'Clues found') : k === 'hunt' ? q.hunt.name : k === 'mercy' ? "Harold's fate" : ITEMS[k]} ${have}/${n}`;
   }).join(', ');
 }
 
@@ -6519,7 +6605,7 @@ function refreshUI() {
     if (n.shop || n.bank) { n.marker.userData.draw('$'); continue; }
     if (n.king) { const st = storyStep().filter((k) => QUESTS[k].giver === 'king'); n.marker.userData.draw(st.some(questReady) ? '?' : st.some((q) => S.quests[q].state === 'todo') ? '!' : '♛'); continue; }
     if (n.id === 'cogsworth' && S.quests.st_sphinx && S.quests.st_sphinx.state === 'active' && !questReady('st_sphinx')) { n.marker.userData.draw('?'); continue; }
-    if (n.lines && !sideQuestOf(n.id)) { n.marker.userData.draw(''); continue; }
+    if (n.lines && !sideQuestOf(n.id) && !storyFor(n.id)) { n.marker.userData.draw(''); continue; }
     if (n.sail) { n.marker.userData.draw('⚓'); continue; }
     let qid = sideQuestOf(n.id);
     if (!qid) qid = Object.keys(QUESTS).find((k) => QUESTS[k].giver === n.id && storyOpen(k) && S.quests[k].state !== 'done');
@@ -7247,6 +7333,18 @@ function openGagron(npc) {
   showDialog(d, { talky: true });
   npc.actor.face(player.pos.x, player.pos.z);
 }
+const storyFor = (nid) => Object.keys(QUESTS).some((k) => QUESTS[k].story && QUESTS[k].giver === nid && storyOpen(k) && S.quests[k].state !== 'done');
+// Chapter 5: Harold's fate. Your choice is saved (S.harold) and comes back later in the story.
+function openMercy(npc) {
+  talking = npc;
+  const d = $('dialog'), st = S.quests.st_sky_mercy;
+  d.innerHTML = `<h3></h3><p></p><div class="row"><button id="hm-spare" class="primary">Give Harold a second chance</button><button id="hm-banish">Banish him from the sky</button></div>`;
+  d.querySelector('h3').textContent = npc.name;
+  d.querySelector('p').textContent = QUESTS.st_sky_mercy.intro;
+  const pick = (k) => { S.harold = k; st.mercy = 1; closeDialog(); toast(k === 'spared' ? 'You gave Harold a second chance. He blew his nose and said thank you.' : 'Harold is banished from the sky. He walks away down the clouds without a word.', ICONS.star, true); refreshUI(); save(); };
+  $('hm-spare').onclick = () => pick('spared'); $('hm-banish').onclick = () => pick('banished');
+  showDialog(d, { talky: true, story: true }); npc.actor.face(player.pos.x, player.pos.z);
+}
 function openTalk(npc) {
   talking = npc;
   const d = $('dialog');
@@ -7301,7 +7399,8 @@ function openDialog(npc, plain = false) {
   if (npc.clerk) { openMayor(npc); return; }
   if (npc.board) { openBoard(npc); return; }
   if (npc.id === 'gagron_pal') { openGagron(npc); return; }
-  if (npc.lines && (plain === 'chat' || !sideQuestOf(npc.id))) { openTalk(npc); return; }
+  if (npc.id === 'skykeeper' && S.quests.st_sky_mercy && S.quests.st_sky_mercy.state === 'active' && !S.quests.st_sky_mercy.mercy) { openMercy(npc); return; }
+  if (npc.lines && (plain === 'chat' || (!sideQuestOf(npc.id) && !storyFor(npc.id)))) { openTalk(npc); return; }
   if (npc.king) { openKing(npc); return; }
   if (npc.bank) { openBank(npc); return; }
   if (npc.shop && npc.shop !== 'food') { openWeaponShop(npc); return; }
@@ -10936,6 +11035,10 @@ const BOSS_GATES = {
   boss_frost: { quest: 'st_twins', beat: 'boss_twin_a', who: 'the Avalanche Twins' },
   boss_gobbler: { quest: 'st_lantern', who: 'Lantern Night', finish: true },
   boss_goon: { quest: 'st_sogg', beat: 'boss_sogg', who: 'Sir Soggington', r: 26 },
+  // Chapter 5: each sky boss wakes once the story reaches it
+  boss_zephyra: { quest: 'st_sky_garden', who: 'the Gardener', finish: true },
+  boss_colossal: { quest: 'st_sky_bridges', who: 'the chain anchors', finish: true },
+  boss_steward: { quest: 'st_sky_key', who: 'the broken bridge', finish: true },
 };
 // a friend already inside the seal (so they've unlocked it) lets you in to help them
 const friendInside = (e, g) => { if (!net.on) return false; const R = (g.r || SEAL_R) + 2; for (const p of net.peers.values()) if (p.where === e.inside && p.x !== undefined && Math.hypot(p.x - e.home.x, p.z - e.home.y) < R) return true; return false; };
@@ -11019,6 +11122,12 @@ const BOSS_LINES = {
     defeat: ['Grumblefrost... sleepy now...', 'Wake Grumblefrost in spring. Or never. Never is good.'] },
   boss_twin_a: { intro: ['Two heroes against one? No, no...', 'TWO twins against one hero! Ha!', ['h', 'Can we talk about this?'], 'Hurt one of us and you hurt both. Try it!'],
     defeat: ['Sleet... we lost...', 'At least we lost TOGETHER.'] },
+  boss_zephyra: { intro: ['Another little ground-walker, come to gawp at the sky.', ['h', 'You must be Zephyra.'], 'QUEEN Zephyra. The King of Shadows pays me in thunder, and I have SO much thunder to spend.', 'Mind the edge, darling. It is a long way down!'],
+    low: 'My feathers! You plucked my FEATHERS!', defeat: ['Enough! Enough... the storm is yours.', ['h', 'Where is the Dark King?'], 'Not here, little hero. Never here. His chains are anchored on the Broken Bridges. Follow them, if you dare.', 'And when you find him, tell him he still owes me three storms.'] },
+  boss_colossal: { intro: ['YOU. The sparkly one. From the valley.', ['h', 'Harold?! You got... bigger.'], 'HE made me big. Big enough that NOBODY laughs. Big enough to hold the whole sky on a chain!', ['h', 'You cut my chains off, by the way.'], 'THAT WAS YOU?! Now I am going to SQUASH you!'],
+    low: 'Stop it! Stop making me small again!', defeat: ['No... no, no, I am shrinking...', ['h', 'Harold. Why do you do all this for him?'], 'Because he was the only one who ever said I was useful.', '...He never once said I was his friend, though. Did he?', '*Harold sits down in the rubble and holds out half of a glowing Wardstone*'] },
+  boss_steward: { intro: ['*a hollow voice from inside empty armour* HALT. NONE MAY ENTER THE KEEP.', ['h', "There's nobody inside that armour."], 'THERE HAS BEEN NOBODY INSIDE FOR ONE HUNDRED YEARS. I SERVE ALL THE SAME.', 'TURN BACK, OR BE TAKEN APART.'],
+    low: 'PLATES... SCATTERING... REASSEMBLE...', defeat: ['*clatter* ...MY SERVICE... ENDS.', ['h', 'Where is your master?'], 'THE KING IS NOT HERE. THE KING WAS NEVER HERE.', 'THE CASTLE IS A LURE. LOOK... DOWN...'] },
   thornbury_boss: { intro: ['Oi! Everything in Thornbury is MINE now!', ['h', 'Give it back!'], 'Ha! Including your pockets!'],
     low: 'Hands off my loot!', defeat: ['Alright, alright! Take your town back.', "I'm keeping the spoons, though."] },
   mossbrook_boss: { intro: ["Darling, you're just in time for my magic show!", 'For my next trick, I shall make YOU disappear!'],
@@ -13481,6 +13590,10 @@ const LETTERS = {
   path_vamp_recruit: 'Dear Hero,\n\nWelcome to the desert, my dark little friend! Here is my offer: join me, and I will give you a castle of your very own. With a moat.\n\nThink about it. No rush. Actually, a little rush.',
   vision_angel: `Your halo hums, and for a moment you see a vision: a young wizard in blue robes, long ago, standing inside the Heartstone's light. The darkness pours into him like smoke into a bottle. His hand trembles, but he does not let go.\n\nA voice like warm bells whispers: \"He was not born wicked. Remember that, when you meet him.\"`,
   path_vampire: 'Dear Hero,\n\nI felt you take the dark half. Welcome, welcome! We are going to get along SPLENDIDLY.\n\nWhen you reach the desert, think about whose side you would rather be on. I have biscuits.',
+  boss_zephyra: `Dear Hero,\n\nYou clipped my harpy's wings. She will sulk for a century, and she sulks very loudly.\n\nDo enjoy my castle. I made it especially for you.`,
+  boss_colossal: `Dear Hero,\n\nHarold was supposed to hold the sky for me. Instead he is crying into a bedsheet. Again.\n\nI wonder what you will do with him. I wonder what I would have done.`,
+  boss_steward: `Dear Hero,\n\nMy Steward served me for a hundred years without a single complaint. You took it apart in an afternoon. You do that a lot, do you not?\n\nGo on up. The throne is ready for you.`,
+  st_sky_throne: `Dear Hero,\n\nYou came all the way up here. How lovely. I am not here, of course. I have never liked heights.\n\nWhile every hero in the kingdom was looking UP, I went DOWN. There is something under your lake that I need, and your little King has been hiding it for a hundred years.\n\nCome down when you are ready. Bring a towel.`,
   boss_frost: `Dear Hero,\n\nYou beat the Queen. She never told you why she was so cold, did she? She was guarding ME. Thank you so much for melting my lock.\n\nHarold sends his love. He has brought me a present.`,
 };
 function queueLetter(id) {
