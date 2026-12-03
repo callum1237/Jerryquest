@@ -11,7 +11,7 @@ import { HUMAN_ALIAS, HUMAN_LOOPS, makeHumanHair } from './human.js';
 import { EMOTE_MOVES, EMOTE_STOCK, buildEmoteClips } from './emotes.js';
 import { buildInteriors, INTERIORS, lavaPools, CAVE } from './interiors.js';
 import { unlockAudio, playMusic, sfx, setVolumes, fxMute } from './audio.js';
-import { net, resume, signIn, signOut, loadCloud, cloudSave, flushSave, refreshBoard, setTown, connect, updateProfile, sendPos, sendChat, cleanChat, sendNet, isAdmin, adminSend, adminInbox, adminFindPlayer } from './online.js';
+import { net, resume, signIn, signOut, loadCloud, cloudSave, flushSave, refreshBoard, setTown, connect, updateProfile, sendPos, sendChat, cleanChat, sendNet, isAdmin, adminSend, adminInbox, adminFindPlayer, lastPlayed } from './online.js';
 
 const $ = (id) => document.getElementById(id);
 let resizeCount = 0; addEventListener('resize', () => { resizeCount++; });
@@ -2303,7 +2303,7 @@ function chatCommand(line) {
   if (/^unwolf$/i.test(cmd)) { adminWolf(false); return; }
   if (/^remove$/i.test(cmd)) { adminRemove(rest); return; }
   if (/^og$/i.test(cmd)) { adminOG(rest); return; }
-  if (/^friends?$/i.test(cmd)) { friendCmd(rest); return; }
+  if (/^(f|friends?|fl)$/i.test(cmd)) { friendCmd(rest); return; }
   if (/^(msg|m|w|whisper|pm|tell)$/i.test(cmd)) { privateMsg(rest[0], rest.slice(1).join(' ')); return; }
   if (/^look$/i.test(cmd)) { adminLook(rest); return; }
   if (/^(who|online)$/i.test(cmd)) {
@@ -2311,6 +2311,7 @@ function chatCommand(line) {
     const place = (w) => (w === 'out' ? 'Jerry Valley' : LANDS[w] ? LANDS[w].name : w ? `indoors (${w})` : 'loading in');
     const list = [...net.peers.values()].map((p) => `${p.name || 'Someone'} (Lv ${lvShow(p.lvl || 1)}, ${place(p.where)}${p.where === where ? ', near you' : ''})`);
     sys(list.length ? `Online now: ${list.join(', ')}. You only see players in the same land and the same building as you.` : 'Nobody else is online right now.');
+    toggleFriends(true, 'online');
     return;
   }
   if (/^(t|trade)$/i.test(cmd)) { if (!arg) sys('Trade: /trade name, standing near them.'); else tradeInvite(arg); return; }
@@ -3116,13 +3117,14 @@ const isFriend = (n) => friendsList().some((f) => friendKey(f) === friendKey(n))
 let lastPmFrom = '';
 function friendCmd(rest) {
   const a = (rest[0] || '').toLowerCase();
-  if (!rest.length || a === 'list' || a === 'menu') { toggleFriends(true); return; }
+  if (!rest.length || a === 'list' || a === 'menu') { toggleFriends(true, 'friends'); return; }
+  if (a === 'online' || a === 'who' || a === 'all') { toggleFriends(true, 'online'); return; }
   if (a === 'remove' || a === 'rm' || a === 'delete') { friendRemove(rest.slice(1).join(' ')); return; }
   friendAdd(rest.join(' '));
 }
 function friendAdd(name) {
   name = String(name || '').trim().slice(0, 16);
-  if (!name) { sys('Add a friend with /friend name.'); return; }
+  if (!name) { sys('Add a friend with /f name.'); return; }
   if (friendKey(name) === friendKey(heroName()) || (net.user && friendKey(name) === friendKey(net.user.name))) { sys("You're already your own best friend!"); return; }
   if (isFriend(name)) { sys(`${name} is already your friend.`); return; }
   if (friendsList().length >= 50) { sys('Your friends list is full (50).'); return; }
@@ -3130,11 +3132,12 @@ function friendAdd(name) {
   friendsList().push(shown); save();
   chatLine('', `${shown} is now on your friends list.`, 'pm');
   if (p) sendNet('fr', { to: p.id, n: net.user ? net.user.name : heroName() });
+  if (p && friendsOnline) friendsOnline.add(p.name); // no "is now online" right after adding them
   renderFriends();
 }
 function friendRemove(name) {
   const k = friendKey(name), L = friendsList(), i = L.findIndex((f) => friendKey(f) === k);
-  if (i < 0) { sys(name ? `${name} isn't on your friends list.` : 'Remove a friend with /friend remove name.'); return; }
+  if (i < 0) { sys(name ? `${name} isn't on your friends list.` : 'Remove a friend with /f remove name.'); return; }
   const [gone] = L.splice(i, 1); save();
   chatLine('', `${gone} was removed from your friends list.`, 'pm');
   renderFriends();
@@ -3155,7 +3158,7 @@ function privateMsg(name, text) {
 }
 function friendNet(ev, from, m) {
   const p = net.peers.get(from), name = (p && p.name) || String(m.n || 'Someone').slice(0, 16);
-  if (ev === 'fr') { chatLine('', `${name} added you as a friend!${isFriend(name) ? '' : ` Type /friend ${name} to add them back.`}`, 'pm'); renderFriends(); return; }
+  if (ev === 'fr') { chatLine('', `${name} added you as a friend!${isFriend(name) ? '' : ` Type /f ${name} to add them back.`}`, 'pm'); renderFriends(); return; }
   const t = performance.now(), list = (chatSpam.get(`pm${from}`) || []).filter((x) => t - x < 8000);
   if (list.length >= 5) return; list.push(t); chatSpam.set(`pm${from}`, list);
   const text = cleanChat(m.t); if (!text) return;
@@ -3163,9 +3166,23 @@ function friendNet(ev, from, m) {
   chatLine(`From ${name}`, text, 'pm pmin'); chatUnread++; chatBadge();
   sfx('coin');
 }
-let friendsEl = null;
+let friendsEl = null, friendsTab = 'friends', friendsSig = '', friendsFind = '';
 const placeName = (w) => (w === 'out' ? 'Jerry Valley' : LANDS[w] ? LANDS[w].name : w ? 'indoors' : 'loading in');
-function toggleFriends(force) {
+// v99: "3 hours ago" for when an offline friend last played
+function agoText(ts) {
+  const s = Math.max(0, (Date.now() - ts) / 1000);
+  if (s < 90) return 'just now';
+  const [n, u] = s < 3600 ? [s / 60, 'minute'] : s < 86400 ? [s / 3600, 'hour'] : s < 86400 * 60 ? [s / 86400, 'day'] : [s / (86400 * 30), 'month'];
+  const k = Math.floor(n); return `${k} ${u}${k === 1 ? '' : 's'} ago`;
+}
+function friendSeenText(f) {
+  const k = friendKey(f), mine = (S.friendSeen || {})[k], row = friendRows && friendRows.get(k);
+  const ts = Math.max(mine || 0, row && row.updated_at ? Date.parse(row.updated_at) || 0 : 0);
+  const lv = row && row.level ? ` · Lv ${lvShow(row.level)}` : '';
+  return ts ? `Offline · last played ${agoText(ts)}${lv}` : `Offline${lv}`;
+}
+let friendRows = null;
+function toggleFriends(force, tab) {
   if (!friendsEl) {
     friendsEl = document.createElement('div'); friendsEl.id = 'friendsui'; friendsEl.hidden = true;
     friendsEl.addEventListener('pointerdown', (e) => { if (!e.target.closest('.fr-panel')) toggleFriends(false); });
@@ -3174,30 +3191,81 @@ function toggleFriends(force) {
   }
   const show = force ?? friendsEl.hidden;
   if (show && (!player || uiLock())) return;
+  if (tab) friendsTab = tab;
   friendsEl.hidden = !show;
-  if (show) renderFriends();
+  const mb = $('b-friends'); if (mb) mb.setAttribute('aria-pressed', String(!!show));
+  if (show) {
+    friendsFind = ''; renderFriends();
+    lastPlayed().then((m) => { if (m) { friendRows = m; renderFriends(true); } });
+  }
 }
-function renderFriends() {
+function renderFriends(keep) {
   if (!friendsEl || friendsEl.hidden) return;
-  const esc2 = (x) => esc(String(x));
+  // keep whatever is being typed in the boxes when the list refreshes on its own
+  const ae = document.activeElement, focusId = ae && friendsEl.contains(ae) ? ae.id : '';
+  const typed = keep && $('fr-name') ? $('fr-name').value : '';
+  const esc2 = (x) => esc(String(x)), me = heroName();
   const rows = friendsList().map((f) => { const p = friendPeer(f); return { f, p }; }).sort((a, b) => (!!b.p - !!a.p) || a.f.localeCompare(b.f));
-  const others = [...net.peers.values()].filter((p) => p.name && !isFriend(p.name)).slice(0, 20);
-  const on = rows.filter((r) => r.p).length;
-  friendsEl.innerHTML = `<div class="fr-panel" role="dialog" aria-label="Friends">
-    <div class="fr-head"><b>Friends</b><small>${on} of ${rows.length} online</small><button class="fr-x" data-fx type="button" aria-label="Close">✕</button></div>
-    <form class="fr-add"><input id="fr-name" maxlength="16" placeholder="Add a friend by name" autocomplete="off"><button class="primary" type="submit">Add</button></form>
-    ${rows.length ? `<div class="fr-list">${rows.map(({ f, p }) => `<div class="fr-row ${p ? 'on' : 'off'}"><i class="fr-dot"></i><div class="fr-who"><b>${esc2(p ? p.name : f)}</b><small>${p ? `Lv ${lvShow(p.lvl || 1)} · ${placeName(p.where)}` : 'Offline'}</small></div>
-      <div class="fr-acts">${p ? `<button data-fmsg="${esc2(p.name)}" type="button">Message</button><button data-fparty="${esc2(p.name)}" type="button">Party</button>` : ''}<button class="fr-rm" data-frm="${esc2(f)}" type="button" title="Remove">✕</button></div></div>`).join('')}</div>`
-      : '<p class="fr-empty">No friends yet. Add someone by name above, or from the players online below.</p>'}
-    ${others.length ? `<h4>Online now</h4><div class="fr-list">${others.map((p) => `<div class="fr-row on"><i class="fr-dot"></i><div class="fr-who"><b>${esc2(p.name)}</b><small>Lv ${lvShow(p.lvl || 1)} · ${placeName(p.where)}</small></div><div class="fr-acts"><button data-fadd="${esc2(p.name)}" type="button">Add friend</button></div></div>`).join('')}</div>` : ''}
-    <p class="fr-hint">${net.on ? 'Tip: /msg name message sends a private message. /friend remove name removes a friend.' : "You're offline: friends show as online when you play on the server."}</p></div>`;
+  const all = [...net.peers.values()].filter((p) => p.name).sort((a, b) => (isFriend(b.name) - isFriend(a.name)) || (b.lvl || 0) - (a.lvl || 0) || a.name.localeCompare(b.name));
+  const on = rows.filter((r) => r.p).length, tab = friendsTab;
+  const q = friendKey(friendsFind), shown = q ? all.filter((p) => friendKey(p.name).includes(q)) : all;
+  const near = (p) => (p.where === where ? ' · <em>near you</em>' : '');
+  const acts = (name) => `<button data-fmsg="${esc2(name)}" type="button">Message</button><button data-fparty="${esc2(name)}" type="button">Party</button>`;
+  const friendsBody = `<form class="fr-add"><input id="fr-name" maxlength="16" placeholder="Add a friend by name" autocomplete="off" spellcheck="false"><button class="primary" type="submit">Add</button></form>
+    ${rows.length ? `<div class="fr-list">${rows.map(({ f, p }) => `<div class="fr-row ${p ? 'on' : 'off'}"><i class="fr-dot"></i><div class="fr-who"><b>${esc2(p ? p.name : f)}</b><small>${p ? `Lv ${lvShow(p.lvl || 1)} · ${placeName(p.where)}${near(p)}` : friendSeenText(f)}</small></div>
+      <div class="fr-acts">${p ? acts(p.name) : ''}<button class="fr-rm" data-frm="${esc2(f)}" type="button" title="Remove ${esc2(f)}" aria-label="Remove ${esc2(f)}">✕</button></div></div>`).join('')}</div>`
+      : `<p class="fr-empty">No friends yet. Type a name above, or open the <a href="#" data-ftab="online">Online</a> tab and add someone who's playing.</p>`}
+    <p class="fr-hint">${net.on ? '/f opens this list. /f name adds a friend, /f remove name removes one, /msg name sends a private message.' : "You're offline: friends show as online when you play on the server."}</p>`;
+  const onlineBody = `${all.length > 6 ? `<div class="fr-add"><input id="fr-find" maxlength="16" placeholder="Find a player" autocomplete="off" spellcheck="false" value="${esc2(friendsFind)}"></div>` : ''}
+    <div class="fr-list"><div class="fr-row on me"><i class="fr-dot"></i><div class="fr-who"><b>${esc2(me)} <span class="fr-tag">You</span></b><small>Lv ${lvShow(heroLvl())} · ${placeName(where)}</small></div></div>
+    ${shown.map((p) => { const fr = isFriend(p.name); return `<div class="fr-row on"><i class="fr-dot"></i><div class="fr-who"><b>${esc2(p.name)}${fr ? ' <span class="fr-tag">Friend</span>' : ''}</b><small>Lv ${lvShow(p.lvl || 1)} · ${placeName(p.where)}${near(p)}</small></div><div class="fr-acts">${acts(p.name)}${fr ? '' : `<button class="fr-plus" data-fadd="${esc2(p.name)}" type="button" title="Add ${esc2(p.name)} as a friend">+ Friend</button>`}</div></div>`; }).join('')}</div>
+    ${!net.on ? '<p class="fr-empty">You\'re offline right now.</p>' : !all.length ? '<p class="fr-empty">Nobody else is playing right now. Your friends will show up here when they log in.</p>' : q && !shown.length ? '<p class="fr-empty">Nobody online by that name.</p>' : ''}
+    <p class="fr-hint">You can see players in the world when you are in the same land as them.</p>`;
+  friendsEl.innerHTML = `<div class="fr-panel" role="dialog" aria-label="Friends and players online">
+    <div class="fr-head"><div class="fr-tabs" role="tablist">
+      <button role="tab" type="button" data-ftab="friends" aria-selected="${tab === 'friends'}">Friends <small>${on}/${rows.length}</small></button>
+      <button role="tab" type="button" data-ftab="online" aria-selected="${tab === 'online'}">Online <small>${all.length + (net.on ? 1 : 0)}</small></button>
+    </div><button class="fr-x" data-fx type="button" aria-label="Close">✕</button></div>
+    ${tab === 'online' ? onlineBody : friendsBody}</div>`;
   friendsEl.querySelector('[data-fx]').onclick = () => toggleFriends(false);
-  friendsEl.querySelector('.fr-add').onsubmit = (e) => { e.preventDefault(); friendAdd($('fr-name').value); };
-  friendsEl.querySelectorAll('[data-frm]').forEach((b) => { b.onclick = () => friendRemove(b.dataset.frm); });
+  friendsEl.querySelectorAll('[data-ftab]').forEach((b) => { b.onclick = (e) => { e.preventDefault(); friendsTab = b.dataset.ftab; renderFriends(); }; });
+  const add = friendsEl.querySelector('form.fr-add');
+  if (add) add.onsubmit = (e) => { e.preventDefault(); friendAdd($('fr-name').value); };
+  const find = $('fr-find');
+  if (find) find.oninput = () => { friendsFind = find.value; const pos = find.selectionStart; renderFriends(true); const f2 = $('fr-find'); if (f2) { f2.focus(); try { f2.setSelectionRange(pos, pos); } catch (e) { /* ignore */ } } };
+  if (typed && $('fr-name')) $('fr-name').value = typed;
+  if (focusId && $(focusId)) $(focusId).focus();
+  friendsEl.querySelectorAll('[data-frm]').forEach((b) => { b.onclick = () => { if (!b.dataset.armed) { b.dataset.armed = '1'; b.textContent = 'Remove?'; b.classList.add('armed'); setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = '✕'; b.classList.remove('armed'); } }, 4000); return; } friendRemove(b.dataset.frm); }; });
   friendsEl.querySelectorAll('[data-fadd]').forEach((b) => { b.onclick = () => friendAdd(b.dataset.fadd); });
   friendsEl.querySelectorAll('[data-fparty]').forEach((b) => { b.onclick = () => { toggleFriends(false); chatCommand(`/p ${b.dataset.fparty}`); }; });
   friendsEl.querySelectorAll('[data-fmsg]').forEach((b) => { b.onclick = () => { toggleFriends(false); openChat(); chatEl.inp.value = `/msg ${b.dataset.fmsg} `; }; });
 }
+// v99: every couple of seconds: tell you when a friend logs in or out, keep "last played" fresh,
+// update the green number on the Friends button, and refresh the open list when people come and go.
+let friendsOnline = null;
+function friendsWatch() {
+  if (!player) return;
+  if (!net.on) { friendsOnline = null; friendsBadge(0); return; }
+  const now = new Set(), seen = (S.friendSeen = S.friendSeen && typeof S.friendSeen === 'object' ? S.friendSeen : {});
+  for (const f of friendsList()) { const p = friendPeer(f); if (p) { now.add(p.name); seen[friendKey(f)] = Date.now(); } }
+  if (friendsOnline) {
+    for (const n of now) if (!friendsOnline.has(n)) { chatLine('', `${n} is now online.`, 'pm'); sfx('coin'); }
+    for (const n of friendsOnline) if (!now.has(n)) chatLine('', `${n} went offline.`, 'pm');
+  } else if (now.size) chatLine('', `Friends online: ${[...now].join(', ')}. Type /f to see them.`, 'pm');
+  friendsOnline = now;
+  friendsBadge(now.size);
+  const sig = [...net.peers.values()].map((p) => `${p.name}|${p.lvl}|${p.where}`).sort().join(',') + `#${friendsList().join(',')}#${where}`;
+  if (sig !== friendsSig) { friendsSig = sig; renderFriends(true); }
+}
+function friendsBadge(n) {
+  const b = $('b-friends'); if (!b) return;
+  let s = b.querySelector('.fr-badge');
+  if (!n) { if (s) s.remove(); return; }
+  if (!s) { s = document.createElement('small'); s.className = 'fr-badge'; b.appendChild(s); }
+  s.textContent = String(n); b.title = `Friends (L) · ${n} online`;
+}
+setInterval(friendsWatch, 2000);
+{ const b = $('b-friends'); if (b) b.addEventListener('click', () => { document.body.classList.remove('menu-open'); $('menutoggle').setAttribute('aria-expanded', 'false'); toggleFriends(); }); }
 net.onChat = (m) => {
   const t = performance.now(), list = (chatSpam.get(m.id) || []).filter((x) => t - x < 8000);
   if (list.length >= 4 || !m.text) return;

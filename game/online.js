@@ -153,6 +153,19 @@ export async function refreshBoard() {
   return net.board;
 }
 
+// v99: friends list. When did someone last play? Read from the public rich list (names, levels and save times only).
+let seenCache = null, seenAt = 0;
+export async function lastPlayed() {
+  if (!net.on || !sb) return null;
+  if (seenCache && Date.now() - seenAt < 60000) return seenCache;
+  seenAt = Date.now();
+  try {
+    const { data, error } = await sb.from('leaderboard').select('name, level, updated_at').limit(100);
+    if (!error && data) seenCache = new Map(data.map((r) => [String(r.name || '').trim().toLowerCase(), r]));
+  } catch (e) { /* ignore */ }
+  return seenCache;
+}
+
 // ---------- towns ----------
 // Polled every 20 seconds: who is mayor of each town, and how built-up it is.
 async function pollTowns() {

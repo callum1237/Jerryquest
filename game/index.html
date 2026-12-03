@@ -860,7 +860,7 @@
   #menu button { --c: #ffd84a; background: linear-gradient(180deg, color-mix(in srgb, var(--c) 55%, #fff), var(--c) 55%, color-mix(in srgb, var(--c) 80%, #000)); color: #fff; text-shadow: 0 2px 0 color-mix(in srgb, var(--c) 45%, #000), 0 0 3px rgb(0 0 0 / .35); border-width: 3px; border-radius: 14px; box-shadow: inset 0 3px 0 rgb(255 255 255 / .55), inset 0 -3px 0 rgb(0 0 0 / .15), 0 4px 0 var(--ink); }
   #menu button img { filter: drop-shadow(0 2px 0 rgb(0 0 0 / .35)); }
   #b-skills { --c: #f2b416 !important; } #b-bag { --c: #f07a2c !important; } #b-quests { --c: #3a8fe8 !important; } #b-craft { --c: #3fae4a !important; }
-  #b-crew { --c: #e0483e !important; } #b-look { --c: #e85fa8 !important; } #b-opts { --c: #7a6ad8 !important; }
+  #b-crew { --c: #e0483e !important; } #b-look { --c: #e85fa8 !important; } #b-opts { --c: #7a6ad8 !important; } #b-friends { --c: #2fa89a !important; }
   #menu button[aria-pressed="true"] { transform: translateY(2px) scale(1.04); box-shadow: inset 0 3px 0 rgb(255 255 255 / .55), 0 2px 0 var(--ink), 0 0 0 3px #fff8c8; }
   .panel { border-width: 3.5px; }
   body.sheet-open:not(.sheet-bag) #hotbar { display: none; }
@@ -1173,6 +1173,21 @@
   #friendsui .fr-acts button { padding: 5px 9px; border-radius: 8px; border: 1.5px solid #d6b47a; background: #fff0c4; font: 700 12px var(--body, sans-serif); color: #4a2a12; cursor: pointer; }
   #friendsui .fr-acts button:hover { background: #ffe08a; }
   #friendsui .fr-acts .fr-rm { background: none; border-color: transparent; color: #a8785a; }
+  #friendsui .fr-tabs { display: flex; gap: 4px; flex: 1; }
+  #friendsui .fr-tabs button { border: 0; background: none; padding: 4px 10px 6px; border-radius: 10px 10px 0 0; font: 800 17px/1.1 var(--display, serif); color: #9a7a56; cursor: pointer; border-bottom: 2.5px solid transparent; }
+  #friendsui .fr-tabs button small { font: 700 11px/1 var(--body, sans-serif); color: inherit; opacity: .8; margin-left: 2px; }
+  #friendsui .fr-tabs button[aria-selected="true"] { color: #4a2a12; border-bottom-color: #b48a4a; }
+  #friendsui .fr-tabs button:hover { color: #4a2a12; }
+  #friendsui .fr-head { align-items: flex-end; padding-bottom: 0; }
+  #friendsui .fr-list { max-height: min(52vh, 420px); overflow: auto; padding-right: 2px; }
+  #friendsui .fr-row.me { background: #fff4d6; }
+  #friendsui .fr-tag { display: inline-block; vertical-align: 1px; margin-left: 4px; padding: 1px 6px; border-radius: 6px; background: #e4f3ec; color: #2a7a66; font: 800 10px/1.4 var(--body, sans-serif); letter-spacing: .04em; }
+  #friendsui .fr-who small em { font-style: normal; color: #3a8a5a; }
+  #friendsui .fr-acts .fr-plus { background: #e4f3ec; border-color: #9ccbb8; color: #24614f; }
+  #friendsui .fr-acts .fr-rm.armed { background: #fbe2dc; border-color: #e0a090; color: #a03a2a; }
+  #friendsui .fr-empty a { color: #2a7a66; font-weight: 800; }
+  #b-friends { position: relative; }
+  #b-friends .fr-badge { position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: #4cc46a; color: #fff; font: 800 11px/14px var(--display, sans-serif); border: 2px solid var(--ink); text-shadow: none; }
   #friendsui .fr-empty, #friendsui .fr-hint { font: 600 12px/1.4 var(--body, sans-serif); color: #8a6a4a; margin: 8px 2px 0; }
   #chatlog p.ann { color: #ffd23f; font-style: normal; font-weight: 700; }
   #chatlog p.old { opacity: 0; }
@@ -1489,6 +1504,7 @@
   <button id="b-craft" hidden aria-pressed="false" title="Craft" aria-label="Craft"><img data-icon="hammer" alt="">Craft</button>
   <button id="b-crew" aria-pressed="false" title="Crew" aria-label="Crew"><img data-icon="shield" alt="">Crew</button>
   <button id="b-look" hidden aria-pressed="false" title="Look" aria-label="Look"><img data-icon="mirror" alt="">Look</button>
+  <button id="b-friends" aria-pressed="false" title="Friends (L)" aria-label="Friends"><img data-icon="heart" alt="">Friends</button>
   <button id="b-opts" aria-pressed="false" title="Options" aria-label="Options"><img data-icon="gear" alt="">Options</button>
 </nav>
 
