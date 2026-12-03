@@ -3968,7 +3968,9 @@ function addBeard(fg, kind, c, rx, ry, rz, mats) {
 // the textures are stored as light-neutral detail (0.5 = average), so any skin or hair colour tints them.
 let FACE = null;
 // unit head -> head-bone space: rounder and a bit wider than the real-life head, storybook style
-const FACE_POS = new THREE.Vector3(0, -0.08, 0.02), FACE_K = new THREE.Vector3(1.0, 0.86, 0.94), FACE_S = 1.02;
+// v99 (Callum: "heads slightly smaller... simple but good, not weird, uncanny or creepy"): a smaller head, sat a touch lower
+const FACE_POS = new THREE.Vector3(0, -0.11, 0.02), FACE_K = new THREE.Vector3(1.0, 0.86, 0.94);
+let FACE_S = 0.93;
 let FACE_NECK = -0.98;
 // game hairstyle -> model in face.txt
 const HAIR_MODEL = {
@@ -3980,12 +3982,81 @@ const HAIR_MODEL = {
 };
 // per-style nudges: [scale x, y, z, lift, forward, tilt]
 const HAIR_FIT = { shag: [0.93, 0.95, 0.93, -0.02, -0.02], twin: [0.97, 0.97, 0.9, 0, -0.02, -0.08], hime: [0.97, 0.98, 0.95], bob: [0.98, 0.98, 0.96] };
+// v99: soften the life-like sculpt into a simpler storybook face: a smaller nose, then a few smoothing passes that
+// melt away creases, cheekbone ridges and lip detail (the eyes and ears keep their shape)
+function simplifyHead(geo, ctr, R, T) {
+  const p = geo.attributes.position, ix = geo.index.array, n = p.count;
+  const key = new Map(), rep = new Int32Array(n);
+  for (let i = 0; i < n; i++) { const k = `${p.getX(i).toFixed(4)},${p.getY(i).toFixed(4)},${p.getZ(i).toFixed(4)}`; if (!key.has(k)) key.set(k, i); rep[i] = key.get(k); }
+  let zmax = -1e9; for (let i = 0; i < n; i++) if (Math.abs(p.getX(i)) < 0.1 && p.getY(i) > -0.35 && p.getY(i) < 0.1) zmax = Math.max(zmax, p.getZ(i));
+  const NOSE = T.NOSE ?? 0.65;
+  for (let i = 0; i < n; i++) { // a smaller, softer button nose
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), dz = z - (zmax - 0.16);
+    if (dz > 0 && Math.abs(x) < 0.2 && y > -0.36 && y < 0.08) { const w = Math.max(0, 1 - Math.abs(x) / 0.2) * Math.max(0, 1 - Math.abs(y + 0.14) / 0.22); p.setZ(i, z - dz * (1 - NOSE) * Math.min(1, w * 1.6)); }
+  }
+  // a gentle smile: lift the corners of the mouth
+  const MY = T.MY ?? -0.36, SMILE = T.SMILE ?? 0.035;
+  for (let i = 0; i < n; i++) {
+    const x = Math.abs(p.getX(i)), y = p.getY(i), z = p.getZ(i);
+    if (z < zmax - 0.42 || x > 0.26 || Math.abs(y - MY) > 0.12) continue;
+    const w = Math.pow(Math.min(1, x / 0.17), 2) * Math.max(0, 1 - Math.abs(y - MY) / 0.12) * Math.max(0, 1 - Math.max(0, x - 0.17) / 0.09);
+    p.setY(i, y + SMILE * w);
+  }
+  const nb = Array.from({ length: n }, () => new Set());
+  for (let t = 0; t < ix.length; t += 3) for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) if (a !== b) nb[rep[ix[t + a]]].add(rep[ix[t + b]]);
+  const keepW = new Float32Array(n), v = new THREE.Vector3();
+  for (let i = 0; i < n; i++) {
+    if (rep[i] !== i) continue;
+    v.fromBufferAttribute(p, i);
+    let w = 1;
+    for (const c of ctr) { const d = v.distanceTo(c); if (d < R * 1.05) w = Math.min(w, Math.max(0, (d - R * 0.7) / (R * 0.35))); }
+    if (Math.abs(v.x) > 0.4 && v.y > -0.4 && v.y < 0.25 && v.z < 0.15) w = 0; // ears
+    if (Math.abs(v.x) < 0.2 && Math.abs(v.y - MY) < 0.08 && v.z > zmax - 0.4) w *= 0.3; // keep the lips
+    keepW[i] = w * (T.SM ?? 0.45);
+  }
+  const P0 = new Float32Array(p.array), tmp = new Float32Array(p.array);
+  for (let it = 0; it < (T.IT ?? 3); it++) {
+    for (let i = 0; i < n; i++) {
+      if (rep[i] !== i || !keepW[i] || !nb[i].size) continue;
+      let sx = 0, sy = 0, sz = 0; for (const j of nb[i]) { sx += P0[j * 3]; sy += P0[j * 3 + 1]; sz += P0[j * 3 + 2]; }
+      const c = nb[i].size, w = keepW[i];
+      tmp[i * 3] = P0[i * 3] + (sx / c - P0[i * 3]) * w; tmp[i * 3 + 1] = P0[i * 3 + 1] + (sy / c - P0[i * 3 + 1]) * w; tmp[i * 3 + 2] = P0[i * 3 + 2] + (sz / c - P0[i * 3 + 2]) * w;
+    }
+    P0.set(tmp);
+  }
+  for (let i = 0; i < n; i++) { const r = rep[i]; p.setXYZ(i, P0[r * 3], P0[r * 3 + 1], P0[r * 3 + 2]); }
+  geo.computeBoundingSphere();
+}
 function faceLib() {
   if (FACE) return FACE;
   if (!G.face) return null;
   const P = {};
   G.face.scene.traverse((o) => { if (o.isMesh) P[o.name] = o; });
   FACE = { P, sex: {}, skinMats: new Map(), eyeMats: new Map(), hairMats: new Map() };
+  { const T1 = window.__faceTune || {}; FACE_S = T1.S ?? 0.93; FACE_POS.y = T1.PY ?? -0.11; }
+  // v99: a calmer, simpler skin: the sculpt's painted detail (stubble, creases, deep shadows) is toned right down
+  for (const s of ['M', 'F']) {
+    const m = P['head_' + s] && P['head_' + s].material; if (!m || !m.map || m.userData.calm) continue;
+    const img = m.map.image, W = img.width, H = img.height, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0);
+    const id = g.getImageData(0, 0, W, H), d = id.data, C = (window.__faceTune || {}).C ?? 0.5;
+    for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) d[i + k] = 128 + (d[i + k] - 128) * C;
+    g.putImageData(id, 0, 0);
+    { // rosy storybook cheeks, painted where the cheek vertices sit on the texture
+      const geo = P['head_' + s].geometry, pp = geo.attributes.position, uv = geo.attributes.uv; let zm = -1e9;
+      for (let i = 0; i < pp.count; i++) if (Math.abs(pp.getX(i)) < 0.1) zm = Math.max(zm, pp.getZ(i));
+      g.globalAlpha = (window.__faceTune || {}).BL ?? 0.05;
+      for (let i = 0; i < pp.count; i++) {
+        const x = Math.abs(pp.getX(i)), y = pp.getY(i), z = pp.getZ(i);
+        if (x < 0.17 || x > 0.34 || y < -0.3 || y > -0.06 || z < zm - 0.36) continue;
+        const u = uv.getX(i) * W, vv = uv.getY(i) * H, r = W * 0.012, gr = g.createRadialGradient(u, vv, 0, u, vv, r);
+        gr.addColorStop(0, 'rgb(170,104,112)'); gr.addColorStop(1, 'rgba(170,104,112,0)'); g.fillStyle = gr; g.fillRect(u - r, vv - r, r * 2, r * 2);
+      }
+      g.globalAlpha = 1;
+    }
+    const t = new THREE.CanvasTexture(cv); t.flipY = m.map.flipY; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    m.map = t; m.userData.calm = true;
+  }
   const v = new THREE.Vector3();
   // storybook proportions for every part (heads, brows, eyes, hair, beard): a rounder, roomier cranium and a
   // shorter jaw than the life-like sculpt
@@ -3997,6 +4068,7 @@ function faceLib() {
       const up = THREE.MathUtils.clamp((y + 0.1) / 0.6, 0, 1), w = 1 + CR * up * up * (3 - 2 * up);
       x *= w; z *= w; if (y > 0) y *= 1 + CR * 0.5;
       if (y < Y0) y = Y0 + (y - Y0) * JAW;
+      { const t = THREE.MathUtils.clamp((-0.12 - y) / 0.45, 0, 1); x *= 1 - (T0.TAPER ?? 0.13) * Math.pow(t, 1.5); } // v99: a softer, rounder jaw (an egg, not a box)
       p.setXYZ(i, x, y, z);
     }
     geo.computeBoundingSphere();
@@ -4034,20 +4106,25 @@ function faceLib() {
     for (let i = 0; i < ep.count; i++) { v.fromBufferAttribute(ep, i); bx[v.x < 0 ? 0 : 1].expandByPoint(v); }
     const ctr = bx.map((b) => b.getCenter(new THREE.Vector3())), r = bx[0].getSize(new THREE.Vector3()).y * 0.5;
     // bigger storybook eyes: swell each socket (and the brow above it) around the eyeball
-    const T = window.__faceTune || {}, R = r * (T.R || 3), A = T.A ?? 0.8;
+    const T = window.__faceTune || {}, R = r * (T.R || 3), A = T.A ?? 0.7;
     const swell = (geo) => {
       const p = geo.attributes.position;
       for (let i = 0; i < p.count; i++) {
         v.fromBufferAttribute(p, i);
-        for (const c of ctr) { const d = v.distanceTo(c); if (d < R) { const w = A * Math.pow(1 - d / R, 1.4); v.sub(c); v.x *= 1 + w; v.y *= 1 + w * (T.Y ?? 2.2); v.z *= 1 + w * 0.8; v.add(c); } }
+        for (const c of ctr) { const d = v.distanceTo(c); if (d < R) { const w = A * Math.pow(1 - d / R, 1.4); v.sub(c); v.x *= 1 + w; v.y *= 1 + w * (v.y > 0 ? (T.YU ?? 3.5) : (T.Y ?? 1.9)); v.z *= 1 + w * 0.8; v.add(c); } }
         p.setXYZ(i, v.x, v.y, v.z);
       }
       geo.computeBoundingSphere();
     };
     swell(head); swell(brow); swell(eyes);
+    simplifyHead(head, ctr, R, T);
+    soften(head);
     const eb = [new THREE.Box3(), new THREE.Box3()]; for (let i = 0; i < ep.count; i++) { v.fromBufferAttribute(ep, i); eb[v.x < 0 ? 0 : 1].expandByPoint(v); }
     const ctr2 = eb.map((b) => b.getCenter(new THREE.Vector3())), esz = eb[0].getSize(new THREE.Vector3()).multiplyScalar(0.5);
-    { const p = brow.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + (T.BY ?? 0.025)); } // brows up a little: friendlier, less stern
+    { // brows up a little and their inner ends lifted, thinner: friendly, never stern
+      const p = brow.attributes.position; let cy = 0; for (let i = 0; i < p.count; i++) cy += p.getY(i); cy /= p.count;
+      for (let i = 0; i < p.count; i++) { const ax = Math.abs(p.getX(i)); p.setY(i, cy + (p.getY(i) - cy) * (T.BT ?? 1) + (T.BY ?? 0.03) + (0.3 - Math.min(0.3, ax)) * (T.BA ?? 0)); }
+    }
     FACE.sex[s] = { head, eyes, brow, ctr: ctr2, esz };
   }
   return FACE;
@@ -4058,6 +4135,7 @@ function faceSkinMats(skin, s) {
   if (FACE.skinMats.has(key)) return FACE.skinMats.get(key);
   const col = new THREE.Color(skin).multiplyScalar(2.9); // the texture's average (0.5 in sRGB) is about 0.22 in linear light
   const m = toon(col, { map: FACE.P['head_' + s].material.map });
+  m.toon.onBeforeCompile = () => {}; m.toon.customProgramCacheKey = () => 'faceNoRim'; // no rim glow: it drew a pale line along the jaw
   for (const mat of [m.std, m.toon]) { mat.stencilWrite = true; mat.stencilRef = 1; mat.stencilFunc = THREE.AlwaysStencilFunc; mat.stencilZPass = THREE.ReplaceStencilOp; }
   m.std.userData.keep = m.toon.userData.keep = true;
   FACE.skinMats.set(key, m); return m;
