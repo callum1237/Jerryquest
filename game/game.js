@@ -3899,7 +3899,7 @@ function portrait3D(L) {
   return cv.toDataURL();
 }
 function portrait(L) {
-  const key = [L.sex, L.skin, L.eyes, L.eyeStyle, L.mouth, L.mark, L.hair, L.hairLen, L.hairCol, L.beard, L.ears, L.hat, shadeKey(L), ogLook ? 'og' : ''].join('|');
+  const key = [L.sex, L.skin, L.eyes, L.eyeStyle, L.mouth, L.mark, L.hair, L.hairLen, L.hairCol, L.beard, L.ears, L.hat, L.faceShape, L.nose, L.brows, shadeKey(L), ogLook ? 'og' : ''].join('|');
   if (portraitCache.has(key)) return portraitCache.get(key);
   { const p3 = portrait3D(L); if (p3) { portraitCache.set(key, p3); return p3; } }
   if (!portraitFaceCv) { portraitFaceCv = document.createElement('canvas'); portraitFaceCv.width = FW; portraitFaceCv.height = FH; }
@@ -4121,32 +4121,98 @@ function faceLib() {
       for (let i = 0; i < p.count; i++) { const cut = FACE_NECK + Math.min(0.5, Math.max(0, -p.getZ(i) - 0.1)) * (window.__faceTune?.NB ?? 0.5); const y = p.getY(i); if (y < (window.__faceTune?.NT ?? -0.6) + Math.min(0.4, Math.max(0, -p.getZ(i) - 0.15)) * (window.__faceTune?.NZ ?? 0.6)) { const x = p.getX(i), z = p.getZ(i) + 0.08, r = Math.hypot(x, z), rm = 0.25, k = r > rm ? rm / r : 1; p.setXYZ(i, x * k, Math.max(y, cut), z * k - 0.08); } }
     }
     const brow = (P[s === 'M' ? 'Eyebrows_Regular' : 'Eyebrows_Female'] || P.Eyebrows_Regular).geometry.clone();
-    const ep = eyes.attributes.position, bx = [new THREE.Box3(), new THREE.Box3()];
-    for (let i = 0; i < ep.count; i++) { v.fromBufferAttribute(ep, i); bx[v.x < 0 ? 0 : 1].expandByPoint(v); }
-    const ctr = bx.map((b) => b.getCenter(new THREE.Vector3())), r = bx[0].getSize(new THREE.Vector3()).y * 0.5;
-    // bigger storybook eyes: swell each socket (and the brow above it) around the eyeball
-    const T = window.__faceTune || {}, R = r * (T.R || 3), A = T.A ?? 0.5;
-    const swell = (geo) => {
-      const p = geo.attributes.position;
-      for (let i = 0; i < p.count; i++) {
-        v.fromBufferAttribute(p, i);
-        for (const c of ctr) { const d = v.distanceTo(c); if (d < R) { const w = A * Math.pow(1 - d / R, 1.4); v.sub(c); v.x *= 1 + w; v.y *= 1 + w * (v.y > 0 ? (T.YU ?? 2.6) : (T.Y ?? 1.4)); v.z *= 1 + w * 0.8; v.add(c); } }
-        p.setXYZ(i, v.x, v.y, v.z);
-      }
-      geo.computeBoundingSphere();
-    };
-    swell(head); swell(brow); swell(eyes);
-    simplifyHead(head, ctr, R, T);
-    soften(head);
-    const eb = [new THREE.Box3(), new THREE.Box3()]; for (let i = 0; i < ep.count; i++) { v.fromBufferAttribute(ep, i); eb[v.x < 0 ? 0 : 1].expandByPoint(v); }
-    const ctr2 = eb.map((b) => b.getCenter(new THREE.Vector3())), esz = eb[0].getSize(new THREE.Vector3()).multiplyScalar(0.5);
-    { // brows up a little and their inner ends lifted, thinner: friendly, never stern
-      const p = brow.attributes.position; let cy = 0; for (let i = 0; i < p.count; i++) cy += p.getY(i); cy /= p.count;
-      for (let i = 0; i < p.count; i++) { const ax = Math.abs(p.getX(i)); p.setY(i, cy + (p.getY(i) - cy) * (T.BT ?? 1) + (T.BY ?? 0.03) + (0.3 - Math.min(0.3, ax)) * (T.BA ?? 0)); }
-    }
-    FACE.sex[s] = { head, eyes, brow, ctr: ctr2, esz };
+    FACE.base = FACE.base || {}; FACE.base[s] = { head, eyes, brow };
+    FACE.soften = soften;
+    FACE.sex[s] = faceVariant(s, {});
   }
   return FACE;
+}
+// v99 (Callum: "facial customisation must be improved"): every face choice reshapes the sculpted head itself:
+// face shape, eyes, brows, nose and mouth. Each mix is built once and shared by everyone who wears it.
+const SCULPT_EYES = { round: 'Almond', happy: 'Big', sharp: 'Determined', sleepy: 'Sleepy', classic: 'Small' };
+const SCULPT_MOUTHS = { smile: 'Smile', grin: 'Big grin', calm: 'Calm', cat: 'Smirk', pout: 'Pout' };
+const SCULPT_NOSES = { button: 'Button', small: 'Small', straight: 'Straight', pointed: 'Pointed', broad: 'Broad' };
+const FACE_SHAPES = { oval: 'Oval', round: 'Round', heart: 'Heart', square: 'Strong jaw', long: 'Long' };
+const NOSES = { button: 'Button', small: 'Small', straight: 'Straight', pointed: 'Pointed', broad: 'Broad', big: 'Big and round' };
+const BROWS = { soft: 'Soft', arched: 'Arched', straight: 'Straight', thick: 'Thick', thin: 'Thin', bushy: 'Bushy' };
+function faceOpts(L) {
+  const e = L.eyeStyle, m = L.mouth;
+  return {
+    shape: FACE_SHAPES[L.faceShape] ? L.faceShape : 'oval',
+    A: e === 'happy' ? 0.6 : e === 'classic' ? 0.38 : e === 'sharp' ? 0.46 : 0.5, // how big the eyes are
+    nose: NOSES[L.nose] ? L.nose : 'button',
+    smile: m === 'grin' ? 0.06 : m === 'calm' ? 0.01 : m === 'pout' ? -0.012 : m === 'cat' ? 0.05 : m === 'fang' ? 0.045 : 0.035,
+    mw: m === 'grin' ? 1.12 : m === 'pout' ? 0.86 : m === 'cat' ? 0.92 : 1,
+    brow: BROWS[L.brows] ? L.brows : 'soft',
+  };
+}
+function faceVariant(s, L) {
+  const o = faceOpts(L), key = [s, o.shape, o.A, o.nose, o.smile, o.mw, o.brow].join('|');
+  FACE.var = FACE.var || new Map();
+  if (FACE.var.has(key)) return FACE.var.get(key);
+  const B = FACE.base[s], head = B.head.clone(), eyes = B.eyes.clone(), brow = B.brow.clone(), v = new THREE.Vector3();
+  const T = window.__faceTune || {};
+  { // face shape: only the cheeks, jaw and chin move (the cranium, where hair and hats sit, stays the same)
+    const p = head.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      let x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+      const up = THREE.MathUtils.smoothstep(-y, 0.08, 0.45), dn = 1 - THREE.MathUtils.smoothstep(-y, 0.6, 0.74), w = up * dn * THREE.MathUtils.smoothstep(z, -0.3, 0.05);
+      const cheek = Math.exp(-((y + 0.22) ** 2) / 0.012) * THREE.MathUtils.smoothstep(z, -0.2, 0.1);
+      const t = THREE.MathUtils.clamp((-0.1 - y) / 0.46, 0, 1);
+      if (o.shape === 'round') { x *= 1 + 0.12 * w * t; y += (y < -0.1 ? (-0.1 - y) * 0.06 : 0) * dn; z *= 1 + 0.03 * w; }
+      else if (o.shape === 'heart') { x *= (1 - 0.16 * w * t * t) * (1 + 0.05 * cheek); }
+      else if (o.shape === 'square') { x *= 1 + 0.17 * w * t * t; if (Math.abs(x) < 0.2 && y < -0.45) y += 0.025 * dn; }
+      else if (o.shape === 'long') { if (y < -0.1) y = -0.1 + (y + 0.1) * (1 + 0.1 * dn); x *= 1 - 0.035 * w; }
+      p.setXYZ(i, x, y, z);
+    }
+  }
+  const ep = eyes.attributes.position, bx = [new THREE.Box3(), new THREE.Box3()];
+  for (let i = 0; i < ep.count; i++) { v.fromBufferAttribute(ep, i); bx[v.x < 0 ? 0 : 1].expandByPoint(v); }
+  const ctr = bx.map((b) => b.getCenter(new THREE.Vector3())), r = bx[0].getSize(new THREE.Vector3()).y * 0.5;
+  // storybook eyes: swell each socket (and the brow above it) around the eyeball
+  const R = r * (T.R || 3), A = T.A ?? o.A;
+  const swell = (geo) => {
+    const p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i);
+      for (const c of ctr) { const d = v.distanceTo(c); if (d < R) { const w = A * Math.pow(1 - d / R, 1.4); v.sub(c); v.x *= 1 + w; v.y *= 1 + w * (v.y > 0 ? (T.YU ?? 2.6) : (T.Y ?? 1.4)); v.z *= 1 + w * 0.8; v.add(c); } }
+      p.setXYZ(i, v.x, v.y, v.z);
+    }
+    geo.computeBoundingSphere();
+  };
+  swell(head); swell(brow); swell(eyes);
+  const NOSE = { button: 0.65, small: 0.45, straight: 0.85, pointed: 1, broad: 0.75, big: 0.65 }[o.nose];
+  simplifyHead(head, ctr, R, { ...T, NOSE: T.NOSE ?? NOSE, SMILE: T.SMILE ?? o.smile });
+  { // nose and mouth details
+    const p = head.attributes.position; let zmax = -1e9;
+    for (let i = 0; i < p.count; i++) if (Math.abs(p.getX(i)) < 0.1 && p.getY(i) > -0.35 && p.getY(i) < 0.1) zmax = Math.max(zmax, p.getZ(i));
+    const MY = T.MY ?? -0.36;
+    for (let i = 0; i < p.count; i++) {
+      let x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+      const front = THREE.MathUtils.smoothstep(z, zmax - 0.3, zmax - 0.12);
+      const nose = Math.exp(-(x * x) / 0.006 - ((y + 0.17) ** 2) / 0.014) * front;
+      if (o.nose === 'pointed') { z += 0.035 * Math.exp(-(x * x) / 0.002 - ((y + 0.24) ** 2) / 0.004) * front; }
+      if (o.nose === 'broad') x *= 1 + 0.35 * nose * Math.exp(-((y + 0.25) ** 2) / 0.004);
+      if (o.nose === 'straight') z += 0.012 * Math.exp(-(x * x) / 0.003 - ((y + 0.08) ** 2) / 0.01) * front; // a fuller bridge
+      if (o.mw !== 1) { const mz = THREE.MathUtils.smoothstep(z, zmax - 0.45, zmax - 0.3), m = Math.exp(-((y - MY) ** 2) / 0.006) * mz * THREE.MathUtils.smoothstep(Math.abs(x), 0.25, 0.04); x *= 1 + (o.mw - 1) * m; }
+      p.setXYZ(i, x, y, z);
+    }
+  }
+  FACE.soften(head);
+  const eb = [new THREE.Box3(), new THREE.Box3()]; for (let i = 0; i < ep.count; i++) { v.fromBufferAttribute(ep, i); eb[v.x < 0 ? 0 : 1].expandByPoint(v); }
+  const ctr2 = eb.map((b) => b.getCenter(new THREE.Vector3())), esz = eb[0].getSize(new THREE.Vector3()).multiplyScalar(0.5);
+  { // brows: friendly by default; each style changes their thickness, arch and tilt
+    const p = brow.attributes.position; let cy = 0; for (let i = 0; i < p.count; i++) cy += p.getY(i); cy /= p.count;
+    const thick = { soft: 1, arched: 0.95, straight: 0.9, thick: 1.22, thin: 0.62, bushy: 1.4 }[o.brow], arch = { arched: 0.12, straight: -0.04 }[o.brow] || 0, lift = { arched: 0.012, bushy: -0.01, thick: -0.005 }[o.brow] || 0;
+    for (let i = 0; i < p.count; i++) {
+      const ax = Math.abs(p.getX(i)), mid = Math.exp(-((ax - 0.2) ** 2) / 0.008); // the middle of each brow
+      p.setY(i, cy + (p.getY(i) - cy) * (T.BT ?? thick) + (T.BY ?? 0.03) + lift + (0.3 - Math.min(0.3, ax)) * (T.BA ?? 0) + arch * mid * 0.12);
+      if (o.brow === 'bushy') p.setZ(i, p.getZ(i) + 0.006);
+    }
+    brow.computeBoundingSphere();
+  }
+  const out = { head, eyes, brow, ctr: ctr2, esz };
+  FACE.var.set(key, out); return out;
 }
 // one material per skin colour (the head texture is shared, the colour tints it)
 function faceSkinMats(skin, s) {
@@ -4182,6 +4248,30 @@ function faceEyeMats(col) {
   m.std.userData.keep = m.toon.userData.keep = true;
   FACE.eyeMats.set(col, m); return m;
 }
+// v99: face marks (freckles, rosy cheeks, a hero scar, war paint, a star) painted on a see-through layer laid over the
+// sculpted face, so their colours stay true on every skin tone. Painted through the face's own texture mapping.
+function faceMarkMat(s, mark) {
+  if (!mark || mark === 'none' || !MARKS[mark]) return null;
+  const key = 'mark' + s + mark; if (FACE.skinMats.has(key)) return FACE.skinMats.get(key);
+  const src = FACE.P['head_' + s], img = src.material.map.image, W = 1024, H = Math.round(W * img.height / img.width);
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
+  const mesh = new THREE.Mesh(src.geometry), rc = new THREE.Raycaster(); mesh.updateMatrixWorld(true);
+  const uvAt = (x, y) => { rc.set(new THREE.Vector3(x, y, 3), new THREE.Vector3(0, 0, -1)); const h = rc.intersectObject(mesh, false)[0]; return h && h.uv ? [h.uv.x * W, h.uv.y * H] : null; };
+  const a0 = uvAt(0.2, -0.15), a1 = uvAt(0.3, -0.15), px = a0 && a1 ? Math.hypot(a1[0] - a0[0], a1[1] - a0[1]) / 0.1 : W * 0.5; // pixels per head unit
+  const dot = (x, y, r, col, soft) => { const q = uvAt(x, y); if (!q) return; const rr = r * px; if (soft) { const gr = g.createRadialGradient(q[0], q[1], 0, q[0], q[1], rr); gr.addColorStop(0, col); gr.addColorStop(1, col.replace(/[\d.]+\)$/, '0)')); g.fillStyle = gr; } else g.fillStyle = col; g.beginPath(); g.arc(q[0], q[1], rr, 0, Math.PI * 2); g.fill(); };
+  const line = (pts, w, col) => { g.strokeStyle = col; g.lineWidth = w * px; g.lineCap = g.lineJoin = 'round'; g.beginPath(); let on = false; for (let t = 0; t <= 1.0001; t += 0.05) { const i = Math.min(pts.length - 2, Math.floor(t * (pts.length - 1))), f = t * (pts.length - 1) - i, x = pts[i][0] + (pts[i + 1][0] - pts[i][0]) * f, y = pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f, q = uvAt(x, y); if (!q) continue; if (on) g.lineTo(q[0], q[1]); else { g.moveTo(q[0], q[1]); on = true; } } g.stroke(); };
+  if (mark === 'freckles') { let sd = 3; const rnd = () => ((sd = (sd * 16807) % 2147483647) / 2147483647); for (let i = 0; i < 30; i++) { const sx = i % 2 ? 1 : -1, x = sx * (0.05 + rnd() * 0.2), y = -0.11 - rnd() * 0.1 + Math.abs(x) * 0.08; dot(x, y, 0.0045 + rnd() * 0.003, 'rgba(150,82,52,0.4)'); } }
+  if (mark === 'rosy') for (const sx of [-1, 1]) dot(sx * 0.23, -0.2, 0.09, 'rgba(232,96,110,0.42)', true);
+  if (mark === 'scar') { line([[-0.3, 0.2], [-0.22, 0.05], [-0.15, -0.16]], 0.016, 'rgba(150,70,64,0.85)'); for (const t of [0.25, 0.55, 0.8]) { const x = -0.3 + 0.15 * t, y = 0.2 - 0.36 * t; line([[x - 0.025, y - 0.01], [x + 0.025, y + 0.01]], 0.008, 'rgba(150,70,64,0.7)'); } }
+  if (mark === 'paint') for (const sx of [-1, 1]) for (const dy of [0, 0.055]) line([[sx * 0.13, -0.13 - dy], [sx * 0.3, -0.1 - dy]], 0.022, 'rgba(206,58,48,0.92)');
+  if (mark === 'star') { const q = uvAt(0.27, -0.14); if (q) { g.save(); g.translate(q[0], q[1]); g.fillStyle = '#ffd34a'; g.strokeStyle = '#b8742a'; g.lineWidth = 0.006 * px; g.beginPath(); for (let i = 0; i < 10; i++) { const r = (i % 2 ? 0.024 : 0.06) * px, an = i * Math.PI / 5 - Math.PI / 2; g.lineTo(Math.cos(an) * r, Math.sin(an) * r); } g.closePath(); g.fill(); g.stroke(); g.restore(); } }
+  const t = new THREE.CanvasTexture(cv); t.flipY = src.material.map.flipY; t.colorSpace = THREE.SRGBColorSpace;
+  const m = toon('#ffffff', { map: t });
+  m.toon.onBeforeCompile = () => {}; m.toon.customProgramCacheKey = () => 'markNoRim';
+  for (const mat of [m.std, m.toon]) { mat.transparent = true; mat.depthWrite = false; mat.polygonOffset = true; mat.polygonOffsetFactor = -2; mat.polygonOffsetUnits = -2; }
+  m.std.userData.keep = m.toon.userData.keep = true;
+  FACE.skinMats.set(key, m); return m;
+}
 const lidGeo = new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI * 0.5);
 const lashGeos = new Map();
 function lashGeo(e, fem, side) {
@@ -4203,13 +4293,16 @@ function lashGeo(e, fem, side) {
 function buildSculptHead(a, fg, L) {
   if (!faceLib()) return false;
   const s = L.sex === 'f' || L.sex === 'female' ? 'F' : 'M';
-  const F = FACE.sex[s]; if (!F) return false;
+  if (!FACE.base || !FACE.base[s]) return false;
+  const F = faceVariant(s, L);
   const u = new THREE.Group(); u.name = 'unitHead';
   u.position.set(HC.x + FACE_POS.x, HC.y + FACE_POS.y, HC.z + FACE_POS.z);
   u.scale.copy(FACE_K).multiplyScalar(FACE_S * 2 * HR.x);
   fg.add(u);
   const skin = skinOf(L), sm = faceSkinMats(skin, s);
   const head = new THREE.Mesh(F.head); registerMesh(head, sm); head.castShadow = true; head.userData.keepMat = true; head.userData.stencilled = true; head.userData.thinInk = true; u.add(head);
+  const mk = faceMarkMat(s, L.mark);
+  if (mk) { const d = new THREE.Mesh(F.head); registerMesh(d, mk); d.userData.keepMat = true; d.userData.hasInk = true; d.renderOrder = 1; u.add(d); }
   const eyes = new THREE.Mesh(F.eyes); registerMesh(eyes, faceEyeMats(eyeOf(L))); eyes.userData.keepMat = true; eyes.userData.hasInk = true; u.add(eyes);
   const hc = new THREE.Color(hairOf(L)).multiplyScalar(0.5);
   const bm = toon(`#${hc.getHexString()}`);
@@ -10671,6 +10764,7 @@ function randomLook() {
   L.mouth = pickKey(MOUTHS); L.mark = Math.random() < 0.5 ? 'none' : pickKey(MARKS);
   L.outfit = pickKey(LOOK_COLOURS); L.trim = pickKey(LOOK_COLOURS); L.ears = Math.random() < 0.25 ? 'elf' : 'human';
   L.head = pickKey(HEAD_SIZES); L.hat = false;
+  L.faceShape = pickKey(FACE_SHAPES); L.nose = pickKey(SCULPT_NOSES); L.brows = pickKey(BROWS); if (L.mouth === 'fang') L.mouth = 'smile';
   L.beard = L.sex === 'm' && Math.random() < 0.3 ? pickKey(BEARDS, ['none']) : 'none';
 }
 // Swap the hero's body (male knight or female rogue) without losing where they stand.
@@ -10717,7 +10811,7 @@ function borrowKnightGear() {
   }
 }
 const swatchRow = (part, set) => `<div class="cc-swatches">${Object.entries(set).map(([k, [nm, c]]) => `<button class="cc-sw" data-part="${part}" data-val="${k}" title="${nm}" aria-label="${nm}" aria-pressed="${S.look[part] === k}" style="--c:${c}"></button>`).join('')}</div>`;
-const chipRow = (part, set) => `<div class="cc-chips">${Object.entries(set).map(([k, nm]) => `<button class="cc-chip" data-part="${part}" data-val="${k}" aria-pressed="${S.look[part] === k}">${Array.isArray(nm) ? nm[0] : nm}</button>`).join('')}</div>`;
+const chipRow = (part, set, def) => `<div class="cc-chips">${Object.entries(set).map(([k, nm]) => `<button class="cc-chip" data-part="${part}" data-val="${k}" aria-pressed="${(S.look[part] ?? def) === k}">${Array.isArray(nm) ? nm[0] : nm}</button>`).join('')}</div>`;
 const picRow = (part, set, crop) => `<div class="cc-pics">${Object.entries(set).map(([k, nm]) => `<button class="cc-pic" data-part="${part}" data-val="${k}" aria-pressed="${S.look[part] === k}"><img alt="" src="${facePreview({ ...S.look, [part]: k }, crop)}"><span>${nm}</span></button>`).join('')}</div>`;
 const shadeSlider = (k) => `<label class="cc-shade"><span>Darker</span><input type="range" min="-100" max="100" step="5" data-shade="${k}" value="${Math.round((S.look[k] || 0) * 100)}" aria-label="Lighter or darker"><span>Lighter</span></label>`;
 const field = (label, body, note = '') => `<section class="cc-field"><h4>${label}${note ? `<small>${note}</small>` : ''}</h4>${body}</section>`;
@@ -10732,11 +10826,20 @@ function renderCreator() {
       + field('Height', `<label class="cc-shade"><span>Shorter</span><input type="range" min="-100" max="100" step="5" data-shade="height" value="${Math.round((L.height || 0) * 100)}" aria-label="Height"><span>Taller</span></label>`)
       + field('Ears', chipRow('ears', { human: 'Round', elf: 'Pointy elf' }));
   } else if (creator.tab === 'face') {
-    body = field('Eyes', picRow('eyeStyle', EYE_STYLES, 'eyes'))
+    body = ogLook ? field('Eyes', picRow('eyeStyle', EYE_STYLES, 'eyes'))
       + field('Eye colour', swatchRow('eyes', EYE_COLOURS) + shadeSlider('eyeShade'))
       + field('Mouth', picRow('mouth', MOUTHS, 'mouth'))
       + field('Face marks', picRow('mark', MARKS, 'mark'))
-      + field('Facial hair', chipRow('beard', BEARDS), 'matches your hair colour');
+      + field('Facial hair', chipRow('beard', BEARDS), 'matches your hair colour')
+      // v99: the sculpted face: every choice reshapes the face itself, shown live on your hero
+      : field('Face shape', chipRow('faceShape', FACE_SHAPES, 'oval'))
+      + field('Eyes', chipRow('eyeStyle', SCULPT_EYES, 'round'))
+      + field('Eye colour', swatchRow('eyes', EYE_COLOURS) + shadeSlider('eyeShade'))
+      + field('Eyebrows', chipRow('brows', BROWS, 'soft'), 'match your hair colour')
+      + field('Nose', chipRow('nose', SCULPT_NOSES, 'button'))
+      + field('Mouth', chipRow('mouth', SCULPT_MOUTHS, 'smile'))
+      + field('Face marks', chipRow('mark', MARKS, 'none'))
+      + field('Facial hair', chipRow('beard', BEARDS, 'none'), 'matches your hair colour');
   } else if (creator.tab === 'hair') {
     body = field('Hair style', chipRow('hair', HAIR_STYLES))
       + (L.hair === 'none' ? '' : field('Length', chipRow('hairLen', HAIR_LENGTHS), 'how far it falls down your back'))
@@ -10764,7 +10867,7 @@ function renderCreator() {
     b.onclick = () => {
       const part = b.dataset.part, val = b.dataset.val, was = L[part];
       L[part] = val;
-      if (['hair', 'hairLen', 'hairCol', 'eyeStyle', 'eyes', 'mouth', 'mark', 'skin', 'ears'].includes(part)) L.hat = false;
+      if (['hair', 'hairLen', 'hairCol', 'eyeStyle', 'eyes', 'mouth', 'mark', 'skin', 'ears', 'faceShape', 'nose', 'brows'].includes(part)) L.hat = false;
       if (part === 'sex' && was !== val) {
         // swap the starter hair if it is still the other body's starter
         const D = { m: ['hero', 'short'], f: ['hime', 'long'] }, o = D[was], n = D[val];
@@ -13027,7 +13130,7 @@ function makeGagronFriend() {
   npcs.push(gagronFriend);
 }
 
-window.__jq = { portrait, faceReset() { FACE = null; hairCache.clear(); }, FACE_POS, FACE_K, ogChars, get ogLook() { return ogLook; }, toggleFriends, friendAdd, toggleEmotes, doEmote, EMOTES, darkBladeModel, sbSet, sbSpec, get sbG() { return sbG; }, openPerkPick, openAlloc, perksDue, defBlock, magBlock, magDiv, perkOn, statEffect, gapIn, gapOut, dogMe, dogSet, get dogOn() { return dogOn; }, journalTier, petLv, bossFirstWin, SPELL_FX, adminHuman, humanSet, get humanOn() { return humanOn; }, helpedUp, dailyGift, masteryLv, reviveTick, affixFx, partySet, get streak() { return streak; }, get together() { return together; }, dragonAttack, dodgedFx, popLoot, toast, wolfSet, get wolfOn() { return wolfOn; }, set wolfOn(v) { wolfOn = v; }, mobNet, netHeroesTick, esNet, enemyAttackNet, hzNet, bfxNet, pickTarget, heroesNear, get hazards() { return hazards; }, get netDrive() { return netDrive; }, shrinkMe, showStoryIntro, hurtPlayer, koSitOut, wakeUp, showLook, removeThing, giveThing, COS, ITEMS, GEAR, parseGive, chargedAttack, parseAmount, hitPeers, shotHitsPeer, showKeysNote, castSpell, learnSpell, spellCd, SPELLS, goonSneeze, goonDrips, goonFlop, setSlotBox, showSlots, get slotBox() { return slotBox; }, get guide() { return guide; }, bossNet, safeSpot, get PVP_LVL() { return PVP_LVL; }, goldNode, wbInfo, wbTick, get wb() { return wb; }, WB_SPOTS, tradeOpen, tradeNet, offerKey, get trade() { return trade; }, adv(s) { for (let t = 0; t < s; t += 0.05) { for (let i = timers.length - 1; i >= 0; i--) { timers[i].t -= 0.05; if (timers[i].t <= 0) { const f = timers[i].f; timers.splice(i, 1); f(); } } bossFxTick(0.05); } }, get party() { return party; }, BOSS_AI, PHASE_SETUP, get gulped() { return gulped; }, wriggle, toggleBigMap, spawnEnemy, openPathChoice, choosePath, startLanternNight, get lanterns() { return lanterns; }, duelOffer, duelPrize, onNet, chatCommand, canFight, openUpgrade, openBoard, boardToday, queueLetter, makeGagronFriend, net, peerActors, runeTick, bossFx, renderer, scene, openMayor, darkOmen, netWorth, liberateTown, setGolden, goldenCaught, pompArrive, get goldenE() { return goldenE; }, spinWheel, dayTick, get bossIntro() { return bossIntro; }, bossSkip, startBossScene, sailTo, regions, closeSheet, renderHotbar, crew, setCrewMode, TOWNS, liberateTown, chests, openChest, stopRoulette, enemies, startBossIntro, closeDialog, advanceDialog, dash, attackPress, craft, CRAFTS, openCreator, closeCreator, creator, rebuildHero, setZoom: (z) => { zoom = zoomGoal = z; }, hurtEnemy, goThrough, get where() { return where; }, INTERIORS, equipGear, spendPoint, giveHeroXp, heroLvl, stat, maxHp, defDiv, openWeaponShop, openKing, jump, eat, eatBest, openShop, swing, swingTarget, hitNode, projectiles, timers, get S() { return S; }, get player() { return player; }, enemies, nodes, npcs, startTask, doAction, giveXp, save, openSheet, openDialog };
+window.__jq = { portrait, faceReset() { FACE = null; hairCache.clear(); }, get FACE() { return FACE; }, FACE_POS, FACE_K, ogChars, get ogLook() { return ogLook; }, toggleFriends, friendAdd, toggleEmotes, doEmote, EMOTES, darkBladeModel, sbSet, sbSpec, get sbG() { return sbG; }, openPerkPick, openAlloc, perksDue, defBlock, magBlock, magDiv, perkOn, statEffect, gapIn, gapOut, dogMe, dogSet, get dogOn() { return dogOn; }, journalTier, petLv, bossFirstWin, SPELL_FX, adminHuman, humanSet, get humanOn() { return humanOn; }, helpedUp, dailyGift, masteryLv, reviveTick, affixFx, partySet, get streak() { return streak; }, get together() { return together; }, dragonAttack, dodgedFx, popLoot, toast, wolfSet, get wolfOn() { return wolfOn; }, set wolfOn(v) { wolfOn = v; }, mobNet, netHeroesTick, esNet, enemyAttackNet, hzNet, bfxNet, pickTarget, heroesNear, get hazards() { return hazards; }, get netDrive() { return netDrive; }, shrinkMe, showStoryIntro, hurtPlayer, koSitOut, wakeUp, showLook, removeThing, giveThing, COS, ITEMS, GEAR, parseGive, chargedAttack, parseAmount, hitPeers, shotHitsPeer, showKeysNote, castSpell, learnSpell, spellCd, SPELLS, goonSneeze, goonDrips, goonFlop, setSlotBox, showSlots, get slotBox() { return slotBox; }, get guide() { return guide; }, bossNet, safeSpot, get PVP_LVL() { return PVP_LVL; }, goldNode, wbInfo, wbTick, get wb() { return wb; }, WB_SPOTS, tradeOpen, tradeNet, offerKey, get trade() { return trade; }, adv(s) { for (let t = 0; t < s; t += 0.05) { for (let i = timers.length - 1; i >= 0; i--) { timers[i].t -= 0.05; if (timers[i].t <= 0) { const f = timers[i].f; timers.splice(i, 1); f(); } } bossFxTick(0.05); } }, get party() { return party; }, BOSS_AI, PHASE_SETUP, get gulped() { return gulped; }, wriggle, toggleBigMap, spawnEnemy, openPathChoice, choosePath, startLanternNight, get lanterns() { return lanterns; }, duelOffer, duelPrize, onNet, chatCommand, canFight, openUpgrade, openBoard, boardToday, queueLetter, makeGagronFriend, net, peerActors, runeTick, bossFx, renderer, scene, openMayor, darkOmen, netWorth, liberateTown, setGolden, goldenCaught, pompArrive, get goldenE() { return goldenE; }, spinWheel, dayTick, get bossIntro() { return bossIntro; }, bossSkip, startBossScene, sailTo, regions, closeSheet, renderHotbar, crew, setCrewMode, TOWNS, liberateTown, chests, openChest, stopRoulette, enemies, startBossIntro, closeDialog, advanceDialog, dash, attackPress, craft, CRAFTS, openCreator, closeCreator, creator, rebuildHero, setZoom: (z) => { zoom = zoomGoal = z; }, hurtEnemy, goThrough, get where() { return where; }, INTERIORS, equipGear, spendPoint, giveHeroXp, heroLvl, stat, maxHp, defDiv, openWeaponShop, openKing, jump, eat, eatBest, openShop, swing, swingTarget, hitNode, projectiles, timers, get S() { return S; }, get player() { return player; }, enemies, nodes, npcs, startTask, doAction, giveXp, save, openSheet, openDialog };
 window.addEventListener('error', (e) => { const m = $('loadmsg'); if (m) m.textContent = `Something went wrong: ${e.message}`; });
 main().catch((err) => {
   console.error(err);
