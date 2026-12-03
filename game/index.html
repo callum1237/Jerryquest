@@ -1469,6 +1469,31 @@
   body .gearbtn { border-radius: 10px; }
   body .gtop .hint { margin: 0 0 8px; }
   body .dfig b { font-family: var(--title); font-size: 17px; color: var(--twi2); }
+
+  /* ---- story moments (Dec 3, storyline thread): cinematic bars, chapter ribbon, memory scenes ---- */
+  #cinebars i { position: fixed; left: 0; right: 0; height: 0; background: #120a18; z-index: 3; pointer-events: none; transition: height .45s cubic-bezier(.2,.8,.2,1); box-shadow: 0 0 24px rgb(0 0 0 / .35); }
+  #cinebars i:first-child { top: 0; } #cinebars i:last-child { bottom: 0; }
+  body.cine #cinebars i { height: min(9vh, 64px); }
+  body.cine #tracker, body.cine #minimap, body.cine #hotbar { opacity: .3; transition: opacity .4s; }
+  #dialog .chapribbon { display: none; }
+  #dialog.story .chapribbon { display: block; position: absolute; top: -13px; right: 26px; padding: 3px 14px 4px; border-radius: 999px; background: linear-gradient(#5a3a9a, #3e2670); color: #ffe9a8; font: 700 12px/1.2 var(--title, Cinzel, serif); letter-spacing: .06em; text-transform: uppercase; border: 2px solid #c9a253; box-shadow: 0 3px 0 rgb(0 0 0 / .25); }
+  #dialog.story { box-shadow: 0 0 0 3px rgb(201 162 83 / .55), 0 14px 40px rgb(20 8 30 / .45); }
+  #memory { position: fixed; inset: 0; z-index: 45; display: grid; place-items: center; padding: 24px; cursor: pointer; background: radial-gradient(ellipse at 50% 45%, rgb(40 60 110 / .82), rgb(6 8 24 / .96) 75%); animation: memin .9s ease both; }
+  #memory.out { animation: memout .7s ease both; }
+  #memory .mem-glow { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 50% 40%, rgb(190 220 255 / .18), transparent 55%); animation: memglow 5s ease-in-out infinite alternate; }
+  #memory .mem-card { position: relative; width: min(620px, 100%); text-align: center; color: #eaf2ff; }
+  #memory small { display: block; font: 700 13px/1 var(--body, sans-serif); letter-spacing: .18em; text-transform: uppercase; color: #a9c4ff; margin-bottom: 8px; }
+  #memory h2 { font: 700 clamp(24px, 4vw, 34px)/1.15 var(--title, Cinzel, serif); color: #fff4d6; margin: 0 0 18px; text-shadow: 0 0 18px rgb(150 190 255 / .6); }
+  #memory .mem-text p { font: 600 clamp(16px, 2.2vw, 19px)/1.6 var(--body, Nunito, sans-serif); margin: 0 0 14px; opacity: 0; transform: translateY(8px); transition: opacity .9s ease, transform .9s ease; text-shadow: 0 2px 6px rgb(0 0 0 / .5); }
+  #memory .mem-text p.on { opacity: 1; transform: none; }
+  #memory .mem-text p:first-child { font-style: italic; color: #c8d8ff; }
+  #memory button { margin-top: 10px; width: auto; min-width: 220px; padding-inline: 36px; opacity: 0; pointer-events: none; transition: opacity .6s; }
+  #memory.done button { opacity: 1; pointer-events: auto; }
+  #memory .mem-hint { position: absolute; bottom: 18px; left: 0; right: 0; text-align: center; font: 700 12px/1 var(--body, sans-serif); color: #8aa4d8; letter-spacing: .1em; }
+  #memory.done .mem-hint { display: none; }
+  @keyframes memin { from { opacity: 0; backdrop-filter: blur(0); } to { opacity: 1; } }
+  @keyframes memout { to { opacity: 0; } }
+  @keyframes memglow { from { opacity: .6; } to { opacity: 1; } }
 </style>
 
 <div id="stage"></div>
