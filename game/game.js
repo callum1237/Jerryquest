@@ -1076,7 +1076,7 @@ const peerActors = new Map();
 const PEER_HATS = ['Barbarian_Hat', 'Mage_Hat', 'Knight_Helmet'];
 function makePeer(id, p) {
   const look = { ...LOOK0, ...(p.look || {}) };
-  const cos = look.cos || {}, skel = isSkel(cos);
+  const cos = cosFix(look.cos || {}), skel = isSkel(cos);
   const a = skel ? new Actor(G.skel_minion, { hide: SKEL_HIDE }) : new Actor(look.sex === 'f' ? G.heroine : G.knight, { hide: look.hat ? [] : PEER_HATS });
   if (skel) skelPaint(a, COS.outfit[cos.outfit]); else { dressNpc(a, pathLook(look, look.path)); pathDecor(a, look.path); }
   setFlair(a, { rank: rankOf(p.lvl || 1), aura: cos.aura, trail: cos.trail, hat: cos.hat, helmet: look.hat });
@@ -1779,6 +1779,16 @@ const sbTunicGeoF = sbLathe([[0.14, 0.06], [0.148, 0], [0.2, -0.06], [0.228, -0.
 const sbMantleGeo = sbLathe([[0.095, 1.478], [0.13, 1.466], [0.19, 1.43], [0.232, 1.37], [0.248, 1.315], [0.25, 1.305]], 28);
 const sbHiCollarGeo = sbLathe([[0.1, 1.45], [0.106, 1.5], [0.135, 1.56], [0.17, 1.6]], 12, Math.PI * 0.6, Math.PI * 0.8);
 const sbPlateGeo = sbLathe([[0.164, 1.075], [0.172, 1.15], [0.178, 1.25], [0.176, 1.33], [0.162, 1.4], [0.13, 1.448], [0.11, 1.462]], 24);
+// v99 garments: an open-fronted coat whose tails split at the back (two halves), its hem strip, a short shirt hem,
+// an open vest, a hood lying down behind the neck, a soft scarf, a fur ruff, armour tassets and a crossbelt band
+const SB_COAT = [[0.158, 0.06], [0.172, 0], [0.188, -0.12], [0.204, -0.3], [0.22, -0.48], [0.232, -0.6], [0.235, -0.62]];
+const SB_COAT_F = [[0.14, 0.06], [0.148, 0], [0.2, -0.07], [0.24, -0.22], [0.285, -0.42], [0.33, -0.64], [0.345, -0.74]];
+const sbCoatGeo = (f, gap, back) => [sbLathe(f ? SB_COAT_F : SB_COAT, 18, gap, Math.PI - gap - back), sbLathe(f ? SB_COAT_F : SB_COAT, 18, Math.PI + back, Math.PI - gap - back)];
+const sbCoatHem = (f, gap, back) => { const [r, y] = (f ? SB_COAT_F : SB_COAT).at(-1), pr = [[r * 0.985 + 0.004, y + 0.045], [r + 0.01, y + 0.02], [r + 0.008, y - 0.008]]; return [sbLathe(pr, 18, gap, Math.PI - gap - back), sbLathe(pr, 18, Math.PI + back, Math.PI - gap - back)]; };
+const sbVestGeo = sbLathe([[0.168, 1.07], [0.176, 1.15], [0.182, 1.25], [0.18, 1.33], [0.166, 1.4], [0.134, 1.446], [0.114, 1.458]], 22, 0.32, Math.PI * 2 - 0.64);
+const sbHoodDownGeo = (() => { const g = new THREE.SphereGeometry(1, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.55); return sbOut(g.index ? g : g); })();
+const sbScarfGeo = new THREE.TorusGeometry(1, 0.3, 10, 32), sbFurGeo = (() => { const g = new THREE.TorusGeometry(1, 0.4, 10, 36), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getY(i), p.getX(i)), k = 1 + 0.05 * Math.sin(a * 14) ; p.setXYZ(i, p.getX(i) * k, p.getY(i) * k, p.getZ(i) * (1 + 0.15 * Math.sin(a * 9))); } g.computeVertexNormals(); return g; })();
+const sbTassetGeo = new THREE.CylinderGeometry(1, 1.14, 1, 10, 1, true, -0.34, 0.68), sbStrapGeo = new THREE.TorusGeometry(1, 0.1, 5, 48);
 const sbSleeveGeo = sbLathe([[0.05, 0], [0.056, -0.06], [0.075, -0.15], [0.095, -0.22]], 18);
 // v88.2 capes: hang from the shoulders (y = 0) to the calves, wrap round the shoulder blades, flare and fold
 // into soft pleats towards a gently curved hem; the hem band is a separate strip in the trim colour
@@ -1838,6 +1848,61 @@ function capeTex(design, col, trim) {
       g.save(); g.translate(x, y); g.beginPath(); g.moveTo(0, -30); g.quadraticCurveTo(14, -10, 0, 24); g.quadraticCurveTo(-14, -10, 0, -30); g.fill();
       for (const sx of [-1, 1]) { g.beginPath(); g.ellipse(sx * 16, 4, 12, 6, sx * 0.6, 0, Math.PI * 2); g.fill(); } g.beginPath(); g.moveTo(-6, 30); g.lineTo(0, 40); g.lineTo(6, 30); g.lineTo(0, 22); g.fill(); g.restore(); }
     if (design === 'prism') for (let i = 0; i < 40; i++) star(g, rnd() * W, rnd() * H, 5 + rnd() * 6);
+  } else if (design === 'moon') {
+    // v99 moonlit: a great pale crescent high on the back, a row of moon phases above the hem and a few soft stars
+    for (let i = 0; i < 160; i++) dot(rnd() * W, rnd() * H * 0.85, 0.7 + rnd() * 1.1, 0.25 + rnd() * 0.4);
+    { const mx = W / 2, my = 300, mr = 120; for (const cx of [g, e]) { const rg = cx.createRadialGradient(mx, my, mr * 0.6, mx, my, mr * 1.8); rg.addColorStop(0, 'rgba(230,236,255,0.25)'); rg.addColorStop(1, 'rgba(230,236,255,0)'); cx.fillStyle = rg; cx.fillRect(0, 0, W, H); }
+      for (const cx of [g, e]) { cx.fillStyle = cx === g ? '#e8ecf4' : '#9aa4c0'; cx.beginPath(); cx.arc(mx, my, mr, 0, Math.PI * 2); cx.arc(mx + 52, my - 30, mr * 0.9, 0, Math.PI * 2, true); cx.fill('evenodd'); } }
+    for (let i = 0; i < 7; i++) { const x = W * (i + 0.5) / 7, y = H - 150, r = 18, ph = (i - 3) / 3; for (const cx of [g, e]) { cx.fillStyle = cx === g ? '#dfe4ee' : '#6a7490'; cx.beginPath(); cx.arc(x, y, r, 0, Math.PI * 2); cx.fill(); if (Math.abs(ph) < 1) { cx.fillStyle = cx === g ? mixHex(col, '#000000', 0.15) : '#000'; cx.beginPath(); cx.arc(x + ph * r * 1.6, y, r * 0.98, 0, Math.PI * 2); cx.fill(); } } }
+    for (let i = 0; i < 10; i++) star(g, rnd() * W, 80 + rnd() * (H - 300), 5 + rnd() * 6, 0.6);
+  } else if (design === 'leaves') {
+    // v99 autumn: russet cloth scattered with falling leaves (oak, maple and birch shapes) in ochre, rust and gold
+    const lc = ['#d8903a', '#b8502a', '#e0b84a', '#8a3a1e'];
+    for (let i = 0; i < 46; i++) { const x = rnd() * W, y = 60 + rnd() * (H - 120), r = 14 + rnd() * 16, kind = i % 3; g.save(); g.translate(x, y); g.rotate(rnd() * 6.3); g.fillStyle = lc[i % 4]; g.globalAlpha = 0.85; g.beginPath();
+      if (kind === 0) { for (let k = 0; k <= 10; k++) { const a = k / 10 * Math.PI * 2, rr = r * (k % 2 ? 0.55 : 1); g.lineTo(Math.sin(a) * rr * 0.8, -Math.cos(a) * rr); } }
+      else if (kind === 1) { g.moveTo(0, -r); g.quadraticCurveTo(r * 0.7, 0, 0, r); g.quadraticCurveTo(-r * 0.7, 0, 0, -r); }
+      else { for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2; g.lineTo(Math.sin(a) * r, -Math.cos(a) * r); g.lineTo(Math.sin(a + 0.6) * r * 0.45, -Math.cos(a + 0.6) * r * 0.45); } }
+      g.closePath(); g.fill(); g.globalAlpha = 0.6; g.strokeStyle = mixHex(lc[i % 4], '#3a1a08', 0.5); g.lineWidth = 1.5; g.beginPath(); g.moveTo(0, -r * 0.8); g.lineTo(0, r * 1.2); g.stroke(); g.restore(); }
+  } else if (design === 'frost') {
+    // v99 frostfall: icy cloth deepening to the hem, a drift of six-point snowflakes that glow faintly, frost ferns at the hem
+    for (let i = 0; i < 26; i++) { const x = rnd() * W, y = 60 + rnd() * (H - 200), sz = 10 + rnd() * 18; for (const cx of [g, e]) { cx.save(); cx.translate(x, y); cx.rotate(rnd()); cx.strokeStyle = cx === g ? 'rgba(240,250,255,0.85)' : '#7aa8c8'; cx.lineWidth = 2; cx.beginPath();
+      for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3, c0 = Math.cos(a), s0 = Math.sin(a); cx.moveTo(0, 0); cx.lineTo(c0 * sz, s0 * sz); for (const t of [0.45, 0.72]) { const bx = c0 * sz * t, by = s0 * sz * t, l = sz * 0.28 * (1.2 - t); cx.moveTo(bx, by); cx.lineTo(bx + Math.cos(a + 0.7) * l, by + Math.sin(a + 0.7) * l); cx.moveTo(bx, by); cx.lineTo(bx + Math.cos(a - 0.7) * l, by + Math.sin(a - 0.7) * l); } }
+      cx.stroke(); cx.restore(); } }
+    for (let x = 10; x < W; x += 40) { g.strokeStyle = 'rgba(235,248,255,0.6)'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, H - 40); g.quadraticCurveTo(x + 10, H - 120, x - 6, H - 190); g.stroke(); for (let k = 1; k < 6; k++) { const y = H - 40 - k * 28; g.beginPath(); g.moveTo(x + 2, y); g.lineTo(x + 16, y - 14); g.moveTo(x + 2, y); g.lineTo(x - 12, y - 14); g.stroke(); } }
+  } else if (design === 'mariner') {
+    // v99 mariner: a compass rose on the back and rolling waves along the hem, in old gold on navy
+    const cx0 = W / 2, cy0 = 330;
+    g.strokeStyle = trim; g.lineWidth = 3; g.beginPath(); g.arc(cx0, cy0, 120, 0, Math.PI * 2); g.stroke(); g.lineWidth = 1.5; g.beginPath(); g.arc(cx0, cy0, 104, 0, Math.PI * 2); g.stroke();
+    for (let i = 0; i < 32; i++) { const a = i / 32 * Math.PI * 2, l = i % 8 === 0 ? 16 : i % 4 === 0 ? 10 : 5; g.beginPath(); g.moveTo(cx0 + Math.cos(a) * 104, cy0 + Math.sin(a) * 104); g.lineTo(cx0 + Math.cos(a) * (104 - l), cy0 + Math.sin(a) * (104 - l)); g.stroke(); }
+    for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 - Math.PI / 2, L = i % 2 ? 62 : 112; for (const sd of [-1, 1]) { g.fillStyle = sd > 0 ? trim : mixHex(trim, col, 0.45); g.beginPath(); g.moveTo(cx0, cy0); g.lineTo(cx0 + Math.cos(a) * L, cy0 + Math.sin(a) * L); g.lineTo(cx0 + Math.cos(a + sd * 0.4) * 22, cy0 + Math.sin(a + sd * 0.4) * 22); g.closePath(); g.fill(); } }
+    g.fillStyle = mixHex(trim, '#ffffff', 0.3); g.beginPath(); g.arc(cx0, cy0, 9, 0, Math.PI * 2); g.fill();
+    for (let row = 0; row < 3; row++) { const y = H - 110 - row * 34; g.strokeStyle = mixHex(trim, col, 0.2 + row * 0.25); g.lineWidth = 4; g.beginPath(); for (let x = -20; x <= W + 20; x += 4) g.lineTo(x, y + Math.sin(x / 26 + row) * 9); g.stroke();
+      for (let x = row * 20; x < W; x += 52) { g.beginPath(); g.arc(x, y - 4, 9, Math.PI * 0.9, Math.PI * 1.9); g.stroke(); } }
+  } else if (design === 'gears') {
+    // v99 gearwork: brass gear outlines meshing down the back and a riveted seam
+    const gear = (x, y, r, t) => { g.beginPath(); for (let k = 0; k < t * 2; k++) { const a = k / (t * 2) * Math.PI * 2, rr = k % 2 ? r : r * 0.84; g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } g.closePath(); g.stroke(); g.beginPath(); g.arc(x, y, r * 0.3, 0, Math.PI * 2); g.stroke(); for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2; g.beginPath(); g.moveTo(x + Math.cos(a) * r * 0.3, y + Math.sin(a) * r * 0.3); g.lineTo(x + Math.cos(a) * r * 0.75, y + Math.sin(a) * r * 0.75); g.stroke(); } };
+    g.strokeStyle = trim; g.lineWidth = 4; gear(W / 2, 300, 90, 14); g.lineWidth = 3; gear(W / 2 + 120, 420, 56, 10); gear(W / 2 - 110, 440, 64, 11); g.lineWidth = 2.5; gear(W / 2 + 40, 560, 40, 8); gear(W / 2 - 150, 620, 30, 7); gear(W / 2 + 150, 650, 34, 7);
+    g.fillStyle = mixHex(trim, '#000000', 0.2); for (let y = 60; y < H - 120; y += 34) for (const x of [44, W - 44]) { g.beginPath(); g.arc(x, y, 4, 0, Math.PI * 2); g.fill(); }
+  } else if (design === 'feather') {
+    // v99 owl feathers: overlapping rows of soft feathers, each with a quill line and a darker tip, ending in a feathered hem
+    for (let row = 0; row < 12; row++) { const y = 70 + row * 80; for (let x = (row % 2) * 32 - 32; x < W + 32; x += 64) { const fc = mixHex(col, row % 3 === 2 ? trim : '#ffffff', row % 3 === 2 ? 0.25 : 0.06 + (row % 2) * 0.05);
+      g.fillStyle = fc; g.beginPath(); g.moveTo(x, y - 40); g.quadraticCurveTo(x + 38, y + 20, x, y + 70); g.quadraticCurveTo(x - 38, y + 20, x, y - 40); g.fill();
+      g.fillStyle = mixHex(fc, '#1a1008', 0.35); g.beginPath(); g.moveTo(x - 18, y + 42); g.quadraticCurveTo(x, y + 58, x + 18, y + 42); g.quadraticCurveTo(x + 8, y + 66, x, y + 70); g.quadraticCurveTo(x - 8, y + 66, x - 18, y + 42); g.fill();
+      g.strokeStyle = mixHex(fc, '#1a1008', 0.4); g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, y - 34); g.lineTo(x, y + 64); g.stroke(); } }
+  } else if (design === 'aurora') {
+    // v99 aurora: soft ribbons of green and violet light rippling across a night sky, over a scatter of stars
+    for (let i = 0; i < 260; i++) dot(rnd() * W, rnd() * H, 0.6 + rnd() * 1.2, 0.3 + rnd() * 0.5);
+    for (const [y0, c1, ph] of [[220, '#6ae8b0', 0], [380, '#8a7aff', 1.7], [540, '#5ad0c8', 3.1]]) for (const cx of [g, e]) { for (let x = 0; x < W; x += 2) { const y = y0 + Math.sin(x / 70 + ph) * 40 + Math.sin(x / 23 + ph * 2) * 10, hgt = 70 + Math.sin(x / 40 + ph) * 30; const lg = cx.createLinearGradient(0, y - hgt, 0, y + 10); lg.addColorStop(0, c1 + '00'); lg.addColorStop(0.75, c1 + (cx === g ? '66' : '44')); lg.addColorStop(1, c1 + '00'); cx.fillStyle = lg; cx.fillRect(x, y - hgt, 2, hgt + 10); } }
+  } else if (design === 'sunburst') {
+    // v99 dawn: slim golden rays fanning down from a rising sun at the shoulders
+    for (let i = 0; i < 25; i++) { const a = Math.PI * (0.06 + 0.88 * i / 24); for (const cx of [g, e]) { cx.fillStyle = cx === g ? mixHex(trim, col, i % 2 ? 0.55 : 0.25) : (i % 2 ? '#3a2a10' : '#5a4418'); cx.beginPath(); cx.moveTo(W / 2 + Math.cos(a - 0.025) * 90, 40 + Math.sin(a - 0.025) * 90); cx.lineTo(W / 2 + Math.cos(a) * (i % 2 ? 620 : 900), 40 + Math.sin(a) * (i % 2 ? 620 : 900)); cx.lineTo(W / 2 + Math.cos(a + 0.025) * 90, 40 + Math.sin(a + 0.025) * 90); cx.fill(); } }
+    for (const cx of [g, e]) { cx.fillStyle = cx === g ? trim : '#8a6a20'; cx.beginPath(); cx.arc(W / 2, 40, 80, 0, Math.PI); cx.fill(); }
+  } else if (design === 'banner') {
+    // v99 knight's banner: halved in two colours with a tower in a shield on the back
+    g.fillStyle = mixHex(col, trim, 0.25); g.fillRect(W / 2, 0, W / 2, H);
+    const sx = W / 2, sy = 230; g.fillStyle = mixHex(col, '#000000', 0.25); g.beginPath(); g.moveTo(sx - 95, sy); g.lineTo(sx + 95, sy); g.lineTo(sx + 95, sy + 120); g.quadraticCurveTo(sx + 90, sy + 210, sx, sy + 250); g.quadraticCurveTo(sx - 90, sy + 210, sx - 95, sy + 120); g.closePath(); g.fill();
+    g.strokeStyle = trim; g.lineWidth = 6; g.stroke();
+    g.fillStyle = trim; g.fillRect(sx - 34, sy + 70, 68, 120); for (let k = -2; k <= 2; k++) g.fillRect(sx + k * 16 - 6, sy + 52, 12, 22); g.fillStyle = mixHex(col, '#000000', 0.25); g.beginPath(); g.arc(sx, sy + 190, 16, Math.PI, 0); g.lineTo(sx + 16, sy + 192); g.lineTo(sx - 16, sy + 192); g.fill();
   } else {
     // plain: a crest on the back
     g.fillStyle = mixHex(col, trim, 0.5); g.beginPath(); g.moveTo(W / 2, 190); g.lineTo(W / 2 + 70, 230); g.lineTo(W / 2 + 60, 340); g.quadraticCurveTo(W / 2 + 30, 400, W / 2, 420); g.quadraticCurveTo(W / 2 - 30, 400, W / 2 - 60, 340); g.lineTo(W / 2 - 70, 230); g.closePath(); g.fill();
@@ -1850,24 +1915,26 @@ function capeTex(design, col, trim) {
   // v96 (Callum didn't like the thick borders): a fine edging instead: the cloth darkens softly towards its edges,
   // a thin line of muted gold runs a little in from each side, and the hem ends in soft scallops with a delicate
   // band of tiny motifs above them (the scallops are cut out of the cloth itself)
-  const gold = mixHex(trim, col, 0.3), goldD = mixHex(gold, '#000000', 0.35), SC = 16, scH = 26;
+  const gold = mixHex(trim, col, 0.3), goldD = mixHex(gold, '#000000', 0.35), SC = 16, scH = 26, hem = { leaves: 'tatter', frost: 'points', feather: 'points' }[design] || 'scallop';
   for (const [x0, dir] of [[0, 1], [W, -1]]) { const eg = g.createLinearGradient(x0, 0, x0 + dir * 46, 0); eg.addColorStop(0, 'rgba(10,0,20,0.45)'); eg.addColorStop(1, 'rgba(10,0,20,0)'); g.fillStyle = eg; g.fillRect(dir > 0 ? 0 : W - 46, 0, 46, H); }
   { const hg = g.createLinearGradient(0, H - 150, 0, H); hg.addColorStop(0, 'rgba(10,0,20,0)'); hg.addColorStop(1, 'rgba(10,0,20,0.35)'); g.fillStyle = hg; g.fillRect(0, H - 150, W, 150); }
   g.strokeStyle = goldD; g.lineWidth = 5; g.beginPath(); g.moveTo(14, 0); g.lineTo(14, H - scH - 46); g.lineTo(W - 14, H - scH - 46); g.lineTo(W - 14, 0); g.stroke();
   g.strokeStyle = gold; g.lineWidth = 2.5; g.stroke();
-  g.strokeStyle = goldD; g.lineWidth = 1.5; g.beginPath(); g.moveTo(0, H - scH - 20); g.lineTo(W, H - scH - 20); g.stroke();
+  if (hem === 'scallop') g.strokeStyle = goldD, g.lineWidth = 1.5, g.beginPath(), g.moveTo(0, H - scH - 20), g.lineTo(W, H - scH - 20), g.stroke();
   // little motifs between the two lines: a diamond, then a dot
-  for (let x = 30, i = 0; x < W - 20; x += 22, i++) { g.fillStyle = i % 2 ? goldD : gold; if (i % 2) { g.beginPath(); g.arc(x, H - scH - 33, 2.2, 0, Math.PI * 2); g.fill(); } else { g.beginPath(); g.moveTo(x, H - scH - 40); g.lineTo(x + 5, H - scH - 33); g.lineTo(x, H - scH - 26); g.lineTo(x - 5, H - scH - 33); g.closePath(); g.fill(); } }
+  if (hem === 'scallop') for (let x = 30, i = 0; x < W - 20; x += 22, i++) { g.fillStyle = i % 2 ? goldD : gold; if (i % 2) { g.beginPath(); g.arc(x, H - scH - 33, 2.2, 0, Math.PI * 2); g.fill(); } else { g.beginPath(); g.moveTo(x, H - scH - 40); g.lineTo(x + 5, H - scH - 33); g.lineTo(x, H - scH - 26); g.lineTo(x - 5, H - scH - 33); g.closePath(); g.fill(); } }
   // scalloped hem: a thin gold piping along each scallop
   const sw = W / SC;
-  g.strokeStyle = gold; g.lineWidth = 3; g.beginPath(); for (let i = 0; i < SC; i++) { g.moveTo(i * sw, H - scH - 4); g.quadraticCurveTo((i + 0.5) * sw, H + 6, (i + 1) * sw, H - scH - 4); } g.stroke();
+  if (hem === 'scallop') { g.strokeStyle = gold; g.lineWidth = 3; g.beginPath(); for (let i = 0; i < SC; i++) { g.moveTo(i * sw, H - scH - 4); g.quadraticCurveTo((i + 0.5) * sw, H + 6, (i + 1) * sw, H - scH - 4); } g.stroke(); }
   const ac = document.createElement('canvas'); ac.width = W / 4; ac.height = H / 4; const ax = ac.getContext('2d'); ax.scale(0.25, 0.25);
   ax.fillStyle = '#000'; ax.fillRect(0, 0, W, H); ax.fillStyle = '#fff'; ax.beginPath(); ax.moveTo(0, 0); ax.lineTo(W, 0); ax.lineTo(W, H - scH - 4);
-  for (let i = SC - 1; i >= 0; i--) ax.quadraticCurveTo((i + 0.5) * sw, H + 4, i * sw, H - scH - 4);
+  if (hem === 'tatter') { for (let i = 0; i <= 24; i++) { const x = W - i * W / 24; ax.lineTo(x, H - 60 + ((i * 7919) % 5) * 12 - (i % 2) * 30); } }
+  else if (hem === 'points') { const n = design === 'frost' ? 11 : 9; for (let i = n - 1; i >= 0; i--) { ax.lineTo((i + 0.5) * W / n, H - (design === 'frost' ? 4 + (i % 3) * 20 : 6)); ax.lineTo(i * W / n, H - 80); } }
+  else for (let i = SC - 1; i >= 0; i--) ax.quadraticCurveTo((i + 0.5) * sw, H + 4, i * sw, H - scH - 4);
   ax.closePath(); ax.fill();
   const alpha = new THREE.CanvasTexture(ac);
   const map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4;
-  const glows = design === 'stars' || design === 'zodiac' || design === 'astral' || design === 'flame' || design === 'prism';
+  const glows = ['stars', 'zodiac', 'astral', 'flame', 'prism', 'moon', 'frost', 'aurora', 'sunburst'].includes(design);
   const emis = glows ? new THREE.CanvasTexture(ev) : null; if (emis) emis.colorSpace = THREE.SRGBColorSpace;
   const r = { map, emis, alpha }; capeTexCache.set(key, r); return r;
 }
@@ -1930,6 +1997,14 @@ function clothTex(col, trim, style, pat = '', rich = 0) {
       c.stroke(); } });
   } else if (pat === 'wave') {
     both((c, cl) => { c.strokeStyle = cl; c.globalAlpha = 0.5; c.lineWidth = 2; for (let y = y0 + 12; y < H; y += 22) { c.beginPath(); for (let x = 0; x <= W; x += 4) c.lineTo(x, y + Math.sin(x / 512 * Math.PI * 16 + y) * 4); c.stroke(); } });
+  } else if (pat === 'vstripe') {
+    // a doublet's bold upright stripes with a fine pinstripe between
+    both((c, cl) => { c.fillStyle = cl; c.globalAlpha = 0.7; for (let x = 0; x < W; x += 32) { c.fillRect(x, y0, 12, H); c.globalAlpha = 0.35; c.fillRect(x + 22, y0, 2, H); c.globalAlpha = 0.7; } });
+  } else if (pat === 'swirl') {
+    // flowing scrollwork (filigree) in thread of the trim colour
+    both((c, cl) => { c.strokeStyle = cl; c.globalAlpha = 0.6; c.lineWidth = 2; for (let y = y0 + 30, row = 0; y < H; y += 56, row++) for (let x = row % 2 ? 40 : 0; x < W + 40; x += 80) { c.beginPath(); c.moveTo(x - 30, y); c.bezierCurveTo(x - 20, y - 22, x + 4, y - 22, x + 6, y - 6); c.bezierCurveTo(x + 8, y + 6, x - 6, y + 8, x - 6, y - 2); c.moveTo(x + 6, y - 6); c.bezierCurveTo(x + 14, y + 14, x + 30, y + 14, x + 34, y); c.stroke(); c.beginPath(); c.arc(x + 34, y - 3, 2.5, 0, Math.PI * 2); c.fill(); } });
+  } else if (pat === 'stripe') {
+    both((c, cl) => { c.fillStyle = cl; c.globalAlpha = 0.8; for (let y = y0 + 10; y < H; y += 24) c.fillRect(0, y, W, 8); });
   } else if (pat === 'bolt') {
     spread(14, (c, cl, r) => { c.globalAlpha = 0.65; c.fillStyle = cl; c.rotate(r() - 0.5); c.beginPath(); c.moveTo(-2, -12); c.lineTo(5, -12); c.lineTo(1, -2); c.lineTo(6, -2); c.lineTo(-4, 12); c.lineTo(-1, 1); c.lineTo(-6, 1); c.closePath(); c.fill(); });
   }
@@ -1969,6 +2044,21 @@ function plateTex(col, trim, leather) {
   else { g.strokeStyle = mixHex(trim, '#000000', 0.15); g.lineWidth = 2; for (const y of [10, H - 12]) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); } g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 1; for (const y of [13, H - 9]) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); } }
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping;
   clothTexCache.set(key, t); return t;
+}
+const tabardCache = new Map();
+function tabardTex(col, trim, emblem) {
+  const key = col + trim + emblem; if (tabardCache.has(key)) return tabardCache.get(key);
+  const W = 128, H = 256, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
+  const tr = softTrim(trim, col); g.fillStyle = col; g.fillRect(0, 0, W, H);
+  g.strokeStyle = tr; g.lineWidth = 4; g.strokeRect(8, 8, W - 16, H - 16); g.lineWidth = 1.5; g.strokeRect(15, 15, W - 30, H - 30);
+  g.fillStyle = tr; g.strokeStyle = tr; g.translate(W / 2, H * 0.42);
+  if (emblem === 'sun') { for (let i = 0; i < 12; i++) { g.save(); g.rotate(i * Math.PI / 6); g.beginPath(); g.moveTo(-5, -22); g.lineTo(0, -44); g.lineTo(5, -22); g.fill(); g.restore(); } g.beginPath(); g.arc(0, 0, 20, 0, Math.PI * 2); g.fill(); }
+  else if (emblem === 'moon') { g.beginPath(); g.arc(0, 0, 34, 0, Math.PI * 2); g.arc(12, -6, 30, 0, Math.PI * 2, true); g.fill('evenodd'); }
+  else if (emblem === 'tree') { g.lineWidth = 6; g.beginPath(); g.moveTo(0, 40); g.lineTo(0, -10); g.stroke(); for (const [x, y, r] of [[0, -22, 22], [-18, -6, 15], [18, -6, 15]]) { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); } }
+  else if (emblem === 'wave') { g.lineWidth = 6; for (const y of [-14, 4, 22]) { g.beginPath(); for (let x = -34; x <= 34; x += 2) g.lineTo(x, y + Math.sin(x / 8) * 6); g.stroke(); } }
+  else if (emblem === 'gear') { g.beginPath(); for (let k = 0; k < 32; k++) { const a = k / 32 * Math.PI * 2, r = k % 4 < 2 ? 36 : 28; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); g.fill(); g.fillStyle = col; g.beginPath(); g.arc(0, 0, 11, 0, Math.PI * 2); g.fill(); }
+  else { g.beginPath(); for (let k = 0; k < 10; k++) { const r = k % 2 ? 14 : 36, a = k * Math.PI / 5 - Math.PI / 2; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); g.fill(); }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; tabardCache.set(key, t); return t;
 }
 function sbRestRig() {
   if (sbRest) return sbRest;
@@ -2018,6 +2108,20 @@ function sbDress(a) {
     const sash = trim, sa = 0.62;
     for (const [len, da] of [[0.3, 0], [0.22, 0.2]]) put('pelvis', sbBand, sash, V(Math.sin(sa + da) * 0.205 / hx, W - 0.03 - len / 2, (Math.cos(sa + da) * 0.205 * 0.98 + ZC) / hz), new THREE.Euler(-0.2, sa + da, 0, 'YXZ'), V(0.042, len, 0.01));
     put('pelvis', sbGem, sash, V(Math.sin(sa) * 0.16 / hx, W + 0.01, (Math.cos(sa) * 0.17 * 0.98 + ZC) / hz), E(0, sa, Math.PI / 4), V(0.03, 0.03, 0.022));
+  } else if (sp.style === 'coat') {
+    // a long coat open down the front over the trousers, its tails split at the back, with a trim strip along the hem
+    const gap = fem ? 0.72 : 0.42, back = fem ? 0.22 : 0.05;
+    for (const gg of sbCoatGeo(fem, gap, back)) put('pelvis', gg, top, V(0, W, ZC), E(0, 0, 0), V(1 / hx, 1, 0.9 / hz));
+    for (const gg of sbCoatHem(fem, gap, back)) put('pelvis', gg, trim, V(0, W, ZC), E(0, 0, 0), V(1 / hx, 1, 0.9 / hz));
+    // trim down each front edge
+    const r0 = fem ? 0.15 : 0.172, [r1, yEnd] = (fem ? SB_COAT_F : SB_COAT).at(-1), ln = -yEnd;
+    for (const sd of [-1, 1]) { const a = sd * gap, x0 = Math.sin(a) * r0, z0 = Math.cos(a) * r0 * 0.9, x1 = Math.sin(a) * (r1 + 0.008), z1 = Math.cos(a) * (r1 + 0.008) * 0.9, len = Math.hypot(x1 - x0, ln, z1 - z0);
+      put('pelvis', sbBand, trim, V((x0 + x1) / 2 / hx, W - ln / 2, ((z0 + z1) / 2 + ZC) / hz), new THREE.Euler(-Math.atan2((r1 + 0.008 - r0) * 0.9, ln), a, 0, 'YXZ'), V(0.022, len, 0.012)); }
+  } else if (sp.style === 'shirt') {
+    // a shirt that ends at the hips (the trousers show below it) with a trim hem
+    const tg = fem ? sbTunicGeoF : sbTunicGeo, hr = fem ? 0.218 : 0.198, k = fem ? 0.4 : 0.52;
+    put('pelvis', tg, top, V(0, W, ZC), E(0, 0, 0), V(1 / hx, k, 0.86 / hz));
+    put('pelvis', sbRing, trim, V(0, W - (fem ? 0.415 : 0.325) * k, ZC), E(Math.PI / 2, 0, 0), V(hr / hx, hr * 0.86 / hz, 0.1));
   } else {
     const tg = fem ? sbTunicGeoF : sbTunicGeo, hem = fem ? 0.415 : 0.325, hr = fem ? 0.276 : 0.233;
     put('pelvis', tg, top, V(0, W, ZC), E(0, 0, 0), V(1 / hx, 1, 0.86 / hz));
@@ -2035,7 +2139,7 @@ function sbDress(a) {
   put('pelvis', sbBand, metal, V(0, W + 0.01, (bz + ZC + 0.006) / hz), E(0, 0, 0), V(0.05, 0.044, 0.012));
   put('pelvis', sbGem, mat(sp.gem || '#ffd34a', 0.35), V(0, W + 0.01, (bz + ZC + 0.014) / hz), E(0, 0, Math.PI / 4), V(0.018, 0.018, 0.01));
   // the chest: tunics get a row of buttons, robes a shoulder mantle, armour a breastplate
-  if (!robe && !armour) {
+  if (!robe && !armour && sp.style !== 'coat' && !(sp.parts || []).includes('overalls') && !(sp.parts || []).includes('vest')) {
     for (const y of [1.12, 1.19, 1.26]) put('spine_02', sbGem, trim, V(0, y, 0.157 - (y - 1.12) * 0.07), E(0, 0, Math.PI / 4), V(0.017, 0.017, 0.01));
     // hers is fitted under the bust with a trim band (an empire line), which shapes the bodice
     if (fem) put('spine_02', sbRing, trim, V(0, 1.2, 0.03), E(Math.PI / 2, 0, 0), V(0.165, 0.128, 0.09));
@@ -2090,11 +2194,128 @@ function sbDress(a) {
   if (sp.pads) {
     for (const sd of ['l', 'r']) {
       const out = sd === 'l' ? 1 : -1, cb = 'clavicle_' + sd;
-      put(cb, sbDome, pm, V(out * 0.168 * sx, 1.462, -0.035), E(0, 0, -out * 0.42), V(0.096, 0.066, 0.1));
-      put(cb, sbRingS, tm, V(out * 0.168 * sx, 1.462, -0.035), new THREE.Euler(Math.PI / 2, 0, -out * 0.42, 'ZYX'), V(0.096, 0.1, 0.07));
-      if (layers >= 2) { put(cb, sbDome, pm, V(out * 0.205 * sx, 1.418, -0.035), E(0, 0, -out * 0.9), V(0.072, 0.045, 0.084)); put(cb, sbRingS, tm, V(out * 0.205 * sx, 1.418, -0.035), new THREE.Euler(Math.PI / 2, 0, -out * 0.9, 'ZYX'), V(0.072, 0.084, 0.065)); }
+      // v99: his pauldrons are broad and stack in more layers; hers are neater and sit closer in
+      const pk = fem ? 0.88 : 1.22, po = fem ? 1 : 1.06;
+      put(cb, sbDome, pm, V(out * 0.168 * sx * po, 1.462, -0.035), E(0, 0, -out * 0.42), V(0.096 * pk, 0.066 * pk, 0.1 * pk));
+      put(cb, sbRingS, tm, V(out * 0.168 * sx * po, 1.462, -0.035), new THREE.Euler(Math.PI / 2, 0, -out * 0.42, 'ZYX'), V(0.096 * pk, 0.1 * pk, 0.07));
+      if (layers >= 2) { put(cb, sbDome, pm, V(out * 0.205 * sx * po, 1.418, -0.035), E(0, 0, -out * 0.9), V(0.072 * pk, 0.045 * pk, 0.084 * pk)); put(cb, sbRingS, tm, V(out * 0.205 * sx * po, 1.418, -0.035), new THREE.Euler(Math.PI / 2, 0, -out * 0.9, 'ZYX'), V(0.072 * pk, 0.084 * pk, 0.065)); }
+      if (layers >= 3 && !fem) { put(cb, sbDome, pm, V(out * 0.235 * sx, 1.37, -0.035), E(0, 0, -out * 1.2), V(0.06, 0.036, 0.074)); put(cb, sbRingS, tm, V(out * 0.235 * sx, 1.37, -0.035), new THREE.Euler(Math.PI / 2, 0, -out * 1.2, 'ZYX'), V(0.06, 0.074, 0.06)); }
       put(cb, sbGem, layers >= 3 ? mat(sp.gem || sp.trim, 0.4) : rivet, V(out * 0.185 * sx, 1.512, -0.035), E(0, 0, -out * 0.42), layers >= 3 ? V(0.016, 0.022, 0.016) : V(0.011, 0.011, 0.011));
     }
+  }
+  // v99: the extra pieces an outfit asks for (sp.parts): each a few simple shapes in the outfit's colours
+  const parts = new Set(sp.parts || []), c2 = sp.c2 || mixHex(sp.top, '#000000', 0.3), c3 = sp.c3 || '#efe6d2';
+  const m2 = mat(c2, glow * 0.3, { side: THREE.DoubleSide }), m3 = mat(c3), leather = mat(sp.strap || '#5a3a24');
+  if (parts.has('vest') || sp.style === 'coat') {
+    // the shirt shows in a V down the chest; a vest goes over it (coats always have one)
+    put('spine_02', sbBand, mat(mixHex(c3, sp.top, 0.12)), V(0, 1.3, 0.16), E(-0.16, 0, 0), V(0.05, 0.24, 0.008));
+    put('spine_02', sbVestGeo, m2, V(0, 0, 0.012), E(0, 0, 0), V(1.07, 1.01, 0.88));
+    for (const y of [1.12, 1.18, 1.24]) put('spine_02', sbGem, trim, V(0.042, y, 0.165 - (y - 1.12) * 0.06), E(0, 0, Math.PI / 4), V(0.012, 0.012, 0.008));
+    if (sp.style === 'coat') for (const sd of [-1, 1]) put('spine_02', sbBand, trim, V(sd * 0.075, 1.36, 0.15), E(-0.35, 0, sd * 0.42), V(0.03, 0.17, 0.012)); // lapels
+  }
+  if (parts.has('overalls')) {
+    // a bib and braces over the shirt, a patch pocket and two brass buttons
+    put('spine_02', sbBand, m2, V(0, 1.19, 0.162), E(-0.08, 0, 0), V(0.2, 0.24, 0.016));
+    put('spine_02', sbBand, mat(mixHex(c2, '#ffffff', 0.12)), V(0, 1.16, 0.167), E(-0.06, 0, 0), V(0.07, 0.07, 0.008));
+    for (const sd of [-1, 1]) {
+      put('spine_02', sbGem, metal, V(sd * 0.065, 1.27, 0.162), E(0, 0, Math.PI / 4), V(0.014, 0.014, 0.01));
+      put('spine_03', sbBand, m2, V(sd * 0.08, 1.37, 0.15), E(-0.45, 0, sd * 0.1), V(0.034, 0.2, 0.014));
+      put('spine_03', sbBand, m2, V(sd * 0.085, 1.33, -0.14), E(0.35, 0, -sd * 0.25), V(0.03, 0.26, 0.012));
+    }
+  }
+  if (parts.has('apron')) {
+    put('pelvis', sbBand, m2, V(0, W - 0.2 , (0.2 + ZC) / hz), E(0.08, 0, 0), V(0.24 / hx, 0.42, 0.012));
+    put('pelvis', sbBand, leather, V(0.05 / hx, W - 0.2, (0.21 + ZC) / hz), E(0.08, 0, 0), V(0.08, 0.07, 0.01));
+  }
+  if (parts.has('tassets')) {
+    // armour tassets: curved plates hanging round the hips over the coat or tunic
+    const pl = mat(sp.plate || sp.pads || sp.top, glow * 0.3);
+    const angs = fem ? [-2.6, -1.95, -1.3, -0.65, 0, 0.65, 1.3, 1.95, 2.6, Math.PI] : [-2.2, -1.1, -0.38, 0.38, 1.1, 2.2, Math.PI], hgt = fem ? 0.3 : 0.2, wid = fem ? 0.7 : 1;
+    for (const a of angs) {
+      const r = fem ? 0.25 : 0.245;
+      put('pelvis', sbTassetGeo, pl, V(0, W - 0.07 - hgt / 2, ZC / hz), E(0, a, 0), V(r / hx * (fem ? 1 : 1.02), hgt, r * 0.95 / hz));
+      const rb = r * (fem ? 1.12 : 1.1);
+      put('pelvis', sbBand, tm, V(Math.sin(a) * rb / hx, W - 0.07 - hgt + 0.01, (Math.cos(a) * rb * 0.95 + ZC) / hz), E(0.1, a, 0), V(0.13 * wid, 0.016, 0.012));
+    }
+  }
+  if (parts.has('tabard')) {
+    // a tabard hangs in front and behind, with the outfit's emblem on the chest
+    const tb = toon('#ffffff', { map: tabardTex(c2, sp.trim, sp.emblem || 'sun'), side: THREE.DoubleSide });
+    put('spine_02', sbBand, tb, V(0, 1.22, 0.172), E(-0.05, 0, 0), V(0.2, 0.36, 0.008));
+    put('pelvis', sbBand, m2, V(0, W - 0.24, (0.215 + ZC) / hz), E(0.1, 0, 0), V(0.17 / hx, 0.46, 0.01));
+    put('pelvis', sbBand, tm, V(0, W - 0.47, (0.238 + ZC) / hz), E(0.1, 0, 0), V(0.17 / hx, 0.022, 0.012));
+    put('pelvis', sbBand, m2, V(0, W - 0.24, (-0.2 + ZC) / hz), E(-0.1, 0, 0), V(0.17 / hx, 0.46, 0.01));
+  }
+  if (parts.has('straps') || parts.has('satchel')) {
+    // a leather crossbelt from one shoulder to the other hip (two, crossed, for 'straps')
+    for (const sd of parts.has('straps') ? [-1, 1] : [1]) put('spine_02', sbStrapGeo, leather, V(0, 1.24, 0.005), new THREE.Euler(Math.PI / 2, 0, sd * 0.78, 'ZYX'), V(0.214, 0.178, 0.17));
+    if (parts.has('straps')) put('spine_02', sbGem, metal, V(0, 1.22, 0.185), E(0, 0, Math.PI / 4), V(0.022, 0.022, 0.012));
+  }
+  if (parts.has('satchel')) {
+    const pa = -1.35, pr = fem ? 0.25 : 0.235;
+    put('pelvis', sbBand, leather, V(Math.sin(pa) * pr / hx, W - 0.06, (Math.cos(pa) * pr * 0.86 + ZC) / hz), new THREE.Euler(0, pa, 0, 'YXZ'), V(0.12, 0.1, 0.04));
+    put('pelvis', sbBand, mat(mixHex(sp.strap || '#5a3a24', '#000000', 0.25)), V(Math.sin(pa) * (pr + 0.022) / hx, W - 0.03, (Math.cos(pa) * (pr + 0.022) * 0.86 + ZC) / hz), new THREE.Euler(-0.1, pa, 0, 'YXZ'), V(0.122, 0.05, 0.008));
+    put('pelvis', sbGem, metal, V(Math.sin(pa) * (pr + 0.028) / hx, W - 0.05, (Math.cos(pa) * (pr + 0.028) * 0.86 + ZC) / hz), new THREE.Euler(0, pa, Math.PI / 4, 'YXZ'), V(0.012, 0.012, 0.008));
+  }
+  if (parts.has('pouches')) for (const pa of [1.0, 1.6, -1.6]) { const pr = (fem ? 0.165 : 0.185); put('pelvis', sbBand, leather, V(Math.sin(pa) * pr / hx, W - 0.03, (Math.cos(pa) * pr * 0.86 + ZC) / hz), new THREE.Euler(0, pa, 0, 'YXZ'), V(0.055, 0.06, 0.03)); }
+  if (parts.has('sash')) put('pelvis', sbRing, m2, V(0, W + 0.005, ZC), new THREE.Euler(Math.PI / 2, 0, 0.05), V((fem ? 0.165 : 0.185) / hx, (fem ? 0.15 : 0.165) / hz, 0.3));
+  if (parts.has('hood')) {
+    // a hood lying down behind the neck
+    put('spine_03', sbHoodDownGeo, m2, V(0, 1.43, -0.12), E(-2.0, 0, 0), V(0.15, 0.12, 0.11));
+    put('spine_03', sbScarfGeo, m2, V(0, 1.455, -0.01), E(Math.PI / 2 + 0.15, 0, 0), V(0.118, 0.106, 0.12));
+  }
+  if (parts.has('scarf')) {
+    put('spine_03', sbScarfGeo, m2, V(0, 1.46, 0), E(Math.PI / 2 + 0.1, 0, 0), V(0.115, 0.105, 0.115));
+    put('spine_03', sbBand, m2, V(0.06, 1.36, 0.135), E(-0.25, 0, 0.18), V(0.05, 0.17, 0.018));
+  }
+  if (parts.has('fur')) put('spine_03', sbFurGeo, mat(sp.fur || '#e8e2d6'), V(0, 1.45, -0.01), E(Math.PI / 2 + 0.1, 0, 0), V(0.125, 0.115, 0.13));
+  if (parts.has('sailor')) {
+    // a square sailor collar down the back with two stripes, and a knotted neckerchief in front
+    put('spine_03', sbBand, m3, V(0, 1.375, -0.165), E(0.28, 0, 0), V(0.26, 0.15, 0.01));
+    for (const y of [1.315, 1.335]) put('spine_03', sbBand, trim, V(0, y + 0.005, -0.15 - (1.375 - y) * 0.2), E(0.28, 0, 0), V(0.24, 0.008, 0.012));
+    for (const sd of [-1, 1]) put('spine_03', sbBand, m3, V(sd * 0.055, 1.39, 0.15), E(-0.5, 0, sd * 0.75), V(0.04, 0.15, 0.01));
+    put('spine_02', sbGem, mat(sp.knot || '#b8323c'), V(0, 1.33, 0.17), E(0, 0, Math.PI / 4), V(0.03, 0.03, 0.02));
+  }
+  if (parts.has('flames')) {
+    // flame trim licking up from the robe's hem and round each sleeve cuff, glowing softly
+    const fm = mat(sp.flame || '#e8782a', 0.55), fm2 = mat(sp.flame2 || '#f2b04a', 0.6);
+    const hr = robe ? 0.342 : fem ? 0.28 : 0.24, hy = robe ? W - 0.9 : W - (fem ? 0.38 : 0.3);
+    for (let i = 0; i < 18; i++) { const a = (i / 18) * Math.PI * 2, big = i % 2 === 0; put('pelvis', hatFlameGeo, big ? fm : fm2, V(Math.sin(a) * (hr + 0.004) / hx, hy + (big ? 0.0 : -0.01), (Math.cos(a) * (hr + 0.004) * 0.98 + ZC) / hz), new THREE.Euler(-0.2, a, 0, 'YXZ'), V(big ? 0.55 : 0.4, big ? 0.62 : 0.45, 0.5)); }
+    for (const sd of ['l', 'r']) {
+      const a0 = rest['lowerarm_' + sd], a1 = rest['hand_' + sd]; if (!a0 || !a1 || !robe) continue;
+      const p0 = V(0, 0, 0).setFromMatrixPosition(a0.matrixWorld), p1 = V(0, 0, 0).setFromMatrixPosition(a1.matrixWorld), dir = p1.clone().sub(p0).normalize();
+      const cuff = p0.clone().lerp(p1, 0.38).addScaledVector(dir, 0.2), u1 = new THREE.Vector3().crossVectors(dir, V(0, 0, 1)).normalize(), u2 = new THREE.Vector3().crossVectors(dir, u1);
+      const qUp = new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), dir.clone().negate());
+      for (let k = 0; k < 8; k++) { const t = (k / 8) * Math.PI * 2, off = u1.clone().multiplyScalar(Math.cos(t) * 0.093).addScaledVector(u2, Math.sin(t) * 0.093);
+        const e2 = new THREE.Euler().setFromQuaternion(qUp.clone().multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), t)));
+        put('lowerarm_' + sd, hatFlameGeo, k % 2 ? fm2 : fm, cuff.clone().add(off), e2, V(0.3, k % 2 ? 0.3 : 0.4, 0.3)); }
+    }
+  }
+  if (parts.has('greaves')) {
+    // tall armoured boots: a plate greave down each shin, a domed knee cop and a trim band at the top
+    const pl = mat(sp.plate || sp.pads || sp.top, glow * 0.3), gk = fem ? 0.9 : 1.12;
+    for (const sd of ['l', 'r']) {
+      const c0 = rest['calf_' + sd]; if (!c0) continue;
+      const cp = V(0, 0, 0).setFromMatrixPosition(c0.matrixWorld);
+      put('calf_' + sd, sbCyl, pl, V(cp.x, 0.27, cp.z + 0.012), E(0.04, 0, 0), V(0.066 * gk, fem ? 0.34 : 0.3, 0.072 * gk));
+      put('calf_' + sd, sbRingS, tm, V(cp.x, fem ? 0.44 : 0.42, cp.z + 0.012), E(Math.PI / 2, 0, 0), V(0.068 * gk, 0.074 * gk, 0.16));
+      put('calf_' + sd, sbDome, pl, V(cp.x, fem ? 0.49 : 0.47, cp.z + 0.05), E(Math.PI / 2 - 0.2, 0, 0), V(0.05 * gk, 0.05 * gk, 0.06 * gk));
+      put('calf_' + sd, sbGem, mat(sp.gem || sp.trim, 0.35), V(cp.x, fem ? 0.49 : 0.47, cp.z + 0.1), E(0, 0, Math.PI / 4), V(0.014, 0.014, 0.01));
+    }
+  }
+  if (parts.has('rapier')) {
+    // a slim rapier in its scabbard at the left hip: a swept cup guard, a wrapped grip and a gem pommel
+    const sc = mat(sp.strap || '#3a2418'), gd = metal, x = (fem ? 0.2 : 0.215) / hx;
+    put('pelvis', sbBand, sc, V(x, W - 0.36, -0.05 / hz), E(0.5, 0, 0.12), V(0.026, 0.56, 0.02));
+    put('pelvis', sbBand, gd, V(x - 0.002, W - 0.6, -0.17 / hz), E(0.5, 0, 0.12), V(0.03, 0.04, 0.024));
+    put('pelvis', sbDome, gd, V(x + 0.01, W - 0.07, 0.07 / hz), E(-0.5 - Math.PI / 2 + Math.PI, 0, 0.12), V(0.045, 0.03, 0.045));
+    put('pelvis', sbCyl, mat('#3a2418'), V(x + 0.012, W - 0.03, 0.1 / hz), E(-1.07, 0, 0.12), V(0.012, 0.09, 0.012));
+    put('pelvis', sbGem, mat(sp.gem || sp.trim, 0.35), V(x + 0.014, W + 0.0, 0.14 / hz), E(0, 0, Math.PI / 4), V(0.018, 0.018, 0.018));
+  }
+  if (parts.has('mantle') && !robe) {
+    // a short shoulder mantle in the second colour
+    put('spine_03', sbMantleGeo, m2, V(0, 0, -0.012), E(0, 0, 0), V(1.04, 1, 0.86));
+    put('spine_03', sbGem, trim, V(0, 1.4, 0.18), E(0, 0, Math.PI / 4), V(0.026, 0.03, 0.014));
   }
   // a cape hangs from the shoulders
   if (sp.cape) {
@@ -2144,9 +2365,9 @@ function sbSpec(L, eq = {}, armour = null) {
     // v94: knights wear real plate (breastplate, pauldrons, bracers, knee guards); rarer outfits get their own embroidery,
     // a second embroidered band (rare) and glowing embroidery (shimmering or top rarity); grand robes and vampire coats
     // get a tall collar
-    const r = oc.r || 0, knight = oc.style === 'knight', st = oc.style === 'robe' ? 'robe' : knight ? 'armour' : 'tunic', deep = mixHex(oc.body, '#1a1030', 0.35);
-    return { ...base, style: st, top: oc.body, trim: oc.trim, leg: deep, boot: mixHex(oc.trim, '#3a2414', 0.7), glove: st === 'robe' ? null : mixHex(oc.trim, '#3a2414', 0.5), glow: oc.glow || 0,
-      pads: knight ? mixHex(oc.helm || oc.body, '#ffffff', 0.15) : null, plate: knight ? mixHex(oc.helm || oc.body, '#ffffff', 0.08) : null, padTrim: oc.trim, layers: knight ? (r >= 5 ? 3 : 2) : 1, gem: r >= 3 ? oc.trim : null,
+    const r = oc.r || 0, knight = oc.style === 'knight', st = oc.style === 'robe' ? 'robe' : knight ? 'armour' : oc.style === 'coat' || oc.style === 'shirt' ? oc.style : 'tunic', deep = oc.leg || mixHex(oc.body, '#1a1030', 0.35);
+    return { ...base, style: st, top: oc.body, sleeve: oc.sleeve || null, trim: oc.trim, leg: deep, boot: oc.boot || mixHex(oc.trim, '#3a2414', 0.7), glove: st === 'robe' || oc.glove === false ? null : oc.glove || mixHex(oc.trim, '#3a2414', 0.5), glow: oc.glow || 0, parts: oc.parts || null, c2: oc.c2 || null, c3: oc.c3 || null, strap: oc.strap || null, fur: oc.fur || null, knot: oc.knot || null, emblem: oc.emblem || null, plate: oc.plate || null,
+      pads: knight || oc.pads ? oc.pads || mixHex(oc.helm || oc.body, '#ffffff', 0.15) : null, plate: knight ? oc.plate || mixHex(oc.helm || oc.body, '#ffffff', 0.08) : oc.plate || null, padTrim: oc.trim, layers: oc.layers || (knight ? (r >= 5 ? 3 : 2) : 1), gem: r >= 3 ? oc.trim : null,
       pat: oc.pat || '', rich: oc.shimmer || r >= 5 ? 2 : r >= 3 ? 1 : 0, hiCollar: oc.style === 'vamp' || (st === 'robe' && r >= 4) };
   }
   const A = armour && ARMOUR_LOOK[armour];
@@ -4307,7 +4528,7 @@ function applyLook() {
   // a touch darker than the swatch so sunlight doesn't bleach the top of the hair
   const hcol = new THREE.Color(hairOf(L)).multiplyScalar(0.72);
   hairMats.std.color.copy(hcol); hairMats.toon.color.copy(hcol);
-  const ofc0 = COS.outfit[cosState().eq.outfit || ''], helmOn = !!(ofc0 && ofc0.helm && !L.helmOff);
+  const ofc0 = COS.outfit[cosState().eq.outfit || ''], helmOn = !!(ofc0 && ofc0.helmShow && !L.helmOff); // v99: knight outfits no longer force the old bald-backed helmet; real helms are in the Hat slot
   const showHair = L.hair !== 'none' && !L.hat && !helmOn;
   const arm = ARMOUR[S.equip.armour] || ARMOUR.ar_cloth;
   const skel = heroSkel();
@@ -11621,70 +11842,106 @@ function rankOf(l) { let r = 0; for (let i = 0; i < RANKS.length; i++) if (l >= 
 function renown() { return 1 + 0.05 * rankOf(heroLvl()); }
 const COS = {
   hat: {
-    beanie: { name: 'Cosy beanie', r: 0, how: 'drop' }, bandana: { name: 'Red bandana', r: 0, how: 'drop' },
-    flowers: { name: 'Flower crown', r: 1, how: 'Free a monster town' }, chef: { name: 'Chef hat', r: 1, how: 'drop' }, mushroom: { name: 'Mushroom cap', r: 1, how: 'drop' }, catears: { name: 'Cat ears', r: 1, how: 'drop' },
-    horns: { name: 'Viking horns', r: 2, how: 'Defeat Bonecrusher' }, tricorn: { name: 'Pirate tricorn', r: 2, how: 'Defeat Rattlebones' }, wizard: { name: 'Starry wizard hat', r: 2, how: 'Defeat Harold the Grotesque' },
-    witch: { name: 'Witch hat', r: 2, how: 'drop' }, plume: { name: 'Knight plume', r: 2, how: 'drop' },
-    tiara: { name: 'Ice tiara', r: 3, how: 'Defeat Queen Frostwhisker' }, frog: { name: 'Frog hat', r: 3, how: 'Defeat the Gobbler' }, tophat: { name: 'Dapper top hat', r: 3, how: 'Defeat Pompington' }, halo: { name: 'Golden halo', r: 3, how: 'drop' },
-    goggles: { name: 'Brass goggles', r: 4, how: 'Defeat the Brassbolt Colossus' }, crown: { name: 'Royal crown', r: 4, how: 'Reach level 55 (Legend)' }, flame: { name: 'Crown of flames', r: 4, how: 'drop' },
-    star: { name: 'Starfall diadem', r: 5, how: 'drop' },
+    // v99: hats rebuilt; hoods hide your hair, and helms and masks (full: true) cover your whole face
+    beanie: { name: 'Knitted beanie', r: 0, col: '#b8573e', trim: '#efe4cc', how: 'drop' }, strawhat: { name: 'Straw sunhat', r: 0, col: '#d8b86a', trim: '#7a9a6a', how: 'drop' },
+    flowers: { name: 'Flower crown', r: 1, col: '#f0a8c0', trim: '#5a8a3a', how: 'Free a monster town' }, chef: { name: 'Chef hat', r: 1, col: '#f6f2ea', how: 'drop' }, mushroom: { name: 'Toadstool cap', r: 1, col: '#c8453c', trim: '#f4ead6', how: 'drop' }, catears: { name: 'Cat ears', r: 1, col: '#3a3040', trim: '#e8a0b8', how: 'drop' },
+    hood: { name: 'Autumn ranger hood', r: 1, col: '#9a5a32', trim: '#c8a04a', hood: true, how: 'Reach Woodcutting 30' }, scholar: { name: "Scholar's beret", r: 1, col: '#5a2a3a', trim: '#efe8dc', how: 'drop' },
+    pumpkin: { name: 'Pumpkin lantern', r: 1, col: '#d8782e', trim: '#5a6a2e', full: true, how: 'drop' },
+    horns: { name: 'Horned half-helm', r: 2, col: '#8e97a2', trim: '#efe4cc', how: 'Defeat Bonecrusher' }, tricorn: { name: 'Pirate tricorn', r: 2, col: '#2c2532', trim: '#9a7634', how: 'Defeat Rattlebones' }, wizard: { name: 'Starry wizard hat', r: 2, col: '#4a3a98', trim: '#c9a24e', how: 'Defeat Harold the Grotesque' },
+    witch: { name: 'Hedge witch hat', r: 2, col: '#3a2e4e', trim: '#6a4a8a', how: 'drop' }, plume: { name: 'Plumed sallet', r: 2, col: '#aab4c2', trim: '#b8323c', how: 'drop' },
+    greathelm: { name: "Squire's greathelm", r: 2, tail: '#b8323c',  col: '#9aa4b0', trim: '#c9a24e', full: true, how: 'Defeat 25 Champions' }, captain: { name: "Sea captain's bicorne", r: 2, col: '#253048', trim: '#c9a24e', how: 'Reach Fishing 30' },
+    druid: { name: "Druid's antler circlet", r: 2, col: '#6a4a2e', trim: '#8ab05a', how: 'drop' }, moon: { name: 'Moonlit circlet', r: 2, col: '#dfe2ea', trim: '#8a9ac8', how: 'drop' },
+    tiara: { name: 'Ice tiara', r: 3, col: '#bfe6f6', trim: '#dfe6ee', how: 'Defeat Queen Frostwhisker' }, frog: { name: 'Frog hat', r: 3, col: '#6aa84a', trim: '#d8e8a0', how: 'Defeat the Gobbler' }, tophat: { name: 'Dapper top hat', r: 3, col: '#25222c', trim: '#7a2232', how: 'Defeat Pompington' },
+    cavalier: { name: "Cavalier's plumed hat", r: 3, col: '#3e5a4a', trim: '#e8e0cc', how: 'drop' }, astro: { name: "Astronomer's orrery cap", r: 3, col: '#2a2e58', trim: '#c9a24e', how: 'drop' },
+    frostvisor: { name: 'Frostbound visor', r: 3, tail: '#6aa0c8',  col: '#b8d6e6', trim: '#eef8ff', full: true, how: 'Defeat Grumblefrost' }, greenwood: { name: 'Greenwood mask', r: 3, col: '#8a6440', trim: '#5a8a3e', full: true, how: 'drop' },
+    moonguard: { name: 'Moonguard helm', r: 3, tail: '#8aa0d8',  col: '#cdd4e2', trim: '#6aa8e8', full: true, how: 'drop' }, shadowcowl: { name: 'Shadow cowl', r: 3, col: '#3a2e48', trim: '#a070ff', full: true, how: 'drop' },
+    goggles: { name: 'Brass goggles', r: 4, col: '#7a5232', trim: '#c79a4a', how: 'Defeat the Brassbolt Colossus' }, crown: { name: 'Royal crown', r: 4, col: '#c9a24e', trim: '#b8323c', how: 'Reach level 55 (Legend)' }, flame: { name: 'Crown of flames', r: 4, col: '#e07a32', trim: '#6a3a22', how: 'drop' },
+    diver: { name: 'Brass diving helm', r: 4, col: '#c49444', trim: '#2a5a64', full: true, how: 'Defeat the Brassbolt Colossus' }, emberward: { name: "Ember Warden's helm", r: 4, tail: '#d8602a',  col: '#433a3c', trim: '#ff9a3a', full: true, how: 'Defeat Pyrrhax' },
+    clockwork: { name: 'Clockwork top hat', r: 4, col: '#7a4a32', trim: '#c79a4a', how: 'drop' }, sunhelm: { name: 'Sunforged helm', r: 4, tail: '#e0b84a',  col: '#e8dcc0', trim: '#c9a24e', full: true, how: 'Reach level 40 (Champion)' },
+    knighthelm: { name: 'Plumed visor helm', r: 3, col: '#c4ccd8', trim: '#6a3a9a', tail: '#7a4ab8', full: true, how: 'drop' }, wolfhelm: { name: "Wolf's-head helm", r: 3, col: '#aab4c4', trim: '#e2dcd0', full: true, how: 'drop' },
+    plumewiz: { name: 'Feathered archmage hat', r: 4, col: '#efe8da', trim: '#c9a24e', ribbon: '#3a6ad8', how: 'drop' }, lionhelm: { name: 'Lionheart helm', r: 4, col: '#b88a34', trim: '#8a4e1e', full: true, how: 'drop' },
+    star: { name: 'Starfall diadem', r: 5, col: '#e8d8a8', trim: '#fff2c8', how: 'drop' }, celestial: { name: 'Celestial visage', r: 5, tail: '#c8a850',  col: '#1e2250', trim: '#d8b860', full: true, how: 'drop' },
   },
   outfit: {
-    ranger: { name: 'Ranger greens', r: 0, pat: 'leaf', body: '#5f9a46', trim: '#3a5a2a', how: 'drop' }, sailor: { name: 'Sailor blues', r: 0, pat: 'wave', body: '#4a78d0', trim: '#ffffff', how: 'drop' },
-    guard: { name: 'Royal guard', r: 1, pat: 'damask', body: '#2f4fb0', trim: '#ffcc33', how: 'drop' }, pirate: { name: 'Pirate captain', r: 1, body: '#c0343c', trim: '#2a2230', how: 'drop' }, bloom: { name: 'Bubblegum', r: 1, pat: 'petal', body: '#ff9ad0', trim: '#ffffff', how: 'drop' },
-    shadow: { name: 'Shadow assassin', r: 2, pat: 'rune', body: '#2e2c3c', trim: '#8a4aff', how: 'drop' }, frostk: { name: 'Frost knight', r: 2, pat: 'frost', body: '#d8f2ff', trim: '#4aa0d8', how: 'drop' }, nomad: { name: 'Desert nomad', r: 2, body: '#e0bc7a', trim: '#a8501a', how: 'drop' },
-    paladin: { name: 'Paladin white', r: 3, pat: 'damask', body: '#fbf8ef', trim: '#ffc22e', glow: 0.18, how: 'drop' }, bog: { name: 'Bog witch', r: 3, pat: 'leaf', body: '#5a8a4a', trim: '#b06ae8', glow: 0.12, how: 'drop' },
-    dragon: { name: 'Dragonscale', r: 4, pat: 'scale', body: '#c8361a', trim: '#ffb02e', glow: 0.3, how: 'drop' },
-    starlight: { name: 'Starlight regalia', r: 5, pat: 'stars', body: '#2a2a78', trim: '#ffe27a', glow: 0.35, shimmer: true, how: 'drop' },
-    vnoble: { name: 'Crimson Noble', r: 3, pat: 'damask', body: '#6a1020', trim: '#1a0a12', style: 'vamp', how: 'drop' },
-    vlord: { name: 'Vampire Lord', r: 4, pat: 'damask', body: '#2a1424', trim: '#b01830', glow: 0.15, style: 'vamp', how: 'drop' },
-    dknight: { name: 'Dark Knight', r: 4, pat: 'rune', body: '#26262f', trim: '#7a5aff', style: 'knight', helm: '#45455a', how: 'drop' },
-    abyss: { name: 'Abyssal Knight', r: 5, pat: 'rune', body: '#16121e', trim: '#ff3a5a', glow: 0.2, style: 'knight', helm: '#3a2c40', how: 'drop' },
-    templar: { name: 'Sunlit Templar', r: 3, pat: 'damask', body: '#fff3da', trim: '#f2b632', glow: 0.1, style: 'holy', how: 'drop' },
-    seraph: { name: 'Seraph Raiment', r: 5, pat: 'stars', body: '#ffffff', trim: '#8fd4ff', glow: 0.3, style: 'holy', shimmer: true, how: 'drop' },
-    skeleton: { name: 'Dark Skeleton', r: 5, body: '#5a5470', trim: '#a050ff', skin: 'skeleton', how: 'drop' },
-    // v85: robes (Callum: closer to a wizard-school storybook look)
+    // v99: casual clothes (shirts, coats, vests, overalls) and proper battle gear; the plain recolours are gone (COS_GONE)
     apprentice: { name: 'Apprentice robe', r: 0, body: '#3a5ab8', trim: '#ffd25a', style: 'robe', how: 'start' },
+    villager: { name: 'Village clothes', r: 0, body: '#e8dcc0', trim: '#8a6a44', style: 'shirt', parts: ['vest'], c2: '#7a5a3a', c3: '#f2ead6', leg: '#5a4a3a', boot: '#4a3020', glove: false, how: 'drop' },
+    farmer: { name: 'Farmhand overalls', r: 0, body: '#d8c8a0', trim: '#b8903a', style: 'shirt', parts: ['overalls'], c2: '#4a6a9a', leg: '#4a6a9a', boot: '#5a3a24', glove: false, how: 'drop' },
+    sailor: { name: 'Sailor stripes', r: 0, pat: 'stripe', body: '#f2eee4', trim: '#2f4f8a', style: 'shirt', parts: ['sailor'], c3: '#2f4f8a', knot: '#b8323c', leg: '#2a3a5a', boot: '#2a2228', glove: false, how: 'drop' },
+    ranger: { name: 'Woodland ranger', r: 0, pat: 'leaf', body: '#5f7a46', trim: '#c8a86a', parts: ['hood', 'satchel'], c2: '#4a5a34', strap: '#6a4a2a', how: 'drop' },
     hedge: { name: 'Hedge wizard', r: 0, pat: 'leaf', body: '#5a7a3a', trim: '#e8d8a0', style: 'robe', how: 'drop' },
+    wayfarer: { name: "Wayfarer's cloak", r: 1, body: '#8a7a64', trim: '#c8b088', style: 'shirt', parts: ['mantle', 'hood', 'pouches'], c2: '#5a4a5a', leg: '#4a3e36', boot: '#5a3a24', strap: '#5a3a24', how: 'drop' },
+    scholar: { name: "Scholar's coat", r: 1, pat: 'damask', body: '#4a3a5a', trim: '#c9a24e', style: 'coat', c2: '#7a5a3a', c3: '#f2ead6', parts: ['satchel'], leg: '#3a3040', boot: '#3a2418', glove: false, how: 'drop' },
+    fisher: { name: "Fisher's oilskins", r: 1, body: '#e8b83a', trim: '#5a4a3a', style: 'coat', c2: '#e8b83a', c3: '#efe6d2', parts: ['scarf'], leg: '#3a4a5a', boot: '#2a3a3a', glove: '#3a4a3a', how: 'Reach Fishing 20' },
     sorcerer: { name: 'Sorcerer violet', r: 1, pat: 'stars', body: '#5a3a9a', trim: '#d8d8f0', style: 'robe', how: 'drop' },
+    duelist: { name: 'Royal duelist', r: 2, pat: 'damask', body: '#8a1e2a', trim: '#c9a24e', style: 'coat', c2: '#1e1a2a', c3: '#f2ead6', parts: ['sash'], leg: '#1e1a2a', boot: '#1e1418', glove: '#efe6d2', how: 'drop' },
+    shadow: { name: 'Shadow assassin', r: 2, pat: 'rune', body: '#2e2c3c', trim: '#8a6ac8', style: 'coat', parts: ['hood', 'straps', 'pouches'], c2: '#24222e', c3: '#3a3448', strap: '#3a2a3a', leg: '#24222e', boot: '#1e1a22', how: 'drop' },
+    grove: { name: 'Grove druid', r: 2, pat: 'leaf', body: '#4a6a3a', trim: '#c8b070', style: 'robe', parts: ['hood'], c2: '#6a5034', how: 'drop' },
+    nomad: { name: 'Desert nomad', r: 2, body: '#e0bc7a', trim: '#a8501a', parts: ['hood', 'sash', 'pouches'], c2: '#c8703a', strap: '#7a4a2a', how: 'drop' },
     emberrobe: { name: 'Ember robe', r: 2, pat: 'flame', body: '#b8382a', trim: '#ffb43a', style: 'robe', how: 'drop' },
     tiderobe: { name: 'Tidecaller robe', r: 2, pat: 'wave', body: '#1f7a8a', trim: '#bff4ff', style: 'robe', how: 'drop' },
-    astral: { name: 'Astral robe', r: 4, pat: 'stars', body: '#1e2266', trim: '#ffe27a', glow: 0.2, style: 'robe', how: 'drop' },
-    archmage: { name: 'Archmage raiment', r: 5, pat: 'stars', body: '#3a1a6a', trim: '#ffd84a', glow: 0.3, shimmer: true, style: 'robe', how: 'drop' },
-    // v67.9: two more skeleton skins
+    nightr: { name: 'Night ranger', r: 2, pat: 'stars', body: '#1e2a3a', trim: '#5ae0a0', parts: ['hood', 'straps'], c2: '#16202c', strap: '#2a3a3a', how: 'drop' },
+    frostk: { name: 'Frost knight', r: 2, pat: 'frost', body: '#d8f2ff', trim: '#4aa0d8', style: 'knight', helm: '#b8d8ea', parts: ['fur'], how: 'drop' },
+    swashbuckler: { name: "Swashbuckler's longcoat", r: 2, pat: 'swirl', body: '#7a1e2a', trim: '#d8b860', style: 'coat', c2: '#1e1a2a', c3: '#efe6d2', parts: ['sash', 'rapier'], strap: '#2a1a14', leg: '#1e1a2a', boot: '#2a1a14', glove: '#2a1a14', how: 'drop' },
+    musketeer: { name: "Musketeer's doublet", r: 3, pat: 'vstripe', body: '#2a4a8a', trim: '#d8b860', style: 'coat', c2: '#b8323c', c3: '#efe6d2', parts: ['sash', 'rapier', 'straps'], strap: '#3a2418', leg: '#24283a', boot: '#3a2418', glove: '#efe6d2', how: 'drop' },
+    pyromancer: { name: "Pyromancer's robe", r: 3, pat: 'flame', body: '#7a1e18', trim: '#e8a04a', style: 'robe', parts: ['hood', 'flames'], c2: '#5a1410', glow: 0.06, how: 'Defeat Gagron' },
+    skypirate: { name: 'Sky pirate coat', r: 3, body: '#2a3a5a', trim: '#c9a24e', style: 'coat', c2: '#7a2a2a', c3: '#efe6d2', parts: ['straps', 'sash', 'scarf'], strap: '#5a3a24', leg: '#3a2e2a', boot: '#2a1e18', glove: '#5a3a24', how: 'drop' },
+    battlemage: { name: 'Arcane battlemage', r: 3, pat: 'rune', body: '#3a2a6a', trim: '#c9a24e', style: 'robe', pads: '#8a8fa8', layers: 2, parts: ['straps'], strap: '#4a3424', glow: 0.08, how: 'drop' },
+    vanguard: { name: 'Vanguard battle plate', r: 3, body: '#7a8494', trim: '#c9a24e', style: 'knight', helm: '#8a94a4', parts: ['greaves', 'tassets', 'tabard'], c2: '#2a4a8a', emblem: 'star', how: 'drop' },
+    paladin: { name: 'Paladin white', r: 3, pat: 'damask', body: '#f4efe2', trim: '#d4a83a', style: 'knight', helm: '#e8e2d2', parts: ['greaves', 'tassets', 'tabard', 'mantle'], c2: '#f8f2e4', emblem: 'sun', glow: 0.08, how: 'drop' },
+    bog: { name: 'Bog witch', r: 3, pat: 'leaf', body: '#5a8a4a', trim: '#b06ae8', style: 'robe', parts: ['hood'], c2: '#3a5a3a', glow: 0.08, how: 'drop' },
+    templar: { name: 'Sunlit Templar', r: 3, pat: 'damask', body: '#fff3da', trim: '#f2b632', glow: 0.1, style: 'holy', parts: ['tabard'], c2: '#fff8ea', emblem: 'sun', how: 'drop' },
+    vnoble: { name: 'Crimson Noble', r: 3, pat: 'damask', body: '#6a1020', trim: '#1a0a12', style: 'vamp', how: 'drop' },
+    emberk: { name: 'Ember knight', r: 3, pat: 'flame', body: '#3a2420', trim: '#ff7a2a', glow: 0.12, style: 'knight', helm: '#5a3a30', parts: ['greaves', 'tassets'], how: 'drop' }, sakura: { name: 'Sakura', r: 3, pat: 'petal', body: '#ffc8dc', trim: '#d84a7a', glow: 0.08, parts: ['sash'], c2: '#d84a7a', how: 'drop' },
     boneskel: { name: 'Skeleton', r: 3, body: '#e8e2d0', trim: '#7a6a52', skin: 'skeleton', bone: '#ece6d4', boneMix: 0.25, cloak: '#6a5a44', cloakGlow: '#1a140c', eye: '#bff6ff', eyeGlow: '#4ad8ff', how: 'drop' },
-    // v67.9 (Callum: "more outfits, keep some simple but cool")
-    woodland: { name: 'Woodland brown', r: 0, pat: 'leaf', body: '#7a5a3a', trim: '#d8b47a', how: 'drop' }, charcoal: { name: 'Charcoal', r: 0, body: '#3c3c46', trim: '#e0e0e8', how: 'drop' },
-    tide: { name: 'Ocean tide', r: 1, pat: 'wave', body: '#2a8a9a', trim: '#eafaff', how: 'drop' }, autumn: { name: 'Autumn leaves', r: 1, pat: 'leaf', body: '#c86a2a', trim: '#5a2a1a', how: 'drop' }, mint: { name: 'Mint fresh', r: 1, body: '#8ee0c0', trim: '#2a6a5a', how: 'drop' },
-    crimson: { name: 'Royal crimson', r: 2, pat: 'damask', body: '#8a1a2a', trim: '#ffcc33', how: 'drop' }, nightr: { name: 'Night ranger', r: 2, pat: 'stars', body: '#1e2a3a', trim: '#5ae0a0', how: 'drop' }, snow: { name: 'Snowfall', r: 2, pat: 'frost', body: '#f4f8ff', trim: '#7a9ac8', how: 'drop' },
-    emberk: { name: 'Ember knight', r: 3, pat: 'flame', body: '#3a2420', trim: '#ff7a2a', glow: 0.12, style: 'knight', helm: '#5a3a30', how: 'drop' }, sakura: { name: 'Sakura', r: 3, pat: 'petal', body: '#ffc8dc', trim: '#d84a7a', glow: 0.08, how: 'drop' },
-    thunder: { name: 'Thunderlord', r: 4, pat: 'bolt', body: '#24305a', trim: '#ffe23a', glow: 0.25, style: 'knight', helm: '#3a4670', how: 'drop' }, molten: { name: 'Molten', r: 4, pat: 'flame', body: '#2a1a1a', trim: '#ff5a1a', glow: 0.35, how: 'drop' },
+    amethyst: { name: 'Amethyst knight plate', r: 4, pat: 'swirl', body: '#b8c0cc', trim: '#7a4aa8', style: 'knight', helm: '#c8d0dc', plate: '#c8d0dc', layers: 3, parts: ['tassets', 'greaves', 'tabard'], c2: '#5a3a8a', emblem: 'star', how: 'drop' },
+    lionheart: { name: 'Lionheart plate', r: 4, pat: 'damask', body: '#c8962e', trim: '#8a4a1a', style: 'knight', helm: '#e0b44a', plate: '#e0b44a', layers: 3, parts: ['tassets', 'greaves', 'fur'], fur: '#b8782a', glow: 0.06, how: 'Reach level 55 (Legend)' },
+    lumen: { name: 'Lumen battlemage', r: 4, pat: 'swirl', body: '#f2ede2', trim: '#c9a24e', style: 'robe', pads: '#e8dcc0', layers: 3, parts: ['straps'], strap: '#8a6a3a', glow: 0.06, how: 'drop' },
+    warden: { name: 'Glacier warden', r: 4, pat: 'frost', body: '#5a7a9a', trim: '#dff2ff', style: 'knight', helm: '#c8dce8', plate: '#c8dce8', parts: ['greaves', 'fur', 'tassets', 'tabard'], c2: '#2a4a6a', emblem: 'star', glow: 0.08, how: 'drop' },
+    artificer: { name: 'Clockwork artificer', r: 4, pat: 'bolt', body: '#5a3a2a', trim: '#c79a4a', style: 'coat', c2: '#3a2a22', c3: '#e8d8b8', parts: ['apron', 'straps', 'pouches'], strap: '#3a2418', leg: '#3a2e2a', boot: '#2a1e18', glove: '#7a5232', glow: 0.06, how: 'drop' },
+    dragon: { name: 'Dragonscale', r: 4, pat: 'scale', body: '#a8361a', trim: '#e8a02e', glow: 0.2, style: 'knight', helm: '#7a2a1a', parts: ['greaves', 'tassets'], how: 'drop' },
+    vlord: { name: 'Vampire Lord', r: 4, pat: 'damask', body: '#2a1424', trim: '#b01830', glow: 0.15, style: 'vamp', how: 'drop' },
+    dknight: { name: 'Dark Knight', r: 4, pat: 'rune', body: '#26262f', trim: '#7a5aff', style: 'knight', helm: '#45455a', parts: ['greaves', 'tassets'], how: 'drop' },
+    thunder: { name: 'Thunderlord', r: 4, pat: 'bolt', body: '#24305a', trim: '#ffe23a', glow: 0.25, style: 'knight', helm: '#3a4670', parts: ['greaves', 'tassets', 'fur'], fur: '#3a3a4a', how: 'drop' }, molten: { name: 'Molten', r: 4, pat: 'flame', body: '#2a1a1a', trim: '#ff5a1a', glow: 0.35, how: 'drop' },
+    astral: { name: 'Astral robe', r: 4, pat: 'stars', body: '#1e2266', trim: '#ffe27a', glow: 0.2, style: 'robe', how: 'drop' },
     redskel: { name: 'Red Skeleton', r: 4, body: '#b02a2a', trim: '#ff6a3a', skin: 'skeleton', bone: '#c86a5a', boneMix: 0.3, boneGlow: '#2a0604', cloak: '#3a1014', cloakGlow: '#200406', eye: '#ffd08a', eyeGlow: '#ff6a1a', how: 'drop' },
+    starlight: { name: 'Starlight regalia', r: 5, pat: 'stars', body: '#2a2a78', trim: '#ffe27a', glow: 0.35, shimmer: true, parts: ['mantle'], c2: '#1e1e5a', how: 'drop' },
+    abyss: { name: 'Abyssal Knight', r: 5, pat: 'rune', body: '#16121e', trim: '#ff3a5a', glow: 0.2, style: 'knight', helm: '#3a2c40', parts: ['greaves', 'tassets', 'fur'], fur: '#2a2030', how: 'drop' },
+    seraph: { name: 'Seraph Raiment', r: 5, pat: 'stars', body: '#ffffff', trim: '#8fd4ff', glow: 0.3, style: 'holy', shimmer: true, how: 'drop' },
+    archmage: { name: 'Archmage raiment', r: 5, pat: 'stars', body: '#3a1a6a', trim: '#ffd84a', glow: 0.3, shimmer: true, style: 'robe', how: 'drop' },
+    skeleton: { name: 'Dark Skeleton', r: 5, body: '#5a5470', trim: '#a050ff', skin: 'skeleton', how: 'drop' },
   },
   cape: {
-    crimson: { name: 'Crimson cape', r: 0, col: '#c8323a', trim: '#e8c45a', how: 'drop' }, sky: { name: 'Sky cape', r: 0, col: '#6ab4f0', trim: '#f4f0e0', how: 'drop' },
-    royal: { name: 'Royal purple cape', r: 1, col: '#7a3ac8', trim: '#ffd25a', design: 'royal', how: 'Reach level 20 (Veteran)' }, sunset: { name: 'Sunset cape', r: 1, col: '#ff8a5a', trim: '#ffe08a', how: 'drop' }, lavender: { name: 'Lavender cape', r: 1, col: '#c8a4ff', trim: '#fff4d8', design: 'royal', how: 'drop' },
+    crimson: { name: 'Crimson cape', r: 0, col: '#b02e36', trim: '#e8c45a', how: 'drop' },
+    autumn: { name: 'Autumn ranger cape', r: 1, col: '#7a3a22', trim: '#d8a04a', design: 'leaves', how: 'drop' }, banner: { name: "Knight's banner cape", r: 1, col: '#2a4a8a', trim: '#d8b860', design: 'banner', how: 'Defeat 10 Champions' },
+    royal: { name: 'Royal purple cape', r: 1, col: '#6a34b0', trim: '#e8c45a', design: 'royal', how: 'Reach level 20 (Veteran)' },
+    mariner: { name: "Mariner's cape", r: 2, col: '#1e2e4e', trim: '#d0a858', design: 'mariner', how: 'Reach Fishing 40' }, moon: { name: 'Moonlit cape', r: 2, col: '#2a3456', trim: '#c8d0e8', glow: 0.1, design: 'moon', how: 'drop' },
     wood: { name: "Woodcutter's cape", r: 2, col: '#3f9a3e', trim: '#8a5a2a', design: 'vine', how: 'Reach Woodcutting 50' }, mine: { name: "Miner's cape", r: 2, col: '#c8733a', trim: '#5a4a44', how: 'Reach Mining 50' }, fish: { name: "Angler's cape", r: 2, col: '#3a8ae0', trim: '#e8f4ff', how: 'Reach Fishing 50' },
     ember: { name: 'Ember cape', r: 2, col: '#a8281a', trim: '#ffb43a', design: 'flame', how: 'Defeat Gagron' }, obsidian: { name: 'Obsidian cape', r: 2, col: '#22202c', trim: '#8a7aa8', design: 'royal', how: 'drop' },
     midnight: { name: 'Midnight cape', r: 3, col: '#2a2a6a', trim: '#c8d4ff', glow: 0.15, design: 'stars', how: 'Defeat Sir Soggington' }, starry: { name: 'Starry night cape', r: 3, col: '#1e2a6a', trim: '#ffd25a', glow: 0.2, design: 'stars', how: 'drop' },
     constellation: { name: 'Constellation cape', r: 3, col: '#141c4a', trim: '#e8ecff', glow: 0.2, design: 'stars', how: 'drop' },
+    frost: { name: 'Frostfall cape', r: 3, col: '#5a86a8', trim: '#e8f6ff', glow: 0.1, design: 'frost', how: 'drop' }, gears: { name: 'Gearwork cape', r: 3, col: '#5a3a2a', trim: '#c79a4a', design: 'gears', how: 'drop' },
+    sunburst: { name: 'Dawnbreak cape', r: 3, col: '#efe2c4', trim: '#c9962e', glow: 0.1, design: 'sunburst', how: 'drop' },
+    feather: { name: 'Owl-feather cape', r: 4, col: '#8a6a4a', trim: '#e8d8b8', design: 'feather', how: 'drop' }, aurora: { name: 'Aurora cape', r: 4, col: '#0e1630', trim: '#9ae8d0', glow: 0.25, design: 'aurora', how: 'drop' },
     zodiac: { name: 'Zodiac cape', r: 4, col: '#2a1452', trim: '#ffcf4a', glow: 0.25, design: 'zodiac', how: 'drop' },
     gold: { name: 'Cloth-of-gold cape', r: 4, col: '#e8b030', trim: '#fff0b0', glow: 0.15, design: 'royal', how: 'Reach level 55 (Legend)' }, phoenix: { name: 'Phoenix cape', r: 4, col: '#c8401a', trim: '#ffd84a', glow: 0.3, design: 'flame', how: 'drop' },
     prism: { name: 'Prism cape', r: 5, col: '#ff6ad5', trim: '#ffffff', glow: 0.3, design: 'prism', how: 'drop' },
     astral: { name: 'Astral cape', r: 5, col: '#0e0a2a', trim: '#ffe7a0', glow: 0.35, design: 'astral', how: 'drop' },
   },
   aura: {
-    leaf: { name: 'Leafy aura', r: 0, col: '#8ad86a', how: 'drop' }, bubble: { name: 'Bubble aura', r: 1, col: '#9ae8ff', how: 'drop' },
+    fireflies: { name: 'Firefly aura', r: 1, col: '#e8f08a', kind: 'fireflies', how: 'drop' }, autumn: { name: 'Falling leaves aura', r: 1, col: '#d8903a', kind: 'leaves', how: 'drop' },
+    snow: { name: 'Snowfall aura', r: 2, col: '#e8f6ff', kind: 'snow', how: 'Reach level 30' },
     gold: { name: 'Golden harvest aura', r: 2, col: '#ffe08a', how: 'Gather from 10 golden trees or rocks' }, sakura: { name: 'Sakura aura', r: 2, col: '#ff9ac8', how: 'drop' }, jelly: { name: 'Royal jelly aura', r: 2, col: '#ffd84a', how: 'drop' },
     frost: { name: 'Frost aura', r: 3, col: '#7fe8ff', how: 'Defeat Queen Frostwhisker' }, royal: { name: 'Royal aura', r: 3, col: '#b06ae8', how: 'Reach level 40 (Champion)' }, storm: { name: 'Storm aura', r: 3, col: '#a8c8ff', how: 'drop' },
     rose: { name: 'Rose aura', r: 4, col: '#ff5a9a', how: 'Be worth 100,000 coins' }, sun: { name: 'Sunfire aura', r: 4, col: '#ffa02e', how: 'Defeat the Brassbolt Colossus' }, inferno: { name: 'Inferno aura', r: 4, col: '#ff5a1a', how: 'drop' },
     dark: { name: 'Dark aura', r: 4, col: '#8a3aff', dark: true, how: 'drop' },
+    runes: { name: 'Orbiting runes aura', r: 3, col: '#9ab8ff', kind: 'runes', how: 'drop' }, starlit: { name: 'Starlit aura', r: 4, col: '#ffe8a8', kind: 'stars', how: 'drop' },
     void: { name: 'Void aura', r: 5, col: '#7a3aff', how: 'Reach level 70 (Mythic)' }, prism: { name: 'Prism aura', r: 5, col: '#ff6ad5', shimmer: true, how: 'drop' },
   },
   trail: {
-    leaves: { name: 'Leaf trail', r: 0, col: '#8ad86a', how: 'drop' }, sparkle: { name: 'Sparkle trail', r: 1, col: '#fff2a0', how: 'Reach level 10' }, petals: { name: 'Petal trail', r: 1, col: '#ffb0d8', how: 'drop' },
-    ember: { name: 'Ember trail', r: 2, col: '#ff8a3a', how: 'Defeat Gagron' }, frost: { name: 'Snowflake trail', r: 2, col: '#dff6ff', how: 'Defeat Grumblefrost' }, bubbles: { name: 'Bubble trail', r: 2, col: '#b8ffd8', how: 'Defeat Mother Mire' },
-    hearts: { name: 'Heart trail', r: 3, col: '#ff8ac8', how: 'drop' }, stars: { name: 'Star trail', r: 3, col: '#ffe27a', how: 'drop' },
+    leaves: { name: 'Leaf trail', r: 0, col: '#8ab85a', kind: 'leaf', how: 'drop' }, prints: { name: 'Glowing footprints', r: 1, col: '#ffe08a', kind: 'print', how: 'drop' }, sparkle: { name: 'Sparkle trail', r: 1, col: '#fff2a0', how: 'Reach level 10' }, petals: { name: 'Petal trail', r: 1, col: '#ffb0d8', how: 'drop' },
+    ember: { name: 'Ember trail', r: 2, col: '#ff8a3a', how: 'Defeat Gagron' }, frost: { name: 'Snowflake trail', r: 2, col: '#dff6ff', kind: 'flake', how: 'Defeat Grumblefrost' }, notes: { name: 'Music note trail', r: 2, col: '#c8a8ff', kind: 'note', how: 'drop' }, bubbles: { name: 'Bubble trail', r: 2, col: '#b8ffd8', how: 'Defeat Mother Mire' },
+    hearts: { name: 'Heart trail', r: 3, col: '#ff8ac8', kind: 'heart', how: 'drop' }, stars: { name: 'Star trail', r: 3, col: '#ffe27a', kind: 'star', how: 'drop' }, stardust: { name: 'Stardust trail', r: 4, col: '#bfd8ff', kind: 'star', dust: true, how: 'drop' },
     shadow: { name: 'Shadow trail', r: 4, col: '#6a3aa8', how: 'Reach level 70 (Mythic)' }, rainbow: { name: 'Rainbow trail', r: 5, col: '#ff6ad5', shimmer: true, how: 'drop' },
   },
 };
@@ -11831,7 +12088,7 @@ function cosDrop(e, at, boss) {
 }
 const cosLabel = (c) => (c.how === 'drop' ? 'Drops from monsters (better lands, rarer looks)' : c.how === 'start' ? 'Every hero starts with this' : c.how);
 const COS_SLOTS = { hat: 'Hat', outfit: 'Outfit', cape: 'Cape', aura: 'Aura', trail: 'Trail', pet: 'Pet' };
-const COS_BOSS = { boss_pyrrhax: ['outfit:molten', 'aura:inferno'], boss_gagron: ['cape:ember', 'trail:ember'], boss_crusher: ['hat:horns'], boss_gloom: ['hat:wizard'], boss_rattle: ['hat:tricorn'], boss_frost: ['hat:tiara', 'aura:frost'], boss_grumble: ['trail:frost'], boss_mire: ['trail:bubbles'], boss_sogg: ['cape:midnight'], boss_gobbler: ['hat:frog'], boss_pomp: ['hat:tophat'], boss_colossus: ['hat:goggles', 'aura:sun'] };
+const COS_BOSS = { boss_pyrrhax: ['outfit:molten', 'aura:inferno', 'hat:emberward'], boss_gagron: ['cape:ember', 'trail:ember', 'outfit:pyromancer'], boss_crusher: ['hat:horns'], boss_gloom: ['hat:wizard'], boss_rattle: ['hat:tricorn'], boss_frost: ['hat:tiara', 'aura:frost'], boss_grumble: ['trail:frost', 'hat:frostvisor'], boss_mire: ['trail:bubbles'], boss_sogg: ['cape:midnight'], boss_gobbler: ['hat:frog'], boss_pomp: ['hat:tophat'], boss_colossus: ['hat:goggles', 'aura:sun', 'hat:diver'] };
 const beaten = (t) => !!((S.beat || {})[t] || (S.letters || {})[t]);
 function cosEarned() {
   const out = new Set(), l = heroLvl();
@@ -11844,7 +12101,7 @@ function cosEarned() {
   if (beaten('boss_frost')) out.add('pet:frostpaw');
   if (l >= 40) out.add('cape:royal');
   if (l >= 80) out.add('aura:royal');
-  if (l >= 110) { out.add('hat:crown'); out.add('cape:gold'); }
+  if (l >= 110) { out.add('hat:crown'); out.add('cape:gold'); out.add('outfit:lionheart'); }
   if (l >= 140) { out.add('aura:void'); out.add('trail:shadow'); }
   if ((S.goldenN || 0) > 0) out.add('trail:hearts');
   if (lvl('woodcutting') >= 50) out.add('cape:wood');
@@ -11852,11 +12109,33 @@ function cosEarned() {
   if (lvl('fishing') >= 50) out.add('cape:fish');
   if ((S.wbKills || 0) > 0) out.add('aura:jelly');
   if ((S.goldenNodes || 0) >= 10) out.add('aura:gold');
+  // v99
+  if (lvl('woodcutting') >= 30) out.add('hat:hood');
+  if (lvl('fishing') >= 20) out.add('outfit:fisher');
+  if (lvl('fishing') >= 30) out.add('hat:captain');
+  if (lvl('fishing') >= 40) out.add('cape:mariner');
+  if ((S.champKills || 0) >= 10) out.add('cape:banner');
+  if ((S.champKills || 0) >= 25) out.add('hat:greathelm');
+  if (l >= 60) out.add('aura:snow');
+  if (l >= 80) out.add('hat:sunhelm');
   if (Object.keys(S.towns || {}).length) out.add('hat:flowers');
   if (S.started && netWorth() >= 100000) out.add('aura:rose');
   return out;
 }
-const cosState = () => { S.cos = S.cos || { got: {}, eq: {} }; if (!S.cos.got['outfit:apprentice']) S.cos.got['outfit:apprentice'] = 1; if (!S.cos.robed) { S.cos.robed = 1; S.cos.eq = S.cos.eq || {}; if (!S.cos.eq.outfit && !S.started) S.cos.eq.outfit = 'apprentice'; } return S.cos; }; // v88: new heroes start robed (take it off in the Bag, Style tab; existing heroes keep what they wear) // v85: everyone starts with an apprentice robe
+// v99: looks that were retired (plain recolours) turn into their closest new look, in saves and on friends' heroes
+const COS_GONE = {
+  'outfit:bloom': 'villager', 'outfit:mint': 'villager', 'outfit:charcoal': 'wayfarer', 'outfit:woodland': 'ranger', 'outfit:autumn': 'ranger', 'outfit:tide': 'sailor',
+  'outfit:guard': 'duelist', 'outfit:crimson': 'duelist', 'outfit:pirate': 'skypirate', 'outfit:snow': 'frostk',
+  'hat:bandana': 'strawhat', 'hat:halo': 'moon', 'cape:sky': 'banner', 'cape:sunset': 'autumn', 'cape:lavender': 'royal', 'aura:leaf': 'autumn', 'aura:bubble': 'fireflies',
+};
+function cosFix(cos) {
+  if (!cos) return cos;
+  let out = cos;
+  for (const sl of ['hat', 'outfit', 'cape', 'aura', 'trail']) { const k = cos[sl], to = k && COS_GONE[`${sl}:${k}`]; if (to) { if (out === cos) out = { ...cos }; out[sl] = to; } }
+  return out;
+}
+const cosState = () => { S.cos = S.cos || { got: {}, eq: {} };
+  if (!S.cos.v99) { S.cos.v99 = 1; for (const [old, to] of Object.entries(COS_GONE)) { const sl = old.split(':')[0]; if (S.cos.got[old]) { S.cos.got[`${sl}:${to}`] = 1; delete S.cos.got[old]; } if (S.cos.eq && S.cos.eq[sl] === old.split(':')[1]) S.cos.eq[sl] = to; } } if (!S.cos.got['outfit:apprentice']) S.cos.got['outfit:apprentice'] = 1; if (!S.cos.robed) { S.cos.robed = 1; S.cos.eq = S.cos.eq || {}; if (!S.cos.eq.outfit && !S.started) S.cos.eq.outfit = 'apprentice'; } return S.cos; }; // v88: new heroes start robed (take it off in the Bag, Style tab; existing heroes keep what they wear) // v85: everyone starts with an apprentice robe
 let cosAt = 0;
 function cosTick() {
   if (!player || now < cosAt) return;
@@ -11897,78 +12176,560 @@ function heroTitle() {
 }
 
 // ---------- hats ----------
-function makeHat(id) {
-  const g = new THREE.Group(), M = (geo, col, opts) => { const m = new THREE.Mesh(geo); registerMesh(m, toon(col, opts)); m.castShadow = true; g.add(m); return m; };
-  if (id === 'crown') return makeCrown();
-  if (id === 'wizard') {
-    // v94: a proper storybook wizard hat: wide brim, a gold band with a star buckle, and a tall crown whose tip flops back
-    M(new THREE.CylinderGeometry(0.86, 0.9, 0.07, 28), '#4a2a9a').position.y = 1.0;
-    const c = M(new THREE.CylinderGeometry(0.25, 0.5, 0.78, 18, 1, true), '#5a3ab8'); c.position.set(0, 1.42, -0.04); c.rotation.x = -0.1;
-    const tp = M(new THREE.ConeGeometry(0.25, 0.62, 18), '#5a3ab8'); tp.rotation.x = -0.75; tp.position.set(0, 1.78 + Math.cos(0.75) * 0.31, -0.08 - Math.sin(0.75) * 0.31);
-    M(new THREE.CylinderGeometry(0.49, 0.51, 0.13, 22, 1, true), '#ffd25a', { emissive: '#3a2600', side: THREE.DoubleSide }).position.y = 1.1;
-    const st = M(new THREE.OctahedronGeometry(0.11), '#ffe27a', { emissive: '#a87a00' }); st.position.set(0, 1.1, 0.5); st.scale.set(1, 1.3, 0.5);
-    for (const [x, y, z] of [[0.31, 1.38, 0.25], [-0.25, 1.56, 0.21], [0.1, 1.7, 0.24]]) { const s2 = M(new THREE.OctahedronGeometry(0.05), '#fff2b0', { emissive: '#8a6a00' }); s2.position.set(x, y, z); }
-  } else if (id === 'horns') {
-    M(new THREE.SphereGeometry(0.56, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), '#9aa4b0').position.y = 0.88;
-    for (const s of [-1, 1]) { const h = M(new THREE.ConeGeometry(0.12, 0.6, 10), '#fff6e0'); h.position.set(s * 0.6, 1.2, 0); h.rotation.z = -s * 0.7; }
-  } else if (id === 'tricorn') {
-    const b = M(new THREE.CylinderGeometry(0.85, 0.85, 0.1, 3), '#2a2230'); b.position.y = 1.02; b.rotation.y = Math.PI / 6;
-    M(new THREE.CylinderGeometry(0.42, 0.5, 0.42, 16), '#2a2230').position.y = 1.24;
-    const sk = M(new THREE.SphereGeometry(0.09, 10, 8), '#fff6e0'); sk.position.set(0, 1.25, 0.47);
-  } else if (id === 'tiara') {
-    M(new THREE.TorusGeometry(0.5, 0.04, 8, 28), '#dff6ff', { emissive: '#3a7aa8' }).rotation.x = Math.PI / 2;
-    g.children[0].position.y = 1.0;
-    for (let i = 0; i < 5; i++) { const a = Math.PI / 2 + (i - 2) * 0.42, c = M(new THREE.OctahedronGeometry(i === 2 ? 0.16 : 0.1), '#9fe6ff', { emissive: '#2a8ab0' }); c.position.set(Math.cos(a) * 0.5, 1.12 + (i === 2 ? 0.08 : 0), Math.sin(a) * 0.5); c.scale.y = 1.6; }
-  } else if (id === 'frog') {
-    M(new THREE.SphereGeometry(0.6, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2), '#6ac04a').position.y = 0.86;
-    for (const s of [-1, 1]) { const e = M(new THREE.SphereGeometry(0.17, 12, 10), '#ffffff'); e.position.set(s * 0.26, 1.38, 0.24); const p = M(new THREE.SphereGeometry(0.08, 8, 6), '#1a1a1a'); p.position.set(s * 0.26, 1.4, 0.39); }
-  } else if (id === 'tophat') {
-    M(new THREE.CylinderGeometry(0.66, 0.66, 0.06, 24), '#1a1a22').position.y = 1.02;
-    M(new THREE.CylinderGeometry(0.38, 0.38, 0.82, 20), '#1a1a22').position.y = 1.44;
-    M(new THREE.CylinderGeometry(0.39, 0.39, 0.12, 20), '#d8324a').position.y = 1.13;
-  } else if (id === 'goggles') {
-    M(new THREE.TorusGeometry(0.55, 0.06, 8, 28), '#8a5a2a').rotation.x = Math.PI / 2;
-    g.children[0].position.y = 1.0;
-    for (const s of [-1, 1]) { const l = M(new THREE.CylinderGeometry(0.16, 0.16, 0.12, 16), '#d8a850'); l.rotation.x = Math.PI / 2; l.position.set(s * 0.2, 1.08, 0.5); const gl = M(new THREE.CircleGeometry(0.12, 16), '#7fe8ff', { emissive: '#2a8ab0' }); gl.position.set(s * 0.2, 1.08, 0.565); }
-  } else if (id === 'beanie') {
-    M(new THREE.SphereGeometry(0.58, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), '#e0574a').position.y = 0.9;
-    M(new THREE.TorusGeometry(0.55, 0.09, 8, 28), '#f4e8d0').rotation.x = Math.PI / 2; g.children[1].position.y = 0.92;
-    M(new THREE.SphereGeometry(0.16, 12, 10), '#f4e8d0').position.y = 1.5;
-  } else if (id === 'bandana') {
-    M(new THREE.SphereGeometry(0.565, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2.4), '#d8323a').position.y = 0.88;
-    const k1 = M(new THREE.ConeGeometry(0.12, 0.34, 8), '#d8323a'); k1.position.set(0.12, 1.0, -0.58); k1.rotation.x = 1.9;
-    const k2 = M(new THREE.ConeGeometry(0.1, 0.3, 8), '#d8323a'); k2.position.set(-0.12, 0.96, -0.58); k2.rotation.set(2.1, 0, 0.4);
-  } else if (id === 'chef') {
-    M(new THREE.CylinderGeometry(0.5, 0.5, 0.3, 20), '#ffffff').position.y = 1.05;
-    for (const [x, z] of [[0, 0], [0.22, 0.1], [-0.22, 0.1], [0, -0.2]]) M(new THREE.SphereGeometry(0.32, 14, 10), '#ffffff').position.set(x, 1.38, z);
-  } else if (id === 'mushroom') {
-    M(new THREE.SphereGeometry(0.78, 22, 12, 0, Math.PI * 2, 0, Math.PI / 2), '#e8324a').position.y = 0.95;
-    for (let i = 0; i < 6; i++) { const a2 = (i / 6) * Math.PI * 2, sp = M(new THREE.SphereGeometry(0.1, 8, 6), '#ffffff'); sp.position.set(Math.cos(a2) * 0.5, 1.4, Math.sin(a2) * 0.5); sp.scale.y = 0.5; }
-    M(new THREE.SphereGeometry(0.12, 8, 6), '#ffffff').position.y = 1.73;
-  } else if (id === 'catears') {
-    for (const sd of [-1, 1]) { const e = M(new THREE.ConeGeometry(0.2, 0.42, 4), '#3a3040'); e.position.set(sd * 0.34, 1.22, 0); e.rotation.z = -sd * 0.25; const inn = M(new THREE.ConeGeometry(0.11, 0.26, 4), '#ff9ac8'); inn.position.set(sd * 0.34, 1.2, 0.06); inn.rotation.z = -sd * 0.25; }
-  } else if (id === 'witch') {
-    M(new THREE.CylinderGeometry(0.95, 0.95, 0.06, 26), '#2a2240').position.y = 1.0;
-    const c = M(new THREE.ConeGeometry(0.52, 1.4, 16), '#2a2240'); c.position.set(0, 1.68, -0.1); c.rotation.x = -0.3;
-    M(new THREE.CylinderGeometry(0.53, 0.55, 0.12, 18), '#8a4aff').position.y = 1.08;
-  } else if (id === 'plume') {
-    M(new THREE.SphereGeometry(0.6, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), '#c3cedc', { emissive: '#1a2230' }).position.y = 0.86;
-    for (let i = 0; i < 5; i++) { const f = M(new THREE.SphereGeometry(0.16, 10, 8), '#e0343c'); f.position.set(0, 1.45 + i * 0.05, 0.2 - i * 0.16); f.scale.set(0.7, 1.2, 1); }
-  } else if (id === 'halo') {
-    const h = M(new THREE.TorusGeometry(0.42, 0.06, 10, 32), '#ffe27a', { emissive: '#c89a00' }); h.rotation.x = Math.PI / 2; h.position.y = 1.55;
-  } else if (id === 'flame') {
-    M(new THREE.TorusGeometry(0.47, 0.05, 8, 28), '#ffb02e', { emissive: '#a84a00' }).rotation.x = Math.PI / 2; g.children[0].position.y = 1.02;
-    for (let i = 0; i < 7; i++) { const a2 = (i / 7) * Math.PI * 2, h = 0.26 + (i % 2) * 0.1, f = M(new THREE.ConeGeometry(0.085, h, 8), i % 2 ? '#ffd23f' : '#ff5a1a', { emissive: i % 2 ? '#c89a00' : '#a82a00' }); f.position.set(Math.cos(a2) * 0.47, 1.04 + h / 2, Math.sin(a2) * 0.47); }
-  } else if (id === 'star') {
-    M(new THREE.TorusGeometry(0.5, 0.045, 8, 32), '#fff6d0', { emissive: '#ff6ab0' }).rotation.x = Math.PI / 2; g.children[0].position.y = 1.04;
-    for (let i = 0; i < 5; i++) { const a2 = (i / 5) * Math.PI * 2, st = M(new THREE.OctahedronGeometry(0.13), '#ffe27a', { emissive: '#ff6ab0' }); st.position.set(Math.cos(a2) * 0.62, 1.42 + (i % 2) * 0.12, Math.sin(a2) * 0.62); st.scale.y = 1.5; }
-  } else if (id === 'flowers') {
-    M(new THREE.TorusGeometry(0.5, 0.05, 8, 28), '#5a9a3a').rotation.x = Math.PI / 2;
-    g.children[0].position.y = 1.02;
-    const cols = ['#ff8ac8', '#fff27a', '#ffffff', '#ffb0d8'];
-    for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2, f = M(new THREE.SphereGeometry(0.1, 10, 8), cols[i % 4]); f.position.set(Math.cos(a) * 0.5, 1.06, Math.sin(a) * 0.5); }
+// v99: every hat rebuilt from smooth lathed crowns, curled brims and painted bands in a muted storybook palette, plus
+// full helms and masks. Hats are modelled round a head whose centre is near (0, 0.75, 0) with radius about 0.49
+// (its top near y = 1.24 and chin near 0.26); setFlair scales and places them on each hero.
+// HAT_FIT says how each one meets the hair:
+//   cap: the crown tucks the hair inside it (the number is the crown's inside top),
+//   ring: circlets, crowns and ears sit on the hair and leave it as it is,
+//   hood: hides the hair and leaves the face, full: helms and masks hide the face, hair, ears and beard.
+const HAT_FIT = {
+  beanie: ['cap', 1.5], strawhat: ['cap', 1.38], chef: ['cap', 1.42], mushroom: ['cap', 1.36], horns: ['cap', 1.36], tricorn: ['cap', 1.4], wizard: ['cap', 1.62],
+  witch: ['cap', 1.62], plume: ['cap', 1.36], frog: ['cap', 1.36], tophat: ['cap', 1.7], scholar: ['cap', 1.38], captain: ['cap', 1.4], cavalier: ['cap', 1.42],
+  astro: ['cap', 1.38], clockwork: ['cap', 1.7], goggles: ['cap', 1.3],
+  flowers: ['ring'], catears: ['ring'], tiara: ['ring'], crown: ['ring'], flame: ['ring'], star: ['ring'], druid: ['ring'], moon: ['ring'],
+  plumewiz: ['cap', 1.7], hood: ['hood'], knighthelm: ['full'], lionhelm: ['full'], wolfhelm: ['full'],
+  greathelm: ['full'], moonguard: ['full'], emberward: ['full'], frostvisor: ['full'], diver: ['full'], greenwood: ['full'], shadowcowl: ['full'], pumpkin: ['full'], celestial: ['full'], sunhelm: ['full'],
+};
+const hatMats = new Map();
+// one material per colour and finish, shared by every hat
+function hatMat(col, o = {}) {
+  const key = col + '|' + (o.e || '') + '|' + (o.ei || 0) + '|' + (o.map ? o.map.uuid : '') + '|' + (o.emap ? o.emap.uuid : '') + '|' + (o.side || 0);
+  if (!hatMats.has(key)) {
+    const ex = {};
+    if (o.e) { ex.emissive = new THREE.Color(o.e); if (o.ei) ex.emissiveIntensity = o.ei; }
+    if (o.map) ex.map = o.map;
+    if (o.emap) { ex.emissiveMap = o.emap; ex.emissive = ex.emissive || new THREE.Color('#ffffff'); ex.emissiveIntensity = o.ei || 1; }
+    if (o.side) ex.side = o.side;
+    hatMats.set(key, toon(col, ex));
   }
+  return hatMats.get(key);
+}
+// painted hat cloth: knit ribs, woven straw, a band of little stars, carved pumpkin, enamel with constellations
+const hatTexCache = new Map();
+function hatTex(kind, a = '#ffffff', b = '#ffffff') {
+  const key = kind + a + b; if (hatTexCache.has(key)) return hatTexCache.get(key);
+  const W = 512, H = 256, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
+  let ev = null, e = null;
+  const glowMap = () => { ev = document.createElement('canvas'); ev.width = W; ev.height = H; e = ev.getContext('2d'); e.fillStyle = '#000'; e.fillRect(0, 0, W, H); };
+  g.fillStyle = a; g.fillRect(0, 0, W, H);
+  // u = 0.5 is the front of a lathed hat (they're lathed from phi = PI), v = 0 its lowest edge (the top of the canvas)
+  if (kind === 'knit') {
+    for (let x = 0; x < W; x += 16) { g.fillStyle = mixHex(a, '#000000', 0.16); g.fillRect(x, 0, 3, H); g.fillStyle = mixHex(a, '#ffffff', 0.1); g.fillRect(x + 7, 0, 3, H); }
+    for (let y = 0; y < H; y += 10) for (let x = 0; x < W; x += 16) { g.fillStyle = mixHex(a, '#000000', 0.08); g.beginPath(); g.ellipse(x + 8, y + 5, 4, 5, 0, 0, Math.PI * 2); g.fill(); }
+  } else if (kind === 'straw') {
+    for (let y = 0; y < H; y += 8) for (let x = (y / 8) % 2 ? 0 : 8; x < W; x += 16) { g.fillStyle = mixHex(a, '#ffffff', 0.16); g.fillRect(x, y, 12, 5); g.fillStyle = mixHex(a, '#5a3a10', 0.25); g.fillRect(x + 12, y, 4, 6); }
+    g.fillStyle = 'rgba(90,60,10,0.12)'; for (let y = 0; y < H; y += 8) g.fillRect(0, y + 6, W, 2);
+  } else if (kind === 'stars') {
+    // a band of tiny four-point stars and dots in muted gold, with a fine line above and below
+    g.fillStyle = b; for (const y of [26, H - 30]) g.fillRect(0, y, W, 3);
+    for (let i = 0; i < 18; i++) { const x = (i + 0.5) * W / 18, y = H / 2 + (i % 2 ? 22 : -10), r = i % 3 ? 9 : 14; g.beginPath(); for (let k = 0; k < 8; k++) { const rr = k % 2 ? r * 0.3 : r, an = k * Math.PI / 4; g.lineTo(x + Math.cos(an) * rr, y + Math.sin(an) * rr); } g.closePath(); g.fill(); g.beginPath(); g.arc(x + 14, y + 26, 2.5, 0, Math.PI * 2); g.fill(); }
+  } else if (kind === 'pumpkin') {
+    // ribs of light and shade, and a friendly carved face (big round eyes, a wide smile) that glows warmly
+    for (let x = 0; x < W; x++) { const k = Math.cos((x / W) * Math.PI * 2 * 10); g.fillStyle = k > 0 ? `rgba(255,220,150,${k * 0.14})` : `rgba(90,30,0,${-k * 0.22})`; g.fillRect(x, 0, 1, H); }
+    glowMap();
+    const face = (c, col) => {
+      c.fillStyle = col; const cx = W / 2;
+      for (const s of [-1, 1]) { c.beginPath(); c.moveTo(cx + s * 34, H * 0.3); c.lineTo(cx + s * 54, H * 0.46); c.lineTo(cx + s * 14, H * 0.46); c.closePath(); c.fill(); }
+      c.beginPath(); c.moveTo(cx - 62, H * 0.55); c.quadraticCurveTo(cx, H * 0.64, cx + 62, H * 0.55); c.quadraticCurveTo(cx, H * 0.78, cx - 62, H * 0.55); c.fill();
+    };
+    face(g, '#5a2406'); face(e, '#ffb84a');
+  } else if (kind === 'celestial') {
+    // deep enamel with drawn constellations in muted gold; the stars glow faintly
+    glowMap();
+    let s = 5; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 160; i++) { const x = rnd() * W, y = rnd() * H, r = 0.6 + rnd() * 1.4; for (const [c, col] of [[g, '#e8dcb0'], [e, '#8a7a50']]) { c.fillStyle = col; c.globalAlpha = 0.4 + rnd() * 0.5; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); c.globalAlpha = 1; } }
+    const cons = [[[60, 150], [100, 120], [140, 135], [170, 100]], [[330, 170], [360, 130], [400, 140], [420, 105], [450, 120]], [[220, 70], [250, 90], [290, 70]]];
+    for (const c of cons) { g.strokeStyle = b; g.globalAlpha = 0.55; g.lineWidth = 1.5; g.beginPath(); c.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); g.globalAlpha = 1; for (const [x, y] of c) for (const [cx, col] of [[g, b], [e, '#c8b060']]) { cx.fillStyle = col; cx.beginPath(); for (let k = 0; k < 8; k++) { const rr = k % 2 ? 1.6 : 5, an = k * Math.PI / 4; cx.lineTo(x + Math.cos(an) * rr, y + Math.sin(an) * rr); } cx.closePath(); cx.fill(); } }
+    g.fillStyle = b; g.fillRect(0, 6, W, 4); g.fillRect(0, 16, W, 1.5);
+  } else if (kind === 'wood') {
+    // carved wood grain
+    for (let y = 0; y < H; y += 3) { g.fillStyle = `rgba(50,25,5,${0.05 + 0.08 * Math.abs(Math.sin(y * 0.21 + Math.sin(y * 0.05) * 3))})`; g.fillRect(0, y, W, 2); }
+  } else if (kind === 'engrave') {
+    // plate with a fine engraved scroll band near the rim and a soft polish down the front
+    for (let x = 0; x < W; x++) { const f = Math.cos((x / W - 0.5) * Math.PI * 2); g.fillStyle = f > 0 ? `rgba(255,255,255,${f * 0.1})` : `rgba(10,10,30,${-f * 0.18})`; g.fillRect(x, 0, 1, H); }
+    g.strokeStyle = b; g.lineWidth = 2; g.globalAlpha = 0.7; g.beginPath(); for (let x = 0; x < W; x += 24) { g.moveTo(x, 30); g.quadraticCurveTo(x + 6, 18, x + 12, 30); g.quadraticCurveTo(x + 18, 42, x + 24, 30); } g.stroke(); g.globalAlpha = 1;
+    g.fillStyle = b; g.fillRect(0, 12, W, 2); g.fillRect(0, 46, W, 2);
+  }
+  const map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace; map.wrapS = THREE.RepeatWrapping; map.anisotropy = 4;
+  let emap = null; if (ev) { emap = new THREE.CanvasTexture(ev); emap.colorSpace = THREE.SRGBColorSpace; emap.wrapS = THREE.RepeatWrapping; }
+  const r = { map, emap }; hatTexCache.set(key, r); return r;
+}
+// lathe with the front of the hat at u = 0.5 (pts are [radius, height], listed bottom to top on the outside so the faces
+// point outward; closed loops go along the underside, up the edge, then back along the top)
+const hatLathe = (pts, n = 32) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(Math.max(0.0001, r), y)), n, Math.PI, Math.PI * 2);
+// a brim: a thin ring with a rounded edge that curls up (or droops, with a negative curl)
+const hatBrim = (rIn, rOut, y, curl = 0.04, th = 0.035, n = 40) => hatLathe([[rIn, y - th * 0.5], [(rIn + rOut) * 0.5, y - th * 0.45 + curl * 0.25], [rOut, y + curl - th * 0.2], [rOut + th * 0.35, y + curl + th * 0.25], [rOut, y + curl + th * 0.6], [(rIn + rOut) * 0.5, y + th * 0.5 + curl * 0.25], [rIn, y + th * 0.55]], n);
+// a hat band: a slightly raised strip round a crown
+const hatBand = (r0, r1, y, h) => hatLathe([[r0, y - h / 2], [r0 + 0.014, y - h / 2 + 0.008], [(r0 + r1) / 2 + 0.016, y], [r1 + 0.014, y + h / 2 - 0.008], [r1, y + h / 2]], 32);
+// a cone whose tip flops backward (and a little down): b is how far the tip falls behind
+function hatBentCone(r0, h, b, y0, n = 24, rTip = 0.02) {
+  const pts = []; for (let i = 0; i <= 12; i++) { const t = i / 12; pts.push([rTip + (r0 - rTip) * Math.pow(1 - t, 0.9) * (1 + Math.sin(t * Math.PI) * 0.08), t * h]); }
+  const geo = hatLathe(pts, n), p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) { const t = p.getY(i) / h, k = t * t; p.setZ(i, p.getZ(i) - b * k); p.setY(i, y0 + p.getY(i) - b * 0.35 * k * t); }
+  geo.computeVertexNormals(); return geo;
+}
+// a brim with lobes folded up (3 for a tricorn, 2 for a bicorne); ph turns the lobes. It is a thick brim bent into
+// shape, so its edging (r0..r1 is the whole brim it belongs to) follows exactly the same folds
+function hatFoldBrim(rIn, rOut, y, lobes, up, ph = 0, r0 = rIn, r1 = rOut, th = 0.03) {
+  const geo = hatBrim(rIn, rOut, y, 0, th, 96), p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), r = Math.hypot(x, z), a = Math.atan2(x, z) + ph, t = Math.max(0, Math.min(1.05, (r - r0) / (r1 - r0)));
+    const side = 0.5 + 0.5 * Math.cos(lobes * a), lift = up * Math.pow(t, 1.15) * (0.25 + 0.75 * (1 - side)), pull = 1 - 0.16 * t * (1 - side);
+    p.setXYZ(i, x * pull, p.getY(i) + lift, z * pull); }
+  geo.computeVertexNormals(); return geo;
+}
+// a flat shape pushed out a little (flames, leaves, feathers, fins)
+const hatShape = (draw, depth = 0.03, bevel = 0.012) => { const s = new THREE.Shape(); draw(s); const g = new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2, curveSegments: 10 }); g.translate(0, 0, -depth / 2); g.computeVertexNormals(); return g; };
+// a tube along a curve that tapers from r0 to r1 (horns, antlers, twigs)
+function hatTaper(pts, r0, r1, seg = 16, rad = 10) {
+  const curve = new THREE.CatmullRomCurve3(pts), g = new THREE.TubeGeometry(curve, seg, 1, rad), p = g.attributes.position, c = new THREE.Vector3();
+  for (let i = 0; i <= seg; i++) { const t = i / seg; curve.getPointAt(t, c); const r = r0 + (r1 - r0) * t; for (let j = 0; j <= rad; j++) { const k = i * (rad + 1) + j; p.setXYZ(k, c.x + (p.getX(k) - c.x) * r, c.y + (p.getY(k) - c.y) * r, c.z + (p.getZ(k) - c.z) * r); } }
+  g.computeVertexNormals(); return g;
+}
+const hatLeafGeo = hatShape((s) => { s.moveTo(0, 0); s.quadraticCurveTo(0.09, 0.1, 0, 0.24); s.quadraticCurveTo(-0.09, 0.1, 0, 0); }, 0.012, 0.006);
+const hatFeatherGeo = hatShape((s) => { s.moveTo(0, 0); s.bezierCurveTo(0.1, 0.12, 0.12, 0.45, 0.02, 0.72); s.bezierCurveTo(-0.05, 0.5, -0.08, 0.2, 0, 0); }, 0.014, 0.008);
+const hatFlameGeo = hatShape((s) => { s.moveTo(-0.07, 0); s.quadraticCurveTo(-0.11, 0.12, -0.02, 0.2); s.quadraticCurveTo(-0.03, 0.27, 0.02, 0.34); s.quadraticCurveTo(0.1, 0.16, 0.07, 0); s.quadraticCurveTo(0, -0.03, -0.07, 0); }, 0.02, 0.01);
+const hatStarGeo = hatShape((s) => { for (let k = 0; k < 10; k++) { const r = k % 2 ? 0.045 : 0.11, a = k * Math.PI / 5 + Math.PI / 2; k ? s.lineTo(Math.cos(a) * r, Math.sin(a) * r) : s.moveTo(Math.cos(a) * r, Math.sin(a) * r); } }, 0.02, 0.01);
+const hatMoonGeo = hatShape((s) => { s.absarc(0, 0, 0.12, Math.PI * 0.3, Math.PI * 1.7, false); s.absarc(0.05, 0, 0.09, Math.PI * 1.55, Math.PI * 0.45, true); }, 0.02, 0.008);
+const hatGearGeo = (() => { const s = new THREE.Shape(); for (let k = 0; k < 40; k++) { const a = (k / 40) * Math.PI * 2, r = (k % 5 < 2) ? 0.1 : 0.078; k ? s.lineTo(Math.cos(a) * r, Math.sin(a) * r) : s.moveTo(Math.cos(a) * r, Math.sin(a) * r); } const hl = new THREE.Path(); hl.absarc(0, 0, 0.03, 0, Math.PI * 2, true); s.holes.push(hl); const g = new THREE.ExtrudeGeometry(s, { depth: 0.025, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.006, bevelSegments: 1 }); g.translate(0, 0, -0.0125); g.computeVertexNormals(); return g; })();
+// a head-shaped shell for helms and hoods: lathed from the chin to the crown; open (the hood's face hole) where cut() says
+function hatShell(r, cy, cut = null, bottom = 2.5, n = 40, m = 24) {
+  const geo = new THREE.SphereGeometry(r, n, m, 0, Math.PI * 2, 0, bottom).toNonIndexed(), p = geo.attributes.position;
+  if (cut) {
+    const keep = [], v = new THREE.Vector3();
+    for (let i = 0; i < p.count; i += 3) { v.set(0, 0, 0); for (let j = 0; j < 3; j++) v.x += p.getX(i + j) / 3, v.y += p.getY(i + j) / 3, v.z += p.getZ(i + j) / 3; if (!cut(v.x / r, v.y / r, v.z / r)) keep.push(i); }
+    const pos = new Float32Array(keep.length * 9), nor = new Float32Array(keep.length * 9), uv = new Float32Array(keep.length * 6);
+    keep.forEach((i, k) => { for (let j = 0; j < 3; j++) { for (let c = 0; c < 3; c++) { pos[k * 9 + j * 3 + c] = p.array[(i + j) * 3 + c]; nor[k * 9 + j * 3 + c] = geo.attributes.normal.array[(i + j) * 3 + c]; } uv[k * 6 + j * 2] = geo.attributes.uv.array[(i + j) * 2]; uv[k * 6 + j * 2 + 1] = geo.attributes.uv.array[(i + j) * 2 + 1]; } });
+    const g2 = new THREE.BufferGeometry(); g2.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g2.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g2.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    g2.translate(0, cy, 0); return g2;
+  }
+  geo.translate(0, cy, 0); return geo;
+}
+// a helm's body: a rounded dome down over the cheeks to a short gorget that rests on the collar
+const helmGeo = (r = 0.6, flare = 1) => hatLathe([[0.47 * flare, 0.06], [0.48 * flare, 0.12], [0.47, 0.22], [r * 0.92, 0.42], [r, 0.66], [r * 0.97, 0.86], [r * 0.82, 1.1], [r * 0.52, 1.28], [0.0, 1.36]], 36);
+// a hood: a sphere shell with a soft peak pulled out behind, opened at the front where a plane tilted back at the
+// top cuts it (so the face opening is a clean oval); its rolled hem is a ring laid exactly round that cut
+function hoodGeo(r, cy, d, peak = 0.32, bottom = 2.3) {
+  const n = new THREE.Vector3(0, -0.28, 0.96).normalize(), pk = new THREE.Vector3(0, 0.5, -0.87).normalize();
+  const sph = new THREE.SphereGeometry(r, 96, 56, 0, Math.PI * 2, 0, bottom).toNonIndexed(), p = sph.attributes.position, v = new THREE.Vector3(), u = new THREE.Vector3();
+  const keep = [];
+  for (let i = 0; i < p.count; i += 3) { v.set(0, 0, 0); for (let j = 0; j < 3; j++) { v.x += p.getX(i + j) / 3; v.y += p.getY(i + j) / 3; v.z += p.getZ(i + j) / 3; } if (v.dot(n) / r < d) keep.push(i); }
+  const pos = new Float32Array(keep.length * 9);
+  // the peak is pulled out after the cut (the cut only looks at the round shell)
+  keep.forEach((i, kk) => { for (let j = 0; j < 3; j++) { v.fromBufferAttribute(p, i + j); const w = Math.pow(Math.max(0, u.copy(v).normalize().dot(pk)), 5); v.addScaledVector(pk, r * peak * w); v.y += cy; pos.set([v.x, v.y, v.z], kk * 9 + j * 3); } });
+  const shell = new THREE.BufferGeometry(); shell.setAttribute('position', new THREE.BufferAttribute(pos, 3)); shell.computeVertexNormals();
+  const rr = r * Math.sqrt(1 - d * d), rim = new THREE.TorusGeometry(rr, 0.028, 8, 64);
+  rim.lookAt(n); rim.translate(n.x * d * r, n.y * d * r + cy, n.z * d * r);
+  return { shell, rim };
+}
+const HAT_GOLD = '#c9a24e', HAT_GOLD_D = '#9a7634', HAT_SLIT = '#1a1622';
+function makeHat(id, fem = false) {
+  const g = new THREE.Group();
+  const M = (geo, col, o) => { const m = new THREE.Mesh(geo); registerMesh(m, typeof col === 'string' ? hatMat(col, o) : col); m.castShadow = true; g.add(m); return m; };
+  const at = (m, x, y, z, rx = 0, ry = 0, rz = 0, s = 1) => { m.position.set(x, y, z); m.rotation.set(rx, ry, rz); if (typeof s === 'number') m.scale.setScalar(s); else m.scale.set(...s); return m; };
+  const gem = (col, x, y, z, s = 0.05, ry = 0) => at(M(new THREE.OctahedronGeometry(1, 0), col, { e: col, ei: 0.35 }), x, y, z, 0, ry, 0, [s * 0.8, s, s * 0.5]);
+  const rivets = (r, y, n, col = HAT_GOLD, s = 0.022, skip = null) => { for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; if (skip && skip(a)) continue; at(M(new THREE.SphereGeometry(1, 8, 6), col), Math.sin(a) * r, y, Math.cos(a) * r, 0, 0, 0, s); } };
+  // a dark slit on the front of a helm (wraps a little round the curve)
+  const slit = (w, h, y, r, col = HAT_SLIT, o = {}) => { const a0 = w / r; const s = M(new THREE.CylinderGeometry(r + 0.006, r + 0.006, h, 16, 1, true, -a0 / 2, a0), col, { side: THREE.DoubleSide, ...o }); s.position.y = y; return s; };
+  if (id === 'crown') {
+    // a soft gold circlet crown: a gently waved band, rounded points topped with pearls, a red gem on the front
+    M(hatLathe([[0.47, 1.02], [0.475, 1.08], [0.49, 1.15]], 40), HAT_GOLD, { e: '#3a2600', side: THREE.DoubleSide });
+    M(hatBand(0.475, 0.475, 1.035, 0.035), HAT_GOLD_D);
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2, big = i % 2 === 0, h = big ? 0.2 : 0.12; at(M(new THREE.ConeGeometry(0.06, h, 8), HAT_GOLD, { e: '#3a2600' }), Math.sin(a) * 0.485, 1.15 + h / 2, Math.cos(a) * 0.485); at(M(new THREE.SphereGeometry(1, 10, 8), '#f4ecd8'), Math.sin(a) * 0.485, 1.16 + h, Math.cos(a) * 0.485, 0, 0, 0, big ? 0.035 : 0.025); }
+    gem('#b8323c', 0, 1.09, 0.5, 0.055);
+  } else if (id === 'wizard') {
+    // a storybook wizard hat: a wide wavy brim, a band of little stars, and a tall crown whose tip flops back
+    const blue = '#4a3a98', st = hatTex('stars', '#3a2c7a', '#d8b860');
+    M(hatBrim(0.42, 0.9, 1.0, 0.05, 0.04), blue);
+    M(hatBentCone(0.52, 0.95, 0.38, 1.0), blue);
+    M(hatLathe([[0.535, 0.99], [0.52, 1.06], [0.5, 1.13]], 32), hatMat('#ffffff', { map: st.map }));
+    at(M(hatStarGeo, HAT_GOLD, { e: '#4a3400' }), 0, 1.06, 0.53, -0.06, 0, 0, 0.75);
+  } else if (id === 'horns') {
+    // a rounded iron half-helm with a riveted brass band and two curving horns that sweep out and up
+    M(hatLathe([[0.54, 0.98], [0.555, 1.06], [0.535, 1.2], [0.45, 1.33], [0.26, 1.42], [0, 1.46]], 32), hatMat('#ffffff', { map: hatTex('engrave', '#8e97a2', '#c9b06a').map }));
+    M(hatBand(0.548, 0.552, 1.0, 0.075), HAT_GOLD_D); rivets(0.565, 1.0, 14, HAT_GOLD, 0.018);
+    at(M(new THREE.BoxGeometry(0.04, 0.4, 0.03), HAT_GOLD_D), 0, 1.24, 0.5, -0.5);
+    for (const s of [-1, 1]) {
+      M(hatTaper([new THREE.Vector3(s * 0.46, 1.16, 0.02), new THREE.Vector3(s * 0.66, 1.22, 0.05), new THREE.Vector3(s * 0.8, 1.38, 0.08), new THREE.Vector3(s * 0.82, 1.58, 0.12)], 0.085, 0.012, 18, 10), '#efe4cc');
+      at(M(new THREE.TorusGeometry(0.075, 0.022, 6, 16), HAT_GOLD_D), s * 0.6, 1.2, 0.04, 0, Math.PI / 2, -s * 0.3);
+    }
+  } else if (id === 'tricorn') {
+    // a pirate tricorn: three folded-up sides with a gold edging, a pale feather tucked in the side and a little skull pin
+    const blk = '#2c2532';
+    M(hatLathe([[0.5, 0.98], [0.52, 1.1], [0.5, 1.25], [0.4, 1.34], [0, 1.38]], 32), blk);
+    M(hatFoldBrim(0.47, 0.86, 1.0, 3, 0.3, Math.PI), blk);
+    M(hatFoldBrim(0.84, 0.885, 1.0, 3, 0.3, Math.PI, 0.47, 0.86, 0.04), HAT_GOLD_D);
+    at(M(hatFeatherGeo, '#efe6d6'), 0.42, 1.12, -0.15, -0.4, -1.1, -0.8, 0.75);
+    at(M(new THREE.SphereGeometry(1, 12, 10), '#efe6d6'), 0, 1.2, 0.56, 0, 0, 0, [0.07, 0.065, 0.04]);
+  } else if (id === 'tiara') {
+    // a frost tiara: a slim silver band rising to a tall ice crystal in the middle, with smaller ones either side
+    M(hatLathe([[0.47, 1.02], [0.475, 1.06], [0.48, 1.1]], 40), '#c8d4e0', { e: '#1a2a3a', side: THREE.DoubleSide });
+    for (let i = -3; i <= 3; i++) { const a = i * 0.26, h = 0.26 - Math.abs(i) * 0.06, c = M(new THREE.OctahedronGeometry(1, 0), '#bfe6f6', { e: '#4a90b0', ei: 0.5 }); at(c, Math.sin(a) * 0.49, 1.1 + h * 0.75, Math.cos(a) * 0.49, 0, a, 0, [0.06 + h * 0.12, h * 0.85, 0.045]); }
+    at(M(new THREE.SphereGeometry(1, 10, 8), '#f4fbff'), 0, 1.08, 0.5, 0, 0, 0, 0.035);
+  } else if (id === 'frog') {
+    // a cosy frog hood-hat: a green dome, big friendly eyes, a smile and a pale belly-coloured brim
+    M(hatLathe([[0.54, 0.96], [0.56, 1.06], [0.53, 1.2], [0.42, 1.33], [0.2, 1.4], [0, 1.42]], 32), '#6aa84a');
+    M(hatBand(0.55, 0.555, 0.98, 0.06), '#d8e8a0');
+    for (const s of [-1, 1]) { at(M(new THREE.SphereGeometry(1, 16, 12), '#6aa84a'), s * 0.24, 1.36, 0.22, 0, 0, 0, 0.17); at(M(new THREE.SphereGeometry(1, 14, 10), '#fbf8ee'), s * 0.24, 1.38, 0.32, 0, 0, 0, 0.11); at(M(new THREE.SphereGeometry(1, 10, 8), '#1e1a22'), s * 0.24, 1.38, 0.41, 0, 0, 0, 0.05); }
+    at(M(new THREE.TorusGeometry(0.12, 0.012, 6, 20, Math.PI), '#2e4a22'), 0, 1.22, 0.47, Math.PI + 0.25, 0, 0);
+    for (const [x, y, z] of [[0.3, 1.24, -0.3], [-0.35, 1.18, -0.2], [0.05, 1.36, -0.25]]) at(M(new THREE.SphereGeometry(1, 8, 6), '#4f8a3a'), x, y, z, 0, 0, 0, [0.06, 0.03, 0.06]);
+  } else if (id === 'tophat') {
+    // a dapper top hat: a gently waisted crown, a curled brim, a claret band with a small gold buckle
+    const blk = '#25222c';
+    M(hatLathe([[0.43, 0.99], [0.42, 1.2], [0.41, 1.45], [0.43, 1.66], [0.44, 1.7], [0, 1.71]], 32), blk);
+    M(hatBrim(0.38, 0.66, 1.0, 0.07, 0.035), blk);
+    M(hatBand(0.432, 0.424, 1.1, 0.13), '#7a2232');
+    at(M(new THREE.BoxGeometry(0.11, 0.09, 0.02), HAT_GOLD), 0, 1.1, 0.44); at(M(new THREE.BoxGeometry(0.06, 0.05, 0.03), '#7a2232'), 0, 1.1, 0.443);
+  } else if (id === 'goggles') {
+    // brass aviator goggles pushed up on a leather cap
+    M(hatLathe([[0.53, 0.98], [0.55, 1.08], [0.52, 1.22], [0.4, 1.33], [0, 1.37]], 32), '#7a5232');
+    M(hatBand(0.548, 0.54, 1.12, 0.06), '#5a3a22');
+    for (const s of [-1, 1]) { const ring = at(M(new THREE.TorusGeometry(0.1, 0.03, 8, 20), '#c79a4a'), s * 0.17, 1.15, 0.52, -0.25, 0, 0); ring.rotation.y = s * 0.3; at(M(new THREE.CircleGeometry(0.1, 20), '#5aa8b0', { e: '#1a4a50' }), s * 0.17, 1.15, 0.525, -0.25, s * 0.3, 0); }
+    at(M(new THREE.BoxGeometry(0.1, 0.03, 0.03), '#c79a4a'), 0, 1.16, 0.56);
+  } else if (id === 'beanie') {
+    // a knitted beanie with a turned-up cuff and a fluffy pompom
+    const k = hatTex('knit', '#b8573e');
+    M(hatLathe([[0.535, 0.96], [0.55, 1.08], [0.54, 1.22], [0.47, 1.36], [0.33, 1.46], [0.15, 1.51], [0, 1.52]], 32), hatMat('#ffffff', { map: k.map }));
+    M(hatLathe([[0.555, 0.92], [0.585, 0.96], [0.59, 1.02], [0.58, 1.07], [0.548, 1.1]], 32), hatMat('#ffffff', { map: hatTex('knit', '#efe4cc').map }));
+    at(M(new THREE.IcosahedronGeometry(1, 2), '#efe4cc'), 0, 1.58, -0.02, 0, 0, 0, 0.13);
+  } else if (id === 'chef') {
+    // a chef's toque: a pleated band and a soft puffed top
+    const pl = []; for (let i = 0; i <= 6; i++) pl.push([0.5 + (i % 2) * 0.012, 0.98 + i * 0.045]);
+    M(hatLathe(pl, 40), '#f6f2ea');
+    for (const [x, z, s] of [[0, 0, 0.36], [0.2, 0.12, 0.26], [-0.2, 0.12, 0.26], [0.18, -0.16, 0.26], [-0.18, -0.16, 0.26]]) at(M(new THREE.SphereGeometry(1, 18, 12), '#f6f2ea'), x, 1.42, z, 0, 0, 0, [s, s * 0.75, s]);
+  } else if (id === 'mushroom') {
+    // a toadstool cap: a red dome with a rolled rim and cream spots, a pale gill frill underneath
+    M(hatLathe([[0.66, 0.95], [0.7, 0.99], [0.68, 1.06], [0.6, 1.2], [0.45, 1.32], [0.22, 1.4], [0, 1.42]], 36), '#c8453c');
+    M(hatLathe([[0.66, 0.955], [0.45, 0.97], [0.0, 0.99]].reverse(), 36), hatMat('#efe0c4', { side: THREE.DoubleSide }));
+    for (const [a, el, s] of [[0, 0.45, 0.075], [1.1, 0.6, 0.06], [2.3, 0.4, 0.08], [3.4, 0.65, 0.055], [4.5, 0.42, 0.07], [5.4, 0.6, 0.06], [0.6, 1.1, 0.05], [3.0, 1.15, 0.06]]) { const r = 0.68 * Math.cos(el * 0.9), y = 0.98 + Math.sin(el) * 0.43; at(M(new THREE.SphereGeometry(1, 10, 6), '#f4ead6'), Math.sin(a) * r, y, Math.cos(a) * r, 0, 0, 0, [s, s * 0.4, s]).lookAt(0, 0.3, 0); }
+  } else if (id === 'catears') {
+    // a slim headband with soft rounded cat ears
+    at(M(new THREE.TorusGeometry(0.48, 0.02, 6, 48), '#3a3040'), 0, 1.16, 0, Math.PI / 2 + 0.3, 0, 0);
+    for (const sd of [-1, 1]) { const ear = new THREE.ConeGeometry(0.17, 0.3, 3, 1); ear.scale(1, 1, 0.45); at(M(ear, '#3a3040'), sd * 0.3, 1.36, -0.02, 0, 0, -sd * 0.32); const inn = new THREE.ConeGeometry(0.09, 0.18, 3, 1); inn.scale(1, 1, 0.3); at(M(inn, '#e8a0b8'), sd * 0.29, 1.33, 0.035, 0, 0, -sd * 0.32); }
+  } else if (id === 'witch') {
+    // a hedge-witch hat: a crooked crown with a patch, a buckle band and a wide, slightly droopy brim
+    const pur = '#3a2e4e';
+    M(hatBrim(0.42, 0.95, 1.0, -0.02, 0.04), pur);
+    M(hatBentCone(0.5, 1.1, 0.34, 1.0, 24), pur);
+    M(hatLathe([[0.515, 0.99], [0.505, 1.05], [0.49, 1.12]], 32), '#6a4a8a');
+    at(M(new THREE.BoxGeometry(0.13, 0.1, 0.02), HAT_GOLD_D), 0, 1.055, 0.51); at(M(new THREE.BoxGeometry(0.08, 0.055, 0.03), '#6a4a8a'), 0, 1.055, 0.512);
+  } else if (id === 'plume') {
+    // a knight's sallet: a rounded steel cap that flares out a little at the back, a gold ridge and a fan of red plumes
+    const st = hatMat('#ffffff', { map: hatTex('engrave', '#a8b2c0', '#c9b06a').map });
+    const geo = hatLathe([[0.55, 0.96], [0.545, 1.0], [0.54, 1.1], [0.51, 1.24], [0.4, 1.36], [0.2, 1.43], [0, 1.45]], 36), p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) { const z = p.getZ(i), y = p.getY(i); if (z < 0 && y < 1.1) { const k = (1.1 - y) / 0.14 * (-z / 0.55); p.setZ(i, z - k * 0.1); p.setY(i, y - k * 0.04); } }
+    geo.computeVertexNormals(); M(geo, st);
+    M(hatBand(0.548, 0.546, 1.0, 0.05), HAT_GOLD_D);
+    at(M(new THREE.BoxGeometry(0.035, 0.5, 0.04), HAT_GOLD), 0, 1.3, 0.25, -0.75);
+    at(M(new THREE.CylinderGeometry(0.03, 0.045, 0.08, 10), HAT_GOLD), 0, 1.46, -0.05);
+    for (const [ry, rz, c, sc] of [[0, 0, '#b8323c', 1.0], [0.5, 0.35, '#d8564a', 0.85], [-0.5, -0.35, '#d8564a', 0.85], [Math.PI / 2, 0.15, '#a82a32', 0.8]]) at(M(hatFeatherGeo, c), 0, 1.46, -0.06, -0.55, ry, rz, [sc * 1.5, sc * 0.95, 1]);
+  } else if (id === 'halo' || id === 'moon') {
+    // a moonlit circlet: a fine silver band that dips to the brow, holding a crescent moon and a pearl
+    at(M(new THREE.TorusGeometry(0.47, 0.018, 6, 48), '#dfe2ea', { e: '#2a2a3a' }), 0, 1.1, -0.02, Math.PI / 2 - 0.2, 0, 0, [1, 1.06, 1]);
+    at(M(hatMoonGeo, '#eef0f6', { e: '#7a86a8', ei: 0.4 }), 0, 1.05, 0.49, -0.2, 0, Math.PI / 2, 1.1);
+    at(M(new THREE.SphereGeometry(1, 12, 10), '#f6f2ea', { e: '#5a5a6a' }), 0, 0.96, 0.47, 0, 0, 0, 0.03);
+  } else if (id === 'flame') {
+    // a crown of flames: a dark bronze band with ember gems, and flame-shaped gold points that glow at the tips
+    M(hatLathe([[0.47, 1.02], [0.48, 1.07], [0.49, 1.12]], 40), '#6a3a22', { side: THREE.DoubleSide });
+    for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2, s = i % 2 ? 0.55 : 0.75; at(M(hatFlameGeo, i % 2 ? '#e8a04a' : '#e07a32', { e: '#a8400a', ei: 0.6 }), Math.sin(a) * 0.49, 1.1, Math.cos(a) * 0.49, 0, a, 0, s); }
+    gem('#ff8a3a', 0, 1.07, 0.5, 0.05);
+  } else if (id === 'star') {
+    // the Starfall diadem: a pale gold band with a five-point star over the brow and small stars rising in an arc behind
+    M(hatLathe([[0.475, 1.03], [0.48, 1.07], [0.485, 1.1]], 40), '#e8d8a8', { e: '#4a3a20', side: THREE.DoubleSide });
+    at(M(hatStarGeo, '#fff2c8', { e: '#c8a050', ei: 0.7 }), 0, 1.17, 0.5, 0, 0, 0, 1.1);
+    for (let i = 0; i < 7; i++) { const a = (i / 6 - 0.5) * 2.4 + Math.PI; at(M(hatStarGeo, '#f4e2b0', { e: '#b09050', ei: 0.6 }), Math.sin(a) * 0.5, 1.28 + Math.cos((i / 6 - 0.5) * Math.PI) * 0.16, Math.cos(a) * 0.5, 0, a + Math.PI, 0, 0.42); }
+  } else if (id === 'flowers') {
+    // a flower crown: a twisted green vine with leaves and a ring of small five-petal blossoms
+    M(new THREE.TorusGeometry(0.49, 0.025, 6, 48), '#5a8a3a').rotation.x = Math.PI / 2; g.children[0].position.y = 1.08;
+    const cols = ['#f0a8c0', '#f6e6a0', '#ffffff', '#c8b0e8'];
+    for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2, x = Math.sin(a) * 0.5, z = Math.cos(a) * 0.5;
+      for (let k = 0; k < 5; k++) { const pa = k * Math.PI * 0.4; at(M(new THREE.SphereGeometry(1, 8, 6), cols[i % 4]), x + Math.sin(a) * 0.01 + Math.cos(a) * Math.cos(pa) * 0.045, 1.09 + Math.sin(pa) * 0.045, z - Math.sin(a) * Math.cos(pa) * 0.045 + Math.cos(a) * 0.01, 0, a, 0, [0.035, 0.035, 0.015]); }
+      at(M(new THREE.SphereGeometry(1, 8, 6), '#e8b84a'), x * 1.04, 1.09, z * 1.04, 0, 0, 0, 0.022);
+      at(M(hatLeafGeo, '#6a9a4a'), Math.sin(a + 0.3) * 0.5, 1.06, Math.cos(a + 0.3) * 0.5, 0, a + 0.3 + Math.PI / 2, 1.3, 0.55); }
+  } else if (id === 'strawhat') {
+    // a wide straw sunhat with a sage ribbon and a little daisy
+    const s = hatMat('#ffffff', { map: hatTex('straw', '#d8b86a').map });
+    M(hatLathe([[0.5, 0.98], [0.51, 1.12], [0.47, 1.28], [0.3, 1.34], [0.15, 1.31], [0, 1.33]], 32), s);
+    M(hatBrim(0.45, 1.0, 1.0, -0.05, 0.03, 48), hatMat('#ffffff', { map: hatTex('straw', '#d8b86a').map, side: THREE.DoubleSide }));
+    M(hatBand(0.508, 0.5, 1.05, 0.08), '#7a9a6a');
+    for (let k = 0; k < 6; k++) { const pa = k * Math.PI / 3; at(M(new THREE.SphereGeometry(1, 8, 6), '#fbf8f0'), 0.36 + Math.cos(pa) * 0.04, 1.07 + Math.sin(pa) * 0.04, 0.35, 0, Math.PI / 4, 0, [0.035, 0.035, 0.012]); }
+    at(M(new THREE.SphereGeometry(1, 8, 6), '#e8b84a'), 0.37, 1.07, 0.37, 0, 0, 0, 0.022);
+  } else if (id === 'scholar') {
+    // a soft velvet scholar's beret: a puffed round top that slouches over one side, a fine band and a little quill
+    const geo = hatLathe([[0.5, 0.99], [0.52, 1.05], [0.6, 1.12], [0.68, 1.19], [0.66, 1.26], [0.52, 1.32], [0.28, 1.36], [0, 1.37]], 40), p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) { const y = p.getY(i), x = p.getX(i), t = Math.max(0, (y - 1.05) / 0.32); p.setY(i, y - t * x * 0.22); p.setX(i, x + t * 0.06); }
+    geo.computeVertexNormals(); M(geo, '#5a2a3a');
+    M(hatBand(0.505, 0.505, 1.0, 0.05), HAT_GOLD_D);
+    at(M(new THREE.SphereGeometry(1, 10, 8), '#5a2a3a'), 0.04, 1.37, 0, 0, 0, 0, [0.045, 0.03, 0.045]);
+    at(M(hatFeatherGeo, '#efe8dc'), 0.44, 1.02, -0.12, -0.9, -1.3, -0.5, 0.5);
+  } else if (id === 'captain') {
+    // a sea captain's bicorne worn crosswise: a navy crown in a folded half-moon brim edged in old gold, with a cockade
+    const nv = '#253048';
+    M(hatLathe([[0.5, 0.98], [0.51, 1.12], [0.46, 1.26], [0.3, 1.33], [0, 1.35]], 32), nv);
+    M(hatFoldBrim(0.47, 0.84, 1.0, 2, 0.42, Math.PI / 2), nv);
+    M(hatFoldBrim(0.82, 0.865, 1.0, 2, 0.42, Math.PI / 2, 0.47, 0.84, 0.04), HAT_GOLD_D);
+    at(M(new THREE.CylinderGeometry(0.09, 0.09, 0.03, 20), '#efe6d6'), 0, 1.26, 0.43, Math.PI / 2 - 0.5, 0, 0); at(M(new THREE.CylinderGeometry(0.05, 0.05, 0.04, 16), '#b8323c'), 0, 1.265, 0.445, Math.PI / 2 - 0.5, 0, 0);
+    at(M(hatFeatherGeo, '#efe8dc'), 0.06, 1.25, 0.35, -0.6, 0, -0.5, 0.6);
+  } else if (id === 'cavalier') {
+    // a cavalier's hat: a broad brim pinned up on one side with a jewel, and one long sweeping plume
+    const c = '#3e5a4a';
+    M(hatLathe([[0.5, 0.98], [0.52, 1.1], [0.48, 1.26], [0.3, 1.33], [0, 1.34]], 32), c);
+    M(hatFoldBrim(0.47, 0.92, 1.0, 1, 0.48, -Math.PI / 2), c); M(hatFoldBrim(0.9, 0.94, 1.0, 1, 0.48, -Math.PI / 2, 0.47, 0.92, 0.04), HAT_GOLD_D);
+    M(hatBand(0.512, 0.505, 1.05, 0.07), HAT_GOLD_D);
+    gem('#b8323c', -0.52, 1.18, 0.05, 0.05, Math.PI / 2);
+    at(M(hatFeatherGeo, '#e8e0cc'), -0.48, 1.12, -0.1, -0.2, 0, 0.6, [1.1, 1.3, 1]); at(M(hatFeatherGeo, '#c88a4a'), -0.45, 1.12, -0.16, -0.5, 0, 0.75, [0.9, 1.05, 1]);
+  } else if (id === 'astro') {
+    // an astronomer's cap: a snug midnight cap with a little brass orrery on top (two crossed rings round a pearl moon)
+    M(hatLathe([[0.53, 0.98], [0.55, 1.08], [0.52, 1.22], [0.4, 1.33], [0, 1.37]], 32), '#2a2e58');
+    M(hatBand(0.548, 0.54, 1.02, 0.06), HAT_GOLD_D);
+    at(M(new THREE.CylinderGeometry(0.02, 0.03, 0.12, 8), HAT_GOLD), 0, 1.42, 0);
+    for (const [rx, rz] of [[Math.PI / 2, 0.3], [Math.PI / 2 + 0.9, -0.5]]) at(M(new THREE.TorusGeometry(0.16, 0.012, 6, 32), HAT_GOLD, { e: '#3a2a00' }), 0, 1.6, 0, rx, 0, rz);
+    at(M(new THREE.SphereGeometry(1, 14, 10), '#eef0f6', { e: '#4a5a8a', ei: 0.4 }), 0, 1.6, 0, 0, 0, 0, 0.065);
+    at(M(new THREE.SphereGeometry(1, 8, 6), '#e8a04a', { e: '#6a3a00' }), 0.16, 1.62, 0.04, 0, 0, 0, 0.025);
+    for (const [x, y, z] of [[0.3, 1.2, 0.44], [-0.35, 1.25, 0.37], [0.05, 1.3, 0.46]]) at(M(hatStarGeo, '#e8d8a0', { e: '#6a5a30' }), x, y, z, 0, Math.atan2(x, z), 0, 0.28);
+  } else if (id === 'clockwork') {
+    // a clockwork top hat: copper crown, brass gears on its band and a little steam pipe at the back
+    const cu = '#7a4a32';
+    M(hatLathe([[0.43, 0.99], [0.42, 1.2], [0.41, 1.45], [0.43, 1.66], [0.44, 1.7], [0, 1.71]], 32), hatMat('#ffffff', { map: hatTex('engrave', cu, '#c79a4a').map }));
+    M(hatBrim(0.38, 0.66, 1.0, 0.07, 0.035), '#5a3424');
+    M(hatBand(0.432, 0.424, 1.12, 0.14), '#3a2a22');
+    for (const [a, y, s] of [[0.1, 1.14, 0.9], [-0.35, 1.25, 0.6], [0.55, 1.3, 0.55], [1.6, 1.15, 0.7]]) at(M(hatGearGeo, '#c79a4a', { e: '#2a1a00' }), Math.sin(a) * 0.44, y, Math.cos(a) * 0.44, 0, a, 0, s);
+    at(M(new THREE.CylinderGeometry(0.035, 0.035, 0.4, 10), '#c79a4a'), 0, 1.5, -0.45, 0.15, 0, 0); at(M(new THREE.CylinderGeometry(0.055, 0.04, 0.06, 10), '#c79a4a'), 0, 1.71, -0.42, 0.15, 0, 0);
+  } else if (id === 'druid') {
+    // a druid's circlet: a twist of living branch with leaves, a pale acorn over the brow and two small antler sprigs
+    const curve = new THREE.CatmullRomCurve3(Array.from({ length: 24 }, (_, i) => { const a = (i / 24) * Math.PI * 2; return new THREE.Vector3(Math.sin(a) * 0.49, 1.08 + Math.sin(a * 3) * 0.015, Math.cos(a) * 0.49); }), true);
+    M(new THREE.TubeGeometry(curve, 64, 0.022, 6, true), '#6a4a2e');
+    for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2 + 0.1; at(M(hatLeafGeo, i % 3 ? '#6a9a4a' : '#8ab05a'), Math.sin(a) * 0.5, 1.08, Math.cos(a) * 0.5, 0, a + Math.PI / 2, (i % 2 ? 1 : -1) * 1.2 + Math.PI / 2, 0.85); }
+    at(M(new THREE.SphereGeometry(1, 12, 10), '#c8a060'), 0, 1.06, 0.52, 0, 0, 0, [0.04, 0.05, 0.04]); at(M(new THREE.SphereGeometry(1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), '#7a5a3a'), 0, 1.09, 0.52, 0, 0, 0, [0.045, 0.03, 0.045]);
+    for (const s of [-1, 1]) { const ant = new THREE.CatmullRomCurve3([new THREE.Vector3(s * 0.34, 1.12, 0.2), new THREE.Vector3(s * 0.42, 1.3, 0.18), new THREE.Vector3(s * 0.52, 1.44, 0.1)]); M(new THREE.TubeGeometry(ant, 10, 0.022, 6), '#d8c8a8'); const br = new THREE.CatmullRomCurve3([new THREE.Vector3(s * 0.43, 1.32, 0.18), new THREE.Vector3(s * 0.4, 1.42, 0.24)]); M(new THREE.TubeGeometry(br, 6, 0.016, 6), '#d8c8a8'); }
+  } else if (id === 'hood') {
+    // an autumn ranger's hood: soft russet cloth snug over the head with a gentle peak behind, an oval face opening
+    // edged with a rolled hem, a short drape over the shoulders and a little leaf clasp under the chin
+    const H = hoodGeo(0.56, 0.76, 0.42);
+    M(H.shell, '#9a5a32'); M(H.shell, hatMat('#4e2c1c', { side: THREE.BackSide }));
+    M(H.rim, '#7e4628');
+    M(hatLathe([[0.6, 0.2], [0.56, 0.27], [0.48, 0.36], [0.44, 0.4]], 36), hatMat('#8e5230', { side: THREE.DoubleSide }));
+    at(M(hatLeafGeo, '#c8a04a', { e: '#3a2a00' }), 0, 0.3, 0.42, 0.35, 0, Math.PI, 0.55);
+  } else if (id === 'greathelm') {
+    // a squire's greathelm: a rounded steel bucket with a cross-shaped visor, a brass rim and rivets, and a ridge over the top
+    const st = hatMat('#ffffff', { map: hatTex('engrave', '#8a96a8', '#c9b06a').map });
+    M(helmGeo(0.6), st);
+    slit(0.62, 0.06, 0.84, 0.6); at(M(new THREE.BoxGeometry(0.06, 0.28, 0.05), HAT_SLIT), 0, 0.64, 0.565);
+    at(M(new THREE.BoxGeometry(0.05, 0.02, 0.04), '#9aa4b0'), 0, 0.88, 0.6);
+    M(hatBand(0.43, 0.43, 0.14, 0.06), HAT_GOLD_D); rivets(0.6, 0.8, 16, HAT_GOLD, 0.018, (a) => Math.abs(Math.sin(a)) < 0.6 && Math.cos(a) > 0);
+    at(M(new THREE.TorusGeometry(0.6, 0.03, 6, 32, Math.PI), HAT_GOLD), 0, 0.72, 0, 0, Math.PI / 2, 0, [1, 1.08, 1]);
+  } else if (id === 'moonguard') {
+    // the Moonguard helm: pale silver plate with a crescent crest, swept wing fins and two softly glowing almond eyes
+    const st = hatMat('#ffffff', { map: hatTex('engrave', '#b8c4dc', '#7a8ab8').map });
+    M(helmGeo(0.58), st);
+    for (const s of [-1, 1]) { const eye = new THREE.SphereGeometry(1, 12, 8); at(M(eye, '#bfe0ff', { e: '#6aa8e8', ei: 0.9 }), s * 0.17, 0.82, 0.54, 0, s * 0.3, s * -0.25, [0.1, 0.03, 0.03]); at(M(hatFeatherGeo, '#e6eaf2'), s * 0.56, 0.86, -0.05, -0.5, s * Math.PI / 2, s * 0.9, [1, 0.7, 1]); }
+    at(M(hatMoonGeo, '#eef0f6', { e: '#8a9ac8', ei: 0.4 }), 0, 1.42, 0.05, 0, Math.PI / 2, Math.PI / 2 + 0.3, 1.6);
+    M(hatBand(0.43, 0.43, 0.14, 0.06), '#a8b8d8');
+    at(M(new THREE.BoxGeometry(0.025, 0.36, 0.04), '#a8b8d8'), 0, 0.98, 0.555, -0.35);
+  } else if (id === 'emberward') {
+    // the Ember Warden's helm: dark iron with copper trim, a crest of three flame fins and a glowing V of an eye slit
+    const ir = hatMat('#ffffff', { map: hatTex('engrave', '#433a3c', '#b8683a').map });
+    M(helmGeo(0.6), ir);
+    for (const s of [-1, 1]) { const sl = M(new THREE.BoxGeometry(0.24, 0.035, 0.05), '#ffb04a', { e: '#ff7a1a', ei: 0.9 }); at(sl, s * 0.13, 0.86, 0.55, 0, s * 0.35, s * -0.22); }
+    for (const [x, s] of [[0, 1], [-0.1, 0.7], [0.1, 0.7]]) at(M(hatFlameGeo, '#c8602a', { e: '#8a2a00', ei: 0.5 }), x, 1.26, 0.05 - Math.abs(x), -0.2, Math.PI / 2, 0, [s * 1.3, s * 1.5, s * 1.3]);
+    M(hatBand(0.43, 0.43, 0.14, 0.06), '#b8683a'); rivets(0.6, 0.62, 12, '#b8683a', 0.02, (a) => Math.cos(a) > 0.7);
+  } else if (id === 'frostvisor') {
+    // the Frostbound visor: ice-blue plate, a band of frost crystals round the crown and a narrow visor glowing pale blue
+    const st = hatMat('#ffffff', { map: hatTex('engrave', '#b8d6e6', '#eef8ff').map });
+    M(helmGeo(0.58), st);
+    slit(0.5, 0.045, 0.84, 0.58, '#9fdcff', { e: '#4ab0e8', ei: 0.8 });
+    for (let i = 0; i < 9; i++) { const a = ((i - 4) / 4) * 1.2, h = 0.28 - Math.abs(i - 4) * 0.04; at(M(new THREE.OctahedronGeometry(1, 0), '#d8f0fa', { e: '#5aa8d0', ei: 0.35 }), Math.sin(a) * 0.5, 1.15 + h * 0.4, Math.cos(a) * 0.5 - 0.05, -0.2, a, 0, [0.05, h * 0.6, 0.04]); }
+    M(hatBand(0.43, 0.43, 0.14, 0.06), '#eef8ff');
+  } else if (id === 'diver') {
+    // a brass diving helm: a round porthole of dark sea-glass, two small side ports, bolts round the collar and a valve on top
+    const br = hatMat('#ffffff', { map: hatTex('engrave', '#b08038', '#7a5a24').map });
+    M(hatLathe([[0.46, 0.06], [0.48, 0.12], [0.44, 0.2], [0.55, 0.4], [0.62, 0.66], [0.6, 0.92], [0.5, 1.14], [0.3, 1.28], [0, 1.32]], 36), br);
+    at(M(new THREE.TorusGeometry(0.25, 0.045, 10, 28), '#a87a34'), 0, 0.72, 0.6); at(M(new THREE.CircleGeometry(0.24, 28), '#2a5a64', { e: '#0a2a30' }), 0, 0.72, 0.605);
+    at(M(new THREE.CircleGeometry(0.07, 14), '#cfeff2', { e: '#4a7a80' }), -0.08, 0.8, 0.61, 0, 0, 0, [1, 0.6, 1]);
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; at(M(new THREE.SphereGeometry(1, 8, 6), '#8a6a2a'), Math.cos(a) * 0.28, 0.72 + Math.sin(a) * 0.28, 0.6, 0, 0, 0, 0.022); }
+    for (const s of [-1, 1]) { at(M(new THREE.TorusGeometry(0.11, 0.03, 8, 20), '#a87a34'), s * 0.63, 0.7, 0, 0, Math.PI / 2, 0); at(M(new THREE.CircleGeometry(0.1, 20), '#2a5a64', { e: '#0a2a30' }), s * 0.635, 0.7, 0, 0, s * Math.PI / 2, 0); }
+    M(hatBand(0.47, 0.47, 0.13, 0.08), '#a87a34'); rivets(0.5, 0.13, 12, '#8a6a2a', 0.022);
+    at(M(new THREE.CylinderGeometry(0.06, 0.07, 0.1, 12), '#a87a34'), 0, 1.36, 0); at(M(new THREE.CylinderGeometry(0.1, 0.1, 0.025, 14), '#a87a34'), 0, 1.42, 0);
+  } else if (id === 'greenwood') {
+    // the Greenwood mask: a carved wooden face with leaf-shaped eye holes (a faint green glow behind), set in a hood of leaves
+    const wd = hatMat('#ffffff', { map: hatTex('wood', '#8a6440').map });
+    const face = hatShell(0.6, 0.76, (x, y, z) => z < 0.15, 2.4, 40, 24); M(face, wd);
+    const back = hatShell(0.62, 0.76, (x, y, z) => z > 0.2, 2.4, 40, 24); M(back, '#4f7a3a');
+    for (let i = 0; i < 26; i++) { const a = (i / 26) * Math.PI * 2, row = i % 3; at(M(hatLeafGeo, row === 1 ? '#6a9a4a' : '#5a8a3e'), Math.sin(a) * 0.6, 1.2 - row * 0.3 + (Math.cos(a) > 0.3 ? 0.18 : 0), Math.cos(a) * 0.6, -0.4, a, Math.PI, 1.0); }
+    for (const s of [-1, 1]) { at(M(hatLeafGeo, '#0e1a0c', { e: '#3a8a3a', ei: 0.7 }), s * 0.17, 0.78, 0.6, 0, 0, s * 1.2, [0.7, 0.55, 1]); }
+    at(M(new THREE.BoxGeometry(0.05, 0.12, 0.04), '#7a5636'), 0, 0.66, 0.6, -0.2);
+    for (const s of [-1, 1]) { const ant = new THREE.CatmullRomCurve3([new THREE.Vector3(s * 0.3, 1.2, 0.2), new THREE.Vector3(s * 0.45, 1.42, 0.16), new THREE.Vector3(s * 0.58, 1.58, 0.06)]); M(new THREE.TubeGeometry(ant, 10, 0.026, 6), '#d8c8a8'); }
+  } else if (id === 'shadowcowl') {
+    // the Shadow cowl: a deep plum hood and a wrapped face scarf, with two soft violet eyes in the shadow between
+    const H = hoodGeo(0.6, 0.78, 0.42, 0.3, 2.4);
+    M(H.shell, '#3a2e48'); M(H.shell, hatMat('#140f1c', { side: THREE.BackSide })); M(H.rim, '#2c2238');
+    at(M(new THREE.SphereGeometry(0.52, 24, 16), '#120d18'), 0, 0.77, 0);
+    for (const s of [-1, 1]) at(M(new THREE.SphereGeometry(1, 12, 8), '#d8b0ff', { e: '#a070ff', ei: 1 }), s * 0.15, 0.84, 0.5, 0, 0, s * -0.15, [0.07, 0.028, 0.02]);
+    M(hatLathe([[0.5, 0.26], [0.54, 0.42], [0.56, 0.58], [0.53, 0.72]], 36), '#2c2238');
+    for (const y of [0.45, 0.6]) M(hatBand(0.548 - (y - 0.45) * 0.05, 0.55, y, 0.02), '#4a3c5a');
+    M(hatLathe([[0.68, 0.12], [0.62, 0.22], [0.5, 0.3]], 36), hatMat('#3a2e48', { side: THREE.DoubleSide }));
+  } else if (id === 'pumpkin') {
+    // a pumpkin lantern: a ribbed orange pumpkin with a curly stem and leaf, its friendly carved face glowing warm
+    const t = hatTex('pumpkin', '#a85a26');
+    const pts = []; for (let i = 0; i <= 16; i++) { const a = (i / 16) * Math.PI; pts.push([Math.sin(a) * 0.66, 0.74 - Math.cos(a) * 0.56]); }
+    const geo = hatLathe(pts, 60), p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), a = Math.atan2(x, z), k = 1 - 0.07 * Math.pow(Math.abs(Math.sin(a * 5)), 0.6); p.setX(i, x * k); p.setZ(i, z * k); }
+    geo.computeVertexNormals(); M(geo, hatMat('#ffffff', { map: t.map, emap: t.emap, ei: 0.9 }));
+    at(M(new THREE.CylinderGeometry(0.05, 0.07, 0.18, 8), '#5a6a2e'), 0.02, 1.36, 0, 0, 0, -0.25);
+    at(M(hatLeafGeo, '#6a8a3a'), 0.12, 1.3, 0.05, -1.2, 0.4, -0.6, 0.9);
+  } else if (id === 'celestial') {
+    // the Celestial visage: midnight enamel painted with gold constellations, star-shaped glowing eyes, and a fine ring
+    // of tiny stars standing behind the head
+    const t = hatTex('celestial', '#1e2250', '#d8b860');
+    M(helmGeo(0.58), hatMat('#ffffff', { map: t.map, emap: t.emap, ei: 0.6 }));
+    for (const s of [-1, 1]) at(M(hatStarGeo, '#fff2c8', { e: '#e8c870', ei: 1 }), s * 0.17, 0.82, 0.55, 0, s * 0.3, 0, 0.55);
+    M(hatBand(0.43, 0.43, 0.14, 0.06), HAT_GOLD);
+    const ring = M(new THREE.TorusGeometry(0.72, 0.01, 6, 64), '#d8b860', { e: '#6a5420' }); ring.position.set(0, 0.85, -0.28);
+    for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; at(M(hatStarGeo, '#fff2c8', { e: '#c8a050', ei: 0.8 }), Math.cos(a) * 0.72, 0.85 + Math.sin(a) * 0.72, -0.28, 0, 0, a, i % 3 ? 0.3 : 0.45); }
+  } else if (id === 'sunhelm') {
+    // the Sunforged helm: white-gold plate with a T visor, and a crown of slim sun rays fanning out behind
+    const st = hatMat('#ffffff', { map: hatTex('engrave', '#e8dcc0', '#c9a24e').map });
+    M(helmGeo(0.6), st);
+    slit(0.56, 0.055, 0.84, 0.6); at(M(new THREE.BoxGeometry(0.07, 0.26, 0.05), HAT_SLIT), 0, 0.66, 0.57);
+    at(M(new THREE.BoxGeometry(0.03, 0.42, 0.04), HAT_GOLD), 0, 1.06, 0.555, -0.42);
+    for (let i = 0; i < 11; i++) { const a = ((i - 5) / 5) * 1.25, h = i % 2 ? 0.32 : 0.48; const r = at(M(new THREE.ConeGeometry(0.035, h, 6), '#f0d890', { e: '#a8801a', ei: 0.5 }), Math.sin(a) * (0.62 + h / 2), 0.78 + Math.cos(a) * (0.62 + h / 2), -0.22, 0, 0, -a); r.rotation.x = 0; }
+    M(hatBand(0.43, 0.43, 0.14, 0.06), HAT_GOLD); rivets(0.6, 0.6, 10, HAT_GOLD, 0.018, (a) => Math.cos(a) > 0.6);
+  } else if (id === 'plumewiz') {
+    // a feathered archmage hat: a tall ivory crown that bends back, a wide brim, twin gold bands round a sapphire and
+    // one long sweeping feather
+    const iv = '#efe8da';
+    M(hatBrim(0.42, 0.95, 1.0, 0.06, 0.04), iv);
+    M(hatBentCone(0.5, 1.2, 0.32, 1.0, 28), iv);
+    M(hatBand(0.5, 0.49, 1.06, 0.07), HAT_GOLD); M(hatBand(0.465, 0.455, 1.17, 0.025), HAT_GOLD);
+    gem('#3a6ad8', 0, 1.07, 0.52, 0.06);
+    at(M(hatFeatherGeo, '#f6f0e2'), 0.44, 1.08, -0.05, -0.35, -0.3, -0.45, [1.4, 1.55, 1]); at(M(hatFeatherGeo, '#d8b860'), 0.46, 1.08, -0.1, -0.5, -0.3, -0.62, [1.0, 1.1, 1]);
+  } else if (id === 'knighthelm') {
+    // a knight's plumed visor helm: polished silver with a rounded closed visor (three breathing slits and an eye slot),
+    // amethyst trim, gold filigree and a tall violet plume
+    const st = hatMat('#ffffff', { map: hatTex('engrave', '#c4ccd8', '#c9a24e').map });
+    M(helmGeo(0.6), st);
+    at(M(new THREE.BoxGeometry(0.05, 0.5, 0.05), st), 0, 0.72, 0.6, -0.08); at(M(new THREE.TorusGeometry(0.6, 0.02, 6, 40, Math.PI), HAT_GOLD), 0, 0.92, 0, Math.PI / 2, 0, 0);
+    slit(0.5, 0.05, 0.85, 0.62); for (const y of [0.62, 0.68, 0.74]) slit(0.16, 0.018, y, 0.62);
+    at(M(new THREE.TorusGeometry(0.6, 0.032, 6, 40, Math.PI), '#6a3a9a'), 0, 0.72, 0, 0, Math.PI / 2, 0, [1, 1.08, 1]);
+    M(hatBand(0.43, 0.43, 0.14, 0.06), '#6a3a9a'); rivets(0.6, 0.97, 12, HAT_GOLD, 0.018, (a) => Math.cos(a) > 0.6);
+    at(M(new THREE.CylinderGeometry(0.04, 0.06, 0.12, 10), HAT_GOLD), 0, 1.4, -0.04);
+    for (const [ry, rz, c, sc] of [[0, 0, '#7a4ab8', 1.25], [0.35, 0.22, '#9a6ad0', 1.05], [-0.35, -0.22, '#9a6ad0', 1.05], [0, 0.0, '#5a2a90', 0.9]]) at(M(hatFeatherGeo, c), 0, 1.44, -0.06, -0.25 - (sc < 1 ? 0.5 : 0), ry, rz, [sc * 1.6, sc * 1.25, 1]);
+  } else if (id === 'lionhelm') {
+    // the Lionheart helm: a gold lion's head over the face, a short muzzle and nose, glowing amber eyes under a heavy
+    // brow, round ears and a great mane of tapering locks
+    const gd = hatMat('#ffffff', { map: hatTex('engrave', '#b88a34', '#6a4214').map });
+    M(helmGeo(0.58), gd);
+    for (const s of [-1, 1]) at(M(new THREE.SphereGeometry(1, 18, 12), gd), s * 0.09, 0.62, 0.5, 0, 0, 0, [0.12, 0.1, 0.1]);
+    at(M(new THREE.SphereGeometry(1, 18, 12), gd), 0, 0.7, 0.53, -0.3, 0, 0, [0.1, 0.14, 0.1]);
+    { const nose = new THREE.ConeGeometry(0.07, 0.07, 3); nose.rotateX(Math.PI); at(M(nose, '#4a2a10'), 0, 0.7, 0.63, -0.6, 0, 0, [1, 1, 0.6]); }
+    at(M(new THREE.BoxGeometry(0.5, 0.08, 0.12), '#a87a2a'), 0, 0.93, 0.5, 0.25, 0, 0);
+    for (const s of [-1, 1]) { at(M(new THREE.BoxGeometry(0.16, 0.035, 0.05), '#ffc85a', { e: '#e8901a', ei: 0.9 }), s * 0.15, 0.86, 0.555, 0, s * 0.3, s * 0.2); at(M(new THREE.SphereGeometry(1, 12, 8), '#c8962e'), s * 0.32, 1.28, -0.02, 0, 0, 0, [0.1, 0.1, 0.05]); at(M(new THREE.SphereGeometry(1, 10, 8), '#8a5a1a'), s * 0.32, 1.28, 0.015, 0, 0, 0, [0.06, 0.06, 0.03]); }
+    for (let i = 0; i < 26; i++) { const t = (i / 26) * Math.PI * 2, r0 = 0.5, len = 0.3 + (i % 2) * 0.12, dx = Math.sin(t), dy = Math.cos(t), y0 = 0.72;
+      M(hatTaper([new THREE.Vector3(dx * r0, y0 + dy * r0, -0.1), new THREE.Vector3(dx * (r0 + len * 0.5), y0 + dy * (r0 + len * 0.5), -0.22), new THREE.Vector3(dx * (r0 + len), y0 + dy * (r0 + len) - 0.08, -0.32)], 0.085, 0.015, 8, 8), i % 3 ? '#8a4e1e' : '#a8642a'); }
+    gem('#b8323c', 0, 1.06, 0.53, 0.05);
+  } else if (id === 'wolfhelm') {
+    // the Wolf's-head helm: a silver wolf with a long muzzle over the face, tall ears, pale glowing eyes and a fur ruff
+    const sv = hatMat('#ffffff', { map: hatTex('engrave', '#aab4c4', '#6a7a90').map });
+    M(helmGeo(0.58), sv);
+    const sn = hatLathe([[0.2, 0], [0.19, 0.12], [0.15, 0.28], [0.08, 0.4], [0, 0.42]], 20); sn.rotateX(Math.PI / 2); at(M(sn, sv), 0, 0.62, 0.36, 0.1, 0, 0, [1, 0.8, 1]);
+    at(M(new THREE.SphereGeometry(1, 12, 8), '#24222a'), 0, 0.66, 0.8, 0, 0, 0, [0.06, 0.045, 0.045]);
+    for (const s of [-1, 1]) { at(M(new THREE.BoxGeometry(0.15, 0.03, 0.05), '#bfe4ff', { e: '#6ab0e8', ei: 0.9 }), s * 0.16, 0.85, 0.54, 0, s * 0.35, s * 0.25); const ear = new THREE.ConeGeometry(0.13, 0.32, 4); ear.scale(1, 1, 0.5); at(M(ear, sv), s * 0.27, 1.38, -0.04, -0.15, 0, -s * 0.25); const inn = new THREE.ConeGeometry(0.07, 0.2, 4); inn.scale(1, 1, 0.4); at(M(inn, '#3a3a4a'), s * 0.265, 1.36, 0.0, -0.15, 0, -s * 0.25); }
+    M(hatLathe([[0.55, 0.06], [0.62, 0.16], [0.6, 0.3], [0.5, 0.38]], 36), hatMat('#e2dcd0', { side: THREE.DoubleSide }));
+  }
+  // his and hers: her helms carry a long flowing crest down the back and sit a touch slimmer; her brimmed hats get a
+  // ribbon tied behind, his helms sit a little broader
+  const fit = HAT_FIT[id], C = COS.hat[id] || {};
+  if (fit && fit[0] === 'full') {
+    if (fem && !['pumpkin', 'diver', 'lionhelm', 'wolfhelm', 'greenwood', 'shadowcowl'].includes(id)) {
+      for (let i = -2; i <= 2; i++) M(hatTaper([new THREE.Vector3(i * 0.02, 1.32, -0.12), new THREE.Vector3(i * 0.05, 1.36, -0.42), new THREE.Vector3(i * 0.08, 1.1, -0.68 + Math.abs(i) * 0.03), new THREE.Vector3(i * 0.1, 0.66 + Math.abs(i) * 0.08, -0.74), new THREE.Vector3(i * 0.11, 0.36 + Math.abs(i) * 0.12, -0.64)], 0.05, 0.012, 20, 8), i % 2 ? mixHex(C.tail || C.trim || '#e8e2d6', '#000000', 0.18) : C.tail || C.trim || '#e8e2d6');
+      at(M(new THREE.CylinderGeometry(0.05, 0.07, 0.08, 10), HAT_GOLD), 0, 1.31, -0.1, -0.5, 0, 0);
+      g.scale.set(0.95, 1, 0.97);
+    } else if (!fem) g.scale.set(1.04, 1, 1.02);
+  } else if (fem && fit && fit[0] === 'cap' && ['wizard', 'witch', 'plumewiz', 'tophat', 'strawhat', 'cavalier', 'captain', 'tricorn', 'scholar', 'astro'].includes(id)) {
+    const rb = C.ribbon || C.trim || '#b8323c';
+    for (const s of [-1, 1]) { at(M(new THREE.SphereGeometry(1, 10, 8), rb), s * 0.1, 1.08, -0.54, 0, 0, s * 0.5, [0.11, 0.06, 0.04]); at(M(new THREE.BoxGeometry(0.08, 0.5, 0.014), rb), s * 0.07, 0.8, -0.7, 0.12, 0, s * 0.14); }
+    at(M(new THREE.SphereGeometry(1, 8, 6), rb), 0, 1.08, -0.56, 0, 0, 0, 0.045);
+    g.rotation.z = (g.rotation.z || 0) - 0.06;
+  }
+  g.userData.s0 = g.scale.clone();
   return g;
+}
+// v99: hats meet the hair properly. A capped hat tucks this hero's hair inside its crown (squashed down and in a
+// little), a hood hides the hair, and a full helm or mask hides the whole face too (and puts it all back when taken off).
+const _hv = new THREE.Vector3(), _hmx = new THREE.Matrix4(), _hq = new THREE.Quaternion();
+function hairOn(a) {
+  const b = a.headInfo && a.headInfo.bone; if (!b) return [];
+  const out = []; for (const c of b.children) if (c.userData.hairBase || [...hairCache.values()].includes(c)) out.push(c);
+  return out;
+}
+// the hair's points on the head bone at its own, untucked placement (measured once per hair model)
+function hairPts(h) {
+  const u = h.userData;
+  if (!u.hairBase) u.hairBase = { p: h.position.clone(), s: h.scale.clone() };
+  if (u.hairPts) return u.hairPts;
+  const pts = [], base = _hmx.compose(u.hairBase.p, h.quaternion, u.hairBase.s), inv = new THREE.Matrix4();
+  h.updateMatrixWorld(true); inv.copy(h.matrixWorld).invert();
+  h.traverse((o) => {
+    if (!o.isMesh || o.userData.isInk || !o.geometry.attributes.position) return;
+    const p = o.geometry.attributes.position, rel = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld), step = Math.max(1, Math.floor(p.count / 1500));
+    for (let i = 0; i < p.count; i += step) { _hv.fromBufferAttribute(p, i).applyMatrix4(rel).applyMatrix4(base); pts.push(_hv.x, _hv.y, _hv.z); }
+  });
+  u.hairPts = new Float32Array(pts); return u.hairPts;
+}
+function hairPlace(h, sxz = 1, sy = 1, piv = 0, cz = 0) {
+  const b = h.userData.hairBase; if (!b) return;
+  h.scale.set(b.s.x * sxz, b.s.y * sy, b.s.z * sxz);
+  h.position.set(b.p.x * sxz, piv + (b.p.y - piv) * sy, cz + (b.p.z - cz) * sxz);
+}
+// how a hat sits on this head: hats are modelled round a head of radius 0.5 whose top is at y = 1.12
+function hatPlace(a) {
+  const box = a.headInfo.box, c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3());
+  return { c, sz, k: (sz.x * 0.5 * 1.03) / 0.5, top: c.y + sz.y * 0.37 };
+}
+function hatSync(a) {
+  const F = a.flair; if (!F) return;
+  // (re)build the hat when it changes, or when the hero's build does (hats and helms have his and hers versions)
+  const fem = a.sbSpec ? a.sbSpec.sex === 'f' : a === player && S.look.sex === 'f', key = `${F.hatId}|${fem}`;
+  if (F.hatKey !== key && (a.headInfo || !F.hatId)) {
+    if (F.hat) F.hat.removeFromParent();
+    F.hat = null; F.hatKey = key;
+    if (F.hatId && a.headInfo) { F.hat = makeHat(F.hatId, fem); a.headInfo.bone.add(F.hat); addInk(F.hat); }
+  }
+  if (!a.headInfo) return;
+  const id = F.hatId, fit = (id && HAT_FIT[id]) || null, kind = fit ? fit[0] : null, hairs = hairOn(a);
+  // full helms hide the face (and with it the ears, beard and neck); everything else shows it
+  if (a.faceGroup) a.faceGroup.visible = kind !== 'full';
+  if (!F.hat || !kind) { for (const h of hairs) { h.visible = true; hairPlace(h); } return; }
+  const P = hatPlace(a);
+  let k = P.k;
+  const place = () => { F.hat.scale.copy(F.hat.userData.s0 || _hv.set(1, 1, 1)).multiplyScalar(k); F.hat.position.set(P.c.x, P.top - 1.12 * k, P.c.z - P.sz.z * 0.04); };
+  if (kind === 'cap') {
+    // a hat a little wider for big hair (up to 8%), measured round the hair where the crown sits
+    let w = 0; const brim0 = P.top - 1.12 * P.k + 1.0 * P.k;
+    for (const h of hairs) { const pts = hairPts(h); for (let i = 0; i < pts.length; i += 3) if (pts[i + 1] > brim0 && pts[i + 1] < brim0 + 0.25) w = Math.max(w, Math.abs(pts[i] - P.c.x), Math.abs(pts[i + 2] - P.c.z) * 0.9); }
+    if (kind === 'cap') k = Math.min(P.k * 1.08, Math.max(P.k, (w / 0.5) * 0.98));
+  }
+  place();
+  for (const h of hairs) {
+    h.visible = kind === 'cap' || kind === 'ring';
+    if (kind !== 'cap') { hairPlace(h); continue; }
+    // tuck: squash the hair down towards its lowest point until what is above the brim fits inside the crown
+    const pts = hairPts(h), capY = P.top - 1.12 * k + fit[1] * k - 0.03, brimY = P.top - 1.12 * k + 1.0 * k, R = 0.5 * k * 0.97;
+    let piv = 1e9; for (let i = 1; i < pts.length; i += 3) piv = Math.min(piv, pts[i]);
+    piv = Math.max(piv, P.c.y - 0.7);
+    let sy = 1;
+    for (; sy > 0.5; sy -= 0.04) {
+      let ok = true;
+      for (let i = 0; i < pts.length && ok; i += 3) {
+        const y = piv + (pts[i + 1] - piv) * sy; if (y <= brimY) continue;
+        const dx = (pts[i] - P.c.x) / R, dz = (pts[i + 2] - P.c.z) / R, dy = (y - brimY) / (capY - brimY);
+        if (dx * dx + dz * dz > 1.1) continue; // side hair below the crown's widest part: the brim covers it
+        if (dx * dx + dy * dy + dz * dz > 1.06) ok = false;
+      }
+      if (ok) break;
+    }
+    hairPlace(h, 1, Math.max(0.5, sy), piv, P.c.z);
+  }
 }
 
 // ---------- the flair kit on any hero (you or a friend): aura ring, hat, trail ----------
@@ -11989,9 +12750,76 @@ const runeTex = (() => {
 })();
 const pillarTex = (() => { const c = document.createElement('canvas'); c.width = 4; c.height = 128; const g = c.getContext('2d'); const grd = g.createLinearGradient(0, 128, 0, 0); grd.addColorStop(0, 'rgba(255,255,255,.9)'); grd.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = grd; g.fillRect(0, 0, 4, 128); return new THREE.CanvasTexture(c); })();
 const moteGeo = new THREE.SphereGeometry(0.09, 8, 6);
+// v99: little painted sprites for the newer auras and trails (white, tinted by the look's colour)
+const fxTexCache = new Map();
+function fxTex(kind) {
+  if (fxTexCache.has(kind)) return fxTexCache.get(kind);
+  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.translate(32, 32); g.fillStyle = '#fff'; g.strokeStyle = '#fff'; g.lineCap = 'round';
+  const soft = (r, a = 0.5) => { const rg = g.createRadialGradient(0, 0, 0, 0, 0, r); rg.addColorStop(0, `rgba(255,255,255,${a})`); rg.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = rg; g.fillRect(-32, -32, 64, 64); g.fillStyle = '#fff'; };
+  if (kind === 'star') { soft(26, 0.35); g.beginPath(); for (let k = 0; k < 8; k++) { const r = k % 2 ? 4 : 18, a = k * Math.PI / 4 - Math.PI / 2; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); g.fill(); }
+  else if (kind === 'glow') { soft(30, 1); }
+  else if (kind === 'leaf') { g.rotate(0.5); g.beginPath(); g.moveTo(0, -24); g.quadraticCurveTo(18, -4, 0, 24); g.quadraticCurveTo(-18, -4, 0, -24); g.fill(); g.globalCompositeOperation = 'destination-out'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(0, -18); g.lineTo(0, 22); g.stroke(); }
+  else if (kind === 'flake') { g.lineWidth = 3.5; for (let k = 0; k < 6; k++) { g.save(); g.rotate(k * Math.PI / 3); g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -24); g.moveTo(0, -12); g.lineTo(7, -19); g.moveTo(0, -12); g.lineTo(-7, -19); g.stroke(); g.restore(); } }
+  else if (kind === 'heart') { soft(28, 0.3); g.beginPath(); g.moveTo(0, 18); g.bezierCurveTo(-26, 0, -14, -22, 0, -8); g.bezierCurveTo(14, -22, 26, 0, 0, 18); g.fill(); }
+  else if (kind === 'note') { g.beginPath(); g.ellipse(-6, 14, 9, 7, -0.4, 0, Math.PI * 2); g.fill(); g.fillRect(1, -22, 4, 36); g.beginPath(); g.moveTo(5, -22); g.quadraticCurveTo(20, -14, 14, 0); g.quadraticCurveTo(14, -10, 5, -12); g.fill(); }
+  else if (kind === 'print') { g.beginPath(); g.ellipse(0, 6, 9, 15, 0, 0, Math.PI * 2); g.fill(); for (const [x, y, r] of [[-7, -16, 4], [0, -19, 4.5], [7, -16, 4]]) { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); } }
+  else if (kind.startsWith('rune')) { soft(30, 0.3); g.lineWidth = 3.5; g.beginPath(); g.arc(0, 0, 20, 0, Math.PI * 2); g.stroke(); g.beginPath(); const k = +kind.slice(4); if (k === 0) { g.moveTo(0, -12); g.lineTo(0, 12); g.moveTo(0, -12); g.lineTo(9, -4); g.lineTo(0, 2); } else if (k === 1) { g.moveTo(-9, 10); g.lineTo(0, -12); g.lineTo(9, 10); g.moveTo(-5, 2); g.lineTo(5, 2); } else if (k === 2) { g.moveTo(-8, -10); g.lineTo(8, 10); g.moveTo(8, -10); g.lineTo(-8, 10); g.moveTo(0, -12); g.lineTo(0, 12); } else { g.arc(0, 0, 8, 0, Math.PI * 2); g.moveTo(0, -14); g.lineTo(0, -8); g.moveTo(0, 8); g.lineTo(0, 14); } g.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; fxTexCache.set(kind, t); return t;
+}
+const fxMat = (kind, col, add = true) => new THREE.SpriteMaterial({ map: fxTex(kind), color: col, transparent: true, depthWrite: false, fog: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending });
+// an aura of its own kind: fireflies that wander and blink, leaves or snow drifting down round you, runes circling
+// at your waist, or a few stars twinkling about you (always small and few)
+function auraKind(kit, add, c) {
+  const list = [], n = { fireflies: 7, leaves: 6, snow: 9, runes: 4, stars: 7 }[c.kind] || 5;
+  for (let i = 0; i < n; i++) {
+    const kind = c.kind === 'fireflies' ? 'glow' : c.kind === 'leaves' ? 'leaf' : c.kind === 'snow' ? 'flake' : c.kind === 'runes' ? `rune${i % 4}` : 'star';
+    const col = c.kind === 'leaves' ? ['#d8903a', '#c8602a', '#e0b84a'][i % 3] : c.col;
+    const sp = add(new THREE.Sprite(fxMat(kind, col, c.kind !== 'leaves')));
+    sp.userData.o = { ph: i / n, sp: 0.6 + rng() * 0.5, rad: 0.7 + rng() * 0.45, h: rng(), s: { fireflies: 0.16, leaves: 0.2, snow: 0.13, runes: 0.26, stars: 0.2 }[c.kind] * (0.8 + rng() * 0.4) };
+    list.push(sp);
+  }
+  return list;
+}
+function auraKindTick(P) {
+  const k = P.kind;
+  for (const sp of P.sprites) {
+    const o = sp.userData.o; let x, y, z, sc = o.s, op = 1;
+    if (k === 'runes') { const a = now * 0.7 + o.ph * 6.283; x = Math.cos(a) * 0.95; z = Math.sin(a) * 0.95; y = 1.0 + Math.sin(now * 1.5 + o.ph * 6) * 0.08; op = 0.75; }
+    else if (k === 'fireflies') { const t = now * 0.35 * o.sp + o.ph * 9; x = Math.sin(t * 1.3 + o.ph * 4) * o.rad; z = Math.cos(t * 0.9 + o.ph * 7) * o.rad; y = 0.5 + o.h * 1.3 + Math.sin(t * 2.1) * 0.2; op = 0.35 + 0.65 * Math.max(0, Math.sin(now * 2.2 * o.sp + o.ph * 20)); }
+    else if (k === 'stars') { const a = o.ph * 6.283 + now * 0.15; x = Math.cos(a) * o.rad; z = Math.sin(a) * o.rad; y = 0.4 + o.h * 1.6; const tw = Math.max(0, Math.sin(now * 1.6 * o.sp + o.ph * 13)); op = tw; sc = o.s * (0.5 + 0.5 * tw); }
+    else { const fall = k === 'snow' ? 0.35 : 0.45, t = (now * fall * o.sp + o.ph) % 1, a = o.ph * 6.283 + now * 0.3; x = Math.cos(a) * o.rad + Math.sin(now * 1.3 + o.ph * 5) * 0.12; z = Math.sin(a) * o.rad; y = 2.3 - t * 2.2; op = Math.min(1, t * 6, (1 - t) * 5); if (k === 'leaves') sp.material.rotation = now * 1.5 * o.sp + o.ph * 6; }
+    sp.position.set(x, y, z); sp.scale.setScalar(sc); sp.material.opacity = op;
+  }
+}
+// trails of their own kind: footprints that glow and fade where you stepped, or small sprites (leaves, snowflakes,
+// notes, hearts, stars) left drifting behind you
+const trailFx = []; let trailFxAt = -1;
+function trailSpawn(a, c) {
+  const p = a.root.position, ry = a.root.rotation.y;
+  if (c.kind === 'print') {
+    const F = a.flair; F.step = (F.step || 0) ^ 1; const sd = F.step ? 1 : -1;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.34), new THREE.MeshBasicMaterial({ map: fxTex('print'), color: c.col, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
+    m.rotation.set(-Math.PI / 2, 0, ry + Math.PI); m.position.set(p.x + Math.cos(ry) * 0.16 * sd, 0.06, p.z - Math.sin(ry) * 0.16 * sd); m.layers.set(1);
+    scene.add(m); trailFx.push({ o: m, t0: now, life: 1.8, print: true });
+    return;
+  }
+  const sp = new THREE.Sprite(fxMat(c.kind, c.kind === 'leaf' ? ['#8ab85a', '#c8a04a', '#6a9a4a'][Math.floor(rng() * 3)] : c.col, c.kind !== 'leaf'));
+  sp.position.set(p.x + (rng() - 0.5) * 0.5, 0.4 + rng() * 0.5, p.z + (rng() - 0.5) * 0.5); sp.layers.set(1);
+  scene.add(sp); trailFx.push({ o: sp, t0: now, life: c.dust ? 1.2 : 1.0, vy: c.kind === 'leaf' || c.kind === 'flake' ? -0.25 : 0.45, spin: (rng() - 0.5) * 3, s: c.dust ? 0.1 + rng() * 0.08 : 0.16 + rng() * 0.06 });
+}
+function trailFxTick(dt) {
+  if (trailFxAt === now) return; trailFxAt = now;
+  for (let i = trailFx.length - 1; i >= 0; i--) {
+    const f = trailFx[i], t = (now - f.t0) / f.life;
+    if (t >= 1) { f.o.removeFromParent(); if (f.print) f.o.geometry.dispose(); f.o.material.dispose(); trailFx.splice(i, 1); continue; }
+    if (f.print) { f.o.material.opacity = 0.6 * (1 - t); continue; }
+    f.o.position.y = Math.max(0.1, f.o.position.y + f.vy * dt); f.o.material.rotation += f.spin * dt;
+    f.o.material.opacity = Math.min(1, t * 8) * (1 - t); f.o.scale.setScalar(f.s * (1 - t * 0.4));
+  }
+}
 function auraKit(a, c) {
   const F = a.flair;
-  if (F.kit) { F.kit.removeFromParent(); F.kit.traverse((o) => { if (o.material) o.material.dispose(); if (o.geometry && o.geometry !== moteGeo) o.geometry.dispose(); }); F.kit = null; }
+  if (F.kit) { F.kit.removeFromParent(); F.kit.traverse((o) => { if (o.material) o.material.dispose(); if (o.geometry && o.geometry !== moteGeo && !o.isSprite) o.geometry.dispose(); }); F.kit = null; }
   if (!c) return;
   const r = c.r || 0, kit = new THREE.Group(), add = (m) => { m.layers.set(1); kit.add(m); return m; };
   const blend = { transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending };
@@ -11999,8 +12827,9 @@ function auraKit(a, c) {
   const shadow = { transparent: true, depthWrite: false, fog: false };
   const disc = add(new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: runeTex, color: c.dark ? '#14061f' : c.col, opacity: c.dark ? 0.6 : 0.3 + r * 0.03, side: THREE.DoubleSide, ...(c.dark ? shadow : blend) })));
   disc.rotation.x = -Math.PI / 2; disc.position.y = 0.07; disc.scale.setScalar(1.55 + r * 0.1); // v84: smaller, subtler auras
-  const motes = [];
-  for (let i = 0; i < 2 + r + (c.dark ? 2 : 0); i++) { const m = add(new THREE.Mesh(moteGeo, c.dark && i % 3 ? new THREE.MeshBasicMaterial({ color: i % 2 ? '#12051c' : '#2a0e40', opacity: 0.8, ...shadow }) : new THREE.MeshBasicMaterial({ color: c.dark ? '#b46aff' : i % 3 ? c.col : '#ffffff', opacity: 0.9, ...blend }))); m.userData.o = { ph: i / (4 + r * 3), sp: 0.35 + rng() * 0.25, rad: 0.8 + rng() * 0.5, s: 0.7 + rng() * 0.8 }; motes.push(m); }
+  const motes = [], sprites = c.kind ? auraKind(kit, add, c) : [];
+  if (c.kind) disc.material.opacity *= 0.5;
+  for (let i = 0; i < (c.kind ? 0 : 2 + r + (c.dark ? 2 : 0)); i++) { const m = add(new THREE.Mesh(moteGeo, c.dark && i % 3 ? new THREE.MeshBasicMaterial({ color: i % 2 ? '#12051c' : '#2a0e40', opacity: 0.8, ...shadow }) : new THREE.MeshBasicMaterial({ color: c.dark ? '#b46aff' : i % 3 ? c.col : '#ffffff', opacity: 0.9, ...blend }))); m.userData.o = { ph: i / (4 + r * 3), sp: 0.35 + rng() * 0.25, rad: 0.8 + rng() * 0.5, s: 0.7 + rng() * 0.8 }; motes.push(m); }
   let pillar = null;
   if (r >= 5) { pillar = add(new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.15, 3.4, 24, 1, true), new THREE.MeshBasicMaterial({ map: pillarTex, color: c.col, opacity: 0.18 + (r - 3) * 0.08, side: THREE.DoubleSide, ...blend }))); pillar.position.y = 1.7; }
   if (c.dark) {
@@ -12009,12 +12838,13 @@ function auraKit(a, c) {
     glow.rotation.x = -Math.PI / 2; glow.position.y = 0.08; glow.scale.setScalar(1.45); glow.userData.darkGlow = true;
     for (const m of motes) if (m.material.blending === THREE.NormalBlending) m.userData.o.s *= 1.8;
   }
-  a.root.add(kit); F.kit = kit; F.kitParts = { disc, motes, pillar, r, shimmer: !!c.shimmer, dark: !!c.dark, col: new THREE.Color(c.col) };
+  a.root.add(kit); F.kit = kit; F.kitParts = { disc, motes, pillar, r, shimmer: !!c.shimmer, dark: !!c.dark, col: new THREE.Color(c.col), kind: c.kind || null, sprites };
 }
 function auraKitTick(F) {
   const P = F.kitParts; if (!P) return;
   P.disc.rotation.z = now * (0.4 + P.r * 0.08);
-  P.disc.material.opacity = (0.26 + P.r * 0.03) * (0.85 + 0.15 * Math.sin(now * 3));
+  P.disc.material.opacity = (0.26 + P.r * 0.03) * (0.85 + 0.15 * Math.sin(now * 3)) * (P.kind ? 0.45 : 1);
+  if (P.kind) auraKindTick(P);
   if (P.shimmer) { _shim.setHSL((now * 0.15) % 1, 0.85, 0.62); P.disc.material.color.copy(_shim); if (P.pillar) P.pillar.material.color.copy(_shim); }
   for (const m of P.motes) {
     const o = m.userData.o, t = (now * o.sp + o.ph) % 1, ang = o.ph * 6.283 + now * (0.8 + o.sp);
@@ -12038,23 +12868,16 @@ function setFlair(a, { rank = 0, aura = null, trail = null, hat = null, helmet =
   F.ring.visible = show && !F.kit; F.ring2.visible = false; // v84: one quiet ring, no second pulse
   F.ring.material.color.set(col); F.ring2.material.color.set(col);
   F.rank = rank; F.col = col; F.rainbow = rank >= 5 && !aura;
-  F.trail = trail && COS.trail[trail] ? COS.trail[trail].col : null; F.trailShimmer = !!(trail && COS.trail[trail] && COS.trail[trail].shimmer); F.trailAt = 0; F.moteAt = 0;
-  if (F.hatKey !== `${hat}|${helmet}` && (a.headInfo || !hat)) {
-    if (F.hat) F.hat.removeFromParent();
-    F.hat = null; F.hatKey = `${hat}|${helmet}`;
-    if (hat && COS.hat[hat] && !helmet && a.headInfo) {
-      // hats are modelled on a head of radius 0.5 whose top is at y = 1.12; fit them to this hero's head
-      const box = a.headInfo.box, c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3());
-      const k = (sz.x * 0.5 * 1.03) / 0.5, top = c.y + sz.y * 0.37; // v95: sits down on the hair (the v93 head is narrower)
-      F.hat = makeHat(hat); F.hat.scale.setScalar(k); F.hat.position.set(c.x, top - 1.12 * k, c.z - sz.z * 0.04);
-      a.headInfo.bone.add(F.hat); addInk(F.hat);
-    }
-  }
+  F.trail = trail && COS.trail[trail] ? COS.trail[trail].col : null; F.trailC = trail && COS.trail[trail] && COS.trail[trail].kind ? COS.trail[trail] : null; F.trailShimmer = !!(trail && COS.trail[trail] && COS.trail[trail].shimmer); F.trailAt = 0; F.moteAt = 0;
+  const hatId = hat && COS.hat[hat] && !helmet ? hat : null;
+  F.hatId = hatId;
+  hatSync(a);
 }
 const _fx = new THREE.Vector3();
 function flairTick(a, dt, moving) {
   const F = a.flair; if (!F || !a.root.visible) return;
   if (F.kit) auraKitTick(F);
+  if (now > (F.syncAt || 0)) { F.syncAt = now + 0.6; hatSync(a); } // v99: keeps hair tucked (or the face hidden) if the hair or face is rebuilt
   if (F.ring.visible) {
     const k = 1 + Math.sin(now * 2.4) * 0.06;
     F.ring.scale.setScalar(0.95 * k); F.ring.material.opacity = 0.16 + 0.06 * F.rank / 5 + Math.sin(now * 3) * 0.04;
@@ -12066,7 +12889,9 @@ function flairTick(a, dt, moving) {
       burst(_fx, F.col, 1, 1.5, 0.9);
     }
   }
-  if (F.trail && moving && now > F.trailAt) { F.trailAt = now + 0.14; burst(_fx.copy(a.root.position).setY(0.3), F.trailShimmer ? `#${_shim.setHSL((now * 0.4) % 1, 0.85, 0.65).getHexString()}` : F.trail, 2, 1.6, 0.7); }
+  trailFxTick(dt);
+  if (F.trailC && moving && now > F.trailAt) { F.trailAt = now + (F.trailC.kind === 'print' ? 0.3 : F.trailC.dust ? 0.09 : 0.2); trailSpawn(a, F.trailC); }
+  else if (F.trail && !F.trailC && moving && now > F.trailAt) { F.trailAt = now + 0.14; burst(_fx.copy(a.root.position).setY(0.3), F.trailShimmer ? `#${_shim.setHSL((now * 0.4) % 1, 0.85, 0.65).getHexString()}` : F.trail, 2, 1.6, 0.7); }
 }
 function heroFlair() {
   if (!player) return;
@@ -12192,7 +13017,7 @@ function dollList() {
     if (sl === 'pet') return petCards(C);
     const rows = Object.entries(COS[sl]).sort((x, y) => (y[1].r || 0) - (x[1].r || 0)).map(([k, c]) => {
       const have = got[`${sl}:${k}`], on = C.eq[sl] === k, R = RARITY[c.r || 0];
-      return `<button class="cosrow ${R.id} ${have ? '' : 'locked'}" data-cos="${sl}:${k}" aria-pressed="${on}" ${have ? '' : 'disabled'}><span class="swatch" style="--sw:${c.col || c.body || '#e8a93a'}${c.trim ? `;--sw2:${c.trim}` : ''}"></span><b>${c.name}</b><i class="rar">${R.name}</i><small>${c.bonus ? `${sl === 'pet' && have ? `Lv ${petLv(k)} · ` : ''}${c.bonus}${sl === 'pet' && petLv(k) ? ` (×${(1 + 0.1 * petLv(k)).toFixed(1)})` : ''} · ` : ''}${have ? (on ? (sl === 'pet' ? 'With you' : 'Wearing') : (sl === 'pet' ? 'Tap to bring along' : 'Tap to wear')) : `Locked: ${cosLabel(c)}`}</small></button>`;
+      return `<button class="cosrow ${R.id} ${have ? '' : 'locked'}" data-cos="${sl}:${k}" aria-pressed="${on}" ${have ? '' : 'disabled'}><span class="swatch" style="--sw:${c.col || c.body || '#e8a93a'}${c.trim ? `;--sw2:${c.trim}` : ''}"></span><b>${c.name}</b><i class="rar">${R.name}</i><small>${c.full ? 'Helm: covers your face · ' : c.hood ? 'Hood: hides your hair · ' : ''}${c.bonus ? `${sl === 'pet' && have ? `Lv ${petLv(k)} · ` : ''}${c.bonus}${sl === 'pet' && petLv(k) ? ` (×${(1 + 0.1 * petLv(k)).toFixed(1)})` : ''} · ` : ''}${have ? (on ? (sl === 'pet' ? 'With you' : 'Wearing') : (sl === 'pet' ? 'Tap to bring along' : 'Tap to wear')) : `Locked: ${cosLabel(c)}`}</small></button>`;
     }).join('');
     return `<h4 class="sub">${COS_SLOTS[sl]}s <small>${Object.keys(COS[sl]).filter((k) => got[`${sl}:${k}`]).length} of ${Object.keys(COS[sl]).length} found</small></h4><div class="coslist">${C.eq[sl] ? `<button class="cosrow" data-cos="${sl}:">Take it off</button>` : ''}${rows}</div><p class="hint">${sl === 'pet' ? 'A pet follows you everywhere and gives one small bonus. Friends online can see it too. You find pets by playing: levelling up, beating bosses and Champions, and as rare drops.' : 'Looks never change your stats. You earn them only by playing: beating bosses, reaching new ranks and freeing towns.'}</p>`;
   }
@@ -12327,7 +13152,7 @@ function renderBag(el) {
       <div class="dfig"><div class="dprev" title="Drag to turn your hero"></div><b>${esc(heroName())}</b><span class="drank">${R.name} · Lv ${heroShown()}</span>${t && !t.id.startsWith('rank') ? `<em>${esc(t.name)}</em>` : ''}</div>
       <div class="dcol">${cslot('hat')}${cslot('outfit')}${cslot('cape')}${cslot('aura')}${cslot('pet')}</div></div>
       <div class="dstats"><div><img src="${ICONS[w.type]}" alt=""><span>Hit</span><b>${Math.round(w.dmg * dmgMult() * pathDmg())}</b></div><div><img src="${ICONS.shield}" alt=""><span>Defense</span><b>${totalDef()}</b></div><div><img src="${ICONS.heart}" alt=""><span>Health</span><b>${maxHp()}</b></div><div><img src="${ICONS.star}" alt=""><span>Renown</span><b>+${Math.round((renown() - 1) * 100)}%</b></div></div>
-      ${(() => { const oc = COS.outfit[C.eq.outfit || '']; return oc && oc.helm ? `<button id="helmtog" class="helmtog" aria-pressed="${!S.look.helmOff}">${S.look.helmOff ? 'Show helmet' : 'Hide helmet'}</button>` : ''; })()}
+      ${(() => { const oc = COS.outfit[C.eq.outfit || '']; return oc && oc.helmShow ? `<button id="helmtog" class="helmtog" aria-pressed="${!S.look.helmOff}">${S.look.helmOff ? 'Show helmet' : 'Hide helmet'}</button>` : ''; })()}
       ${outfitOn() ? '<p class="hint">Your outfit is a full look: armour and shield stats still count, they just stay hidden under it.</p>' : ''}`;
     // v79: the list for the slot you picked sits beside the hero (not hidden below), so pets and looks show at once
     // v90: the stats strip sits above the list on the right, so the whole loadout fits without scrolling
