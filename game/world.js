@@ -10,31 +10,31 @@ export const WORLD_R = 250; // v76: was 150; the outer ring holds the outskirt t
 // Little towns out in the woods that monsters have taken over. Free them to fly your flag there.
 // stars = how tough the monsters are (they range from a bit tougher than the camp to really nasty).
 export const TOWNS = [
-  { id: 'thornbury', name: 'Thornbury', x: 64, z: 62, r: 15, stars: 1 },
-  { id: 'mossbrook', name: 'Mossbrook', x: -66, z: 62, r: 15, stars: 2 },
-  { id: 'cinderholt', name: 'Cinderholt', x: -62, z: -70, r: 15, stars: 3 },
+  { id: 'thornbury', name: 'Thornbury', x: 64, z: 62, r: 23, stars: 1 },
+  { id: 'mossbrook', name: 'Mossbrook', x: -66, z: 62, r: 23, stars: 2 },
+  { id: 'cinderholt', name: 'Cinderholt', x: -62, z: -70, r: 23, stars: 3 },
   // v76 outskirts: four more towns out past the old forest edge
-  { id: 'fernhallow', name: 'Fernhallow', x: 168, z: 52, r: 15, stars: 2, outer: true },
-  { id: 'willowmere', name: 'Willowmere', x: 72, z: 160, r: 15, stars: 2, outer: true },
-  { id: 'brackenford', name: 'Brackenford', x: -166, z: 60, r: 15, stars: 3, outer: true },
-  { id: 'crowsnest', name: "Crow's Nest", x: -84, z: -160, r: 15, stars: 3, outer: true },
+  { id: 'fernhallow', name: 'Fernhallow', x: 168, z: 52, r: 23, stars: 2, outer: true },
+  { id: 'willowmere', name: 'Willowmere', x: 72, z: 160, r: 23, stars: 2, outer: true },
+  { id: 'brackenford', name: 'Brackenford', x: -166, z: 60, r: 23, stars: 3, outer: true },
+  { id: 'crowsnest', name: "Crow's Nest", x: -84, z: -160, r: 23, stars: 3, outer: true },
   // Chapter 2: Frostwhisker Peaks (the land sits at x = 1000). Each faces the road it's reached by.
-  { id: 'iciclehollow', name: 'Icicle Hollow', x: 1050, z: 46, r: 14, stars: 1, land: 'frost', home: [1000, 50] },
-  { id: 'pinecrest', name: 'Pinecrest', x: 950, z: 46, r: 14, stars: 2, land: 'frost', home: [1000, 50] },
-  { id: 'glaciergate', name: 'Glacier Gate', x: 1036, z: -14, r: 14, stars: 3, land: 'frost', home: [1000, 8] },
-  { id: 'frostmere', name: 'Frostmere', x: 916, z: -30, r: 14, stars: 2, land: 'frost', home: [1000, 8], outer: true },
-  { id: 'hailstone', name: 'Hailstone Hold', x: 1084, z: -30, r: 14, stars: 3, land: 'frost', home: [1000, 8], outer: true },
-  { id: 'bogbottom', name: 'Bogbottom', x: 1950, z: 44, r: 14, stars: 2, land: 'marsh', home: [2000, 50] },
-  { id: 'reedwhistle', name: 'Reedwhistle', x: 2052, z: 40, r: 14, stars: 3, land: 'marsh', home: [2000, 50] },
-  { id: 'mudwallow', name: 'Mudwallow', x: 1916, z: 10, r: 14, stars: 2, land: 'marsh', home: [2000, 10], outer: true },
-  { id: 'toadstool', name: 'Toadstool Hollow', x: 1946, z: -74, r: 14, stars: 3, land: 'marsh', home: [2000, 10], outer: true },
-  { id: 'dunecrest', name: 'Dunecrest', x: 2954, z: 30, r: 14, stars: 2, land: 'sands', home: [3000, 30] },
-  { id: 'copperspring', name: 'Copperspring', x: 3046, z: 32, r: 14, stars: 3, land: 'sands', home: [3000, 30] },
-  { id: 'rustwater', name: 'Rustwater', x: 2916, z: -4, r: 14, stars: 2, land: 'sands', home: [3000, 30], outer: true },
-  { id: 'gearhaven', name: 'Gearhaven', x: 3086, z: -6, r: 14, stars: 3, land: 'sands', home: [3000, 30], outer: true },
+  { id: 'iciclehollow', name: 'Icicle Hollow', x: 1050, z: 46, r: 20, stars: 1, land: 'frost', home: [1000, 50] },
+  { id: 'pinecrest', name: 'Pinecrest', x: 950, z: 46, r: 20, stars: 2, land: 'frost', home: [1000, 50] },
+  { id: 'glaciergate', name: 'Glacier Gate', x: 1036, z: -14, r: 20, stars: 3, land: 'frost', home: [1000, 8] },
+  { id: 'frostmere', name: 'Frostmere', x: 916, z: -30, r: 20, stars: 2, land: 'frost', home: [1000, 8], outer: true },
+  { id: 'hailstone', name: 'Hailstone Hold', x: 1084, z: -30, r: 20, stars: 3, land: 'frost', home: [1000, 8], outer: true },
+  { id: 'bogbottom', name: 'Bogbottom', x: 1950, z: 44, r: 20, stars: 2, land: 'marsh', home: [2000, 50] },
+  { id: 'reedwhistle', name: 'Reedwhistle', x: 2052, z: 40, r: 20, stars: 3, land: 'marsh', home: [2000, 50] },
+  { id: 'mudwallow', name: 'Mudwallow', x: 1916, z: 10, r: 20, stars: 2, land: 'marsh', home: [2000, 10], outer: true },
+  { id: 'toadstool', name: 'Toadstool Hollow', x: 1946, z: -74, r: 20, stars: 3, land: 'marsh', home: [2000, 10], outer: true },
+  { id: 'dunecrest', name: 'Dunecrest', x: 2954, z: 30, r: 20, stars: 2, land: 'sands', home: [3000, 30] },
+  { id: 'copperspring', name: 'Copperspring', x: 3046, z: 32, r: 20, stars: 3, land: 'sands', home: [3000, 30] },
+  { id: 'rustwater', name: 'Rustwater', x: 2916, z: -4, r: 20, stars: 2, land: 'sands', home: [3000, 30], outer: true },
+  { id: 'gearhaven', name: 'Gearhaven', x: 3086, z: -6, r: 20, stars: 3, land: 'sands', home: [3000, 30], outer: true },
   // v101 Chapter 5: the Castle in the Clouds (x = 5000). Each town has its own floating island.
-  { id: 'featherfall', name: 'Featherfall', x: 4924, z: 34, r: 14, stars: 2, land: 'clouds', home: [5000, 28] },
-  { id: 'chainlink', name: 'Chainlink Rest', x: 5076, z: 34, r: 14, stars: 3, land: 'clouds', home: [5000, 28] },
+  { id: 'featherfall', name: 'Featherfall', x: 4914, z: 34, r: 20, stars: 2, land: 'clouds', home: [5000, 28] },
+  { id: 'chainlink', name: 'Chainlink Rest', x: 5086, z: 34, r: 20, stars: 3, land: 'clouds', home: [5000, 28] },
 ];
 // which way a town's open side faces: towards its land's main village
 export const townFacing = (T) => Math.atan2((T.home ? T.home[1] : 0) - T.z, (T.home ? T.home[0] : 0) - T.x);
@@ -436,7 +436,7 @@ export function buildWorld(library) {
   const Ci = TOWNS.find((T) => T.id === 'cinderholt');
   const ash = new THREE.Mesh(new THREE.CircleGeometry(Ci.r + 2, 40)); ash.rotation.x = -Math.PI / 2; ash.position.set(Ci.x, 0.025, Ci.z);
   registerMesh(ash, toon('#9a6a58', { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })); ash.receiveShadow = true; scene.add(ash);
-  for (const [dx, dz, r] of [[-15, 6, 2.4], [8, -16, 2], [15, 10, 2.2]]) lavaPool(Ci.x + dx, Ci.z + dz, r);
+  for (const [dx, dz, r] of [[-27, 9, 2.4], [12, -26, 2], [26, 14, 2.2]]) lavaPool(Ci.x + dx, Ci.z + dz, r); // v102: outside the bigger town
 
   // forest belt around the valley, with gaps where the roads leave
   const kinds = { trees_A_large: [], trees_B_large: [], trees_A_medium: [], trees_B_medium: [] };
@@ -698,31 +698,116 @@ function buildCampfire(x, z) {
 
 // A town: a sandy square, a ring of houses facing it, a big flag in the middle and fences round the edge.
 // While monsters hold it there are tents, junk and a red flag. Freeing it swaps in the blue flag.
+// v102 (Callum: "towns should feel more like towns, have better art, be bigger"): every capturable town is a proper
+// little town now. A cobbled main street runs in from the side facing its village, crossed by a side street; a round
+// square sits in the middle with a fountain (the town's flag flies from it), market stalls and benches; houses, shops
+// and a tavern line the streets; lamp posts, flower beds, hedges and little fenced gardens fill the corners.
+const TOWN_KIT = {};
+function townKit() {
+  if (TOWN_KIT.ready) return TOWN_KIT;
+  const K = TOWN_KIT; K.ready = true;
+  K.cobble = paintGround(toon('#dcc8a2', { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), { k: 0.8, cobble: [0, 0, 1e6] });
+  K.verge = toon('#b8a07c', { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  K.stone = toon('#c8c2cc'); K.stoneDk = toon('#a49eac'); K.water = toon('#7fd0ec'); K.wood = toon('#8a5a32'); K.woodDk = toon('#5a3a20'); K.iron = toon('#3a3440');
+  K.soil = toon('#6a4a32'); K.hedge = toon('#4f9a4a');
+  K.glow = new THREE.MeshBasicMaterial({ color: '#ffd88a', transparent: true, opacity: 0.95, fog: false });
+  K.halo = new THREE.MeshBasicMaterial({ color: '#ffc860', transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+  K.cloth = ['#e8564a', '#4a8ad8', '#f0b83a', '#8a5ad8', '#4cb86a'].map((c) => toon(c)); K.cream = toon('#fff1d6');
+  K.goods = ['#ff7a4a', '#ffd23f', '#9ad84a', '#c84a6a', '#f0a040'].map((c) => toon(c));
+  K.petals = ['#ff8ab8', '#ffd84a', '#b88aff', '#ff6a5a', '#ffffff'].map((c) => toon(c));
+  K.box = new THREE.BoxGeometry(1, 1, 1); K.cyl = new THREE.CylinderGeometry(1, 1, 1, 10); K.ball = new THREE.SphereGeometry(1, 10, 8);
+  return K;
+}
+const kMesh = (geo, mat, x, y, z, sx, sy, sz, ry = 0, parent = scene, cast = true) => { const m = new THREE.Mesh(geo); if (mat.isMaterial) { m.material = mat; m.layers.set(1); } else registerMesh(m, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.rotation.y = ry; m.castShadow = cast; m.receiveShadow = true; parent.add(m); return m; };
+// a lamp post: dark iron post, a little arm and a glowing lantern with a soft halo
+function lampPost(x, z) {
+  const K = townKit();
+  kMesh(K.cyl, K.iron, x, 1.7, z, 0.11, 3.4, 0.11);
+  kMesh(K.box, K.iron, x, 3.35, z, 0.9, 0.08, 0.08);
+  const lan = kMesh(K.box, K.glow, x + 0.42, 3.0, z, 0.36, 0.48, 0.36, 0, scene, false);
+  kMesh(K.cyl, K.iron, x + 0.42, 3.28, z, 0.24, 0.08, 0.24);
+  const h = new THREE.Mesh(K.ball, K.halo); h.position.copy(lan.position); h.scale.setScalar(0.9); h.layers.set(1); scene.add(h);
+  colliders.push({ x, z, r: 0.25 });
+}
+// a market stall: four posts, a counter piled with goods and a striped canopy
+function marketStall(x, z, ry, ci) {
+  const K = townKit(), g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; scene.add(g);
+  for (const [sx, sz] of [[-1.5, -0.9], [1.5, -0.9], [-1.5, 0.9], [1.5, 0.9]]) kMesh(K.box, K.wood, sx, 1.25, sz, 0.16, 2.5, 0.16, 0, g);
+  kMesh(K.box, K.wood, 0, 0.55, 0.55, 3.2, 1.1, 0.9, 0, g);
+  kMesh(K.box, K.woodDk, 0, 1.12, 0.55, 3.3, 0.08, 1, 0, g);
+  for (let i = 0; i < 5; i++) { const c = new THREE.Mesh(K.box); registerMesh(c, i % 2 ? K.cream : K.cloth[ci % K.cloth.length]); c.position.set(-1.36 + i * 0.68, 2.62, 0); c.scale.set(0.68, 0.14, 2.5); c.rotation.x = 0.22; c.castShadow = true; g.add(c); }
+  for (let i = 0; i < 6; i++) kMesh(K.ball, K.goods[(ci + i) % K.goods.length], -1.1 + (i % 3) * 1.1 + (i > 2 ? 0.4 : 0), 1.32, 0.35 + (i > 2 ? 0.35 : 0), 0.24, 0.22, 0.24, 0, g);
+  colliders.push({ x, z, r: 1.7 });
+}
+// a park bench
+function bench(x, z, ry) {
+  const K = townKit(), g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; scene.add(g);
+  kMesh(K.box, K.wood, 0, 0.5, 0, 2, 0.12, 0.55, 0, g); kMesh(K.box, K.wood, 0, 0.9, -0.26, 2, 0.5, 0.1, 0, g);
+  for (const sx of [-0.85, 0.85]) kMesh(K.box, K.iron, sx, 0.25, 0, 0.1, 0.5, 0.5, 0, g);
+  colliders.push({ x, z, r: 0.8 });
+}
+// a raised flower bed with a stone kerb, soil and little flowers
+function flowerBed(x, z, ry, w = 3) {
+  const K = townKit(), g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; scene.add(g);
+  kMesh(K.box, K.stoneDk, 0, 0.22, 0, w, 0.44, 1.3, 0, g); kMesh(K.box, K.soil, 0, 0.46, 0, w - 0.25, 0.06, 1.05, 0, g, false);
+  for (let i = 0; i < Math.round(w * 2.2); i++) { const fx = -w / 2 + 0.3 + rng() * (w - 0.6), fz = -0.35 + rng() * 0.7; kMesh(K.cyl, K.hedge, fx, 0.62, fz, 0.03, 0.3, 0.03, 0, g, false); kMesh(K.ball, K.petals[Math.floor(rng() * K.petals.length)], fx, 0.8, fz, 0.13, 0.1, 0.13, 0, g, false); }
+  colliders.push({ x, z, r: w * 0.4 });
+}
+// the fountain in the square: a stone basin, water and a little spout (the town flag stands in it)
+function fountain(x, z) {
+  const K = townKit();
+  kMesh(K.cyl, K.stone, x, 0.4, z, 2.6, 0.8, 2.6); kMesh(K.cyl, K.water, x, 0.78, z, 2.25, 0.05, 2.25, 0, scene, false);
+  kMesh(K.cyl, K.stoneDk, x, 1.1, z, 0.5, 1.4, 0.5); kMesh(K.cyl, K.stone, x, 1.85, z, 1.1, 0.2, 1.1);
+  colliders.push({ x, z, r: 2.7 });
+}
+function townStreet(x1, z1, x2, z2, w) {
+  const K = townKit(), dx = x2 - x1, dz = z2 - z1, len = Math.hypot(dx, dz);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, len)); m.rotation.set(-Math.PI / 2, 0, Math.atan2(dx, dz)); m.position.set((x1 + x2) / 2, 0.034, (z1 + z2) / 2); registerMesh(m, K.cobble); m.receiveShadow = true; scene.add(m);
+  const v = new THREE.Mesh(new THREE.PlaneGeometry(w + 0.8, len)); v.rotation.copy(m.rotation); v.position.set(m.position.x, 0.03, m.position.z); registerMesh(v, K.verge); v.receiveShadow = true; scene.add(v);
+}
+const TOWN_HOUSES = ['building_home_A_red', 'building_home_B_yellow', 'building_home_A_blue', 'building_home_B_blue'];
 function buildTown(T) {
-  const sq = new THREE.Mesh(new THREE.CircleGeometry(8.5, 40));
-  sq.rotation.x = -Math.PI / 2; sq.position.set(T.x, 0.035, T.z); sq.receiveShadow = true;
-  registerMesh(sq, toon('#e9c98f', { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
-  scene.add(sq);
-  const houses = ['building_home_A_red', 'building_home_B_yellow', 'building_home_A_blue', 'building_market_yellow', 'building_home_B_blue'];
-  const n = houses.length, spin = T.x * 0.37;
-  for (let i = 0; i < n; i++) {
-    const a = spin + (i / n) * Math.PI * 2;
-    // leave the side facing the village open as the way in
-    const toVillage = townFacing(T); let gap = a - toVillage; gap = Math.atan2(Math.sin(gap), Math.cos(gap));
-    if (Math.abs(gap) < 0.5) continue;
-    const x = T.x + Math.cos(a) * 13.5, z = T.z + Math.sin(a) * 13.5; // v100: houses stand further apart (was 11.5)
-    place(houses[(i + T.stars) % houses.length], x, z, S_BUILD, Math.atan2(T.x - x, T.z - z));
-  }
-  T.flagRed = place('flag_red', T.x, T.z, S_PROP * 2.4, 0, { shrink: 0.25 });
+  const K = townKit(), R = T.r, f = townFacing(T), cf = Math.cos(f), sf = Math.sin(f);
+  const at = (a, r) => [T.x + Math.cos(a) * r, T.z + Math.sin(a) * r];
+  // the square and the streets
+  const sq = new THREE.Mesh(new THREE.CircleGeometry(9.5, 48)); sq.rotation.x = -Math.PI / 2; sq.position.set(T.x, 0.036, T.z); registerMesh(sq, K.cobble); sq.receiveShadow = true; scene.add(sq);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(9.3, 10.1, 48)); ring.rotation.x = -Math.PI / 2; ring.position.set(T.x, 0.038, T.z); registerMesh(ring, toon('#b8a688', { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })); scene.add(ring);
+  townStreet(...at(f, 9), ...at(f, R + 3), 4.2);
+  townStreet(...at(f + Math.PI, 9), ...at(f + Math.PI, R - 4), 3.4);
+  townStreet(...at(f + Math.PI / 2, 9), ...at(f + Math.PI / 2, R - 3), 3.4);
+  townStreet(...at(f - Math.PI / 2, 9), ...at(f - Math.PI / 2, R - 3), 3.4);
+  fountain(T.x, T.z);
+  T.flagRed = place('flag_red', T.x, T.z, S_PROP * 2.4, 0, { collide: false });
   T.flagBlue = place('flag_blue', T.x, T.z, S_PROP * 2.4, 0, { collide: false });
   T.flagBlue.visible = false;
+  // buildings in the four corners between the streets, facing the square; bigger towns have more shops
+  const shops = T.stars >= 3 ? ['building_tavern_blue', 'building_market_yellow', 'building_blacksmith_red', 'building_church_yellow'] : T.stars === 2 ? ['building_tavern_blue', 'building_market_yellow', 'building_blacksmith_red'] : ['building_market_yellow', 'building_tavern_blue'];
+  let hi = Math.floor(Math.abs(T.x * 7 + T.z * 3)) % TOWN_HOUSES.length, si = 0;
+  for (let q = 0; q < 4; q++) for (const off of [-0.36, 0.36]) {
+    const a = f + Math.PI / 4 + (q * Math.PI) / 2 + off, rr = R - 4.5, [x, z] = at(a, rr);
+    const shop = (q + (off > 0 ? 1 : 0)) % 2 === 0 && si < shops.length, name = shop ? shops[si++] : TOWN_HOUSES[hi++ % TOWN_HOUSES.length];
+    place(name, x, z, name === 'building_church_yellow' ? S_BUILD * 1.1 : S_BUILD, Math.atan2(T.x - x, T.z - z));
+  }
+  // corner details between the houses: a little fenced garden or a hedge with a flower bed
+  for (let q = 0; q < 4; q++) {
+    const a = f + Math.PI / 4 + (q * Math.PI) / 2, [x, z] = at(a, R - 3.2);
+    if (q % 2) { for (const s2 of [-1, 1]) place('fence_wood_straight', x + Math.cos(a + Math.PI / 2) * s2 * 1.6, z + Math.sin(a + Math.PI / 2) * s2 * 1.6, S_PROP * 0.9, -a, { shrink: 0.4 }); }
+    else { if (!K.bush) K.bush = natural('Bush_Common_Flowers', { h: 1.5, pal: PAL.bush }); const g = K.bush.clone(true); for (const s2 of [-1.3, 0, 1.3]) { const b = g.clone(true); b.position.set(x + Math.cos(a + Math.PI / 2) * s2, 0, z + Math.sin(a + Math.PI / 2) * s2); b.rotation.y = rng() * 6; b.scale.setScalar(1.6 + rng() * 0.3); scene.add(b); } colliders.push({ x, z, r: 1.8 }); }
+    const [bx, bz] = at(a, R - 6.8); flowerBed(bx, bz, -a + Math.PI / 2, 2.6);
+  }
+  // market stalls round the square on the three sides away from the main street, and benches by the fountain
+  [0.75, 1, 1.25].forEach((k, i) => { const a = f + Math.PI * k + (i - 1) * 0.0, [x, z] = at(a + (i === 1 ? 0.55 : 0), 7.4); marketStall(x, z, Math.atan2(T.x - x, T.z - z), i + T.stars); });
+  for (const da of [-0.7, 0.7]) { const [x, z] = at(f + da, 5.2); bench(x, z, Math.atan2(T.x - x, T.z - z)); }
+  // lamp posts along the main street and round the square
+  for (let d = 12; d < R + 2; d += 6) for (const sd of [-1, 1]) lampPost(T.x + cf * d - sf * sd * 3.1, T.z + sf * d + cf * sd * 3.1);
+  for (const da of [Math.PI / 2 + 0.3, -Math.PI / 2 - 0.3, Math.PI - 0.3]) { const [x, z] = at(f + da, 10.6); lampPost(x, z); }
   // the monsters' mess: tents, crates, barrels and bones
   T.junk = [];
   const junk = [['tent', 5.5, 0.8, S_PROP + 1], ['tent', -5, 2.2, S_PROP + 1], ['crate_A_big', 3, 4.5, S_PROP], ['barrel', -3.2, -4.6, S_PROP], ['barrel', -2.2, -5.4, S_PROP], ['crate_B_small', 4.4, -3.8, S_PROP], ['resource_stone', 1.6, 5.6, S_PROP]];
-  for (const [nm, dx0, dz0, sc] of junk) { const dx = dx0 * 1.25, dz = dz0 * 1.25; const o = nm === 'tent' ? tentAt(T.x + dx, T.z + dz, rng() * 6, '#7a3a8a') : place(nm, T.x + dx, T.z + dz, sc, rng() * 6, { shrink: 0.6 }); if (o) T.junk.push(o); }
+  for (const [nm, dx0, dz0, sc] of junk) { const dx = dx0 * 1.4, dz = dz0 * 1.4; const o = nm === 'tent' ? tentAt(T.x + dx, T.z + dz, rng() * 6, '#7a3a8a') : place(nm, T.x + dx, T.z + dz, sc, rng() * 6, { shrink: 0.6 }); if (o) T.junk.push(o); }
   // a few homely things that appear once the town is free
   T.homely = [];
-  const homely = [['bucket_water', 2.2, -2.4], ['sack', -4.6, 3.4], ['sack', -4, 4.2], ['wheelbarrow', 5.2, 3.6], ['resource_lumber', -6.2, -2]];
+  const homely = [['barrel', 8.6, -2.4], ['sack', -8.6, 3.4], ['sack', -8.2, 4.4], ['wheelbarrow', 7.6, 5.6], ['resource_lumber', -7.8, -4], ['crate_A_big', 2, 8.6]];
   for (const [nm, dx, dz] of homely) { const o = place(nm, T.x + dx, T.z + dz, S_PROP, rng() * 6, { collide: false }); if (o) { o.visible = false; T.homely.push(o); } }
 }
 
