@@ -1,7 +1,7 @@
 // Rooms you can walk into. Each one is built far away from the valley (x ≈ 300+) and the
 // player is moved there through a short fade when they step on a doorway.
-import { THREE, scene, stylize, registerMesh, toon } from './engine.js';
-import { colliders, floorH } from './world.js';
+import { THREE, scene, stylize, registerMesh, toon } from './engine.js?v=1ed9d04299d1b80e34125557cae786f9a4cc866d';
+import { colliders, floorH } from './world.js?v=1ed9d04299d1b80e34125557cae786f9a4cc866d';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 let lib = {};

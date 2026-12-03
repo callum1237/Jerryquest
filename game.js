@@ -1,17 +1,17 @@
 // JerryQuest: playable single-player slice. One hero shaped by gear and stat points, skills that level by use, gathering, combat and quests.
 import { THREE, scene, camera, renderer, sun, sky, PRESETS, env, applyPreset, blendPresets, styled, setStyled, stylize, toon, registerMesh,
-  loadModel, burst, updateParticles, render, rng, setQuality } from './engine.js';
+  loadModel, burst, updateParticles, render, rng, setQuality } from './engine.js?v=1ed9d04299d1b80e34125557cae786f9a4cc866d';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import * as ENG from './engine.js';
+import * as ENG from './engine.js?v=1ed9d04299d1b80e34125557cae786f9a4cc866d';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { terrainH, buildWorld, buildFlowers, buildMeadow, place, tentAt, S_PROP, S_BUILD, colliders, clouds, dynamic, LAKE, CAMP, MINE, S_NATURE, blocked, isFree, ZONES, WORLD_R, VS, TOWNS, ROADS, townFacing, VALLEY_ARENAS } from './world.js';
-import { LANDS, landPt, VALLEY_DOCK, buildLands, buildWilds, makeSnow, makeEmbers, MAGMA_FX, landRoads, coastOf, SANDS_FX, palmNode, roundNode, cloudWalk } from './lands.js';
-import { ICONS } from './icons.js';
-import { HUMAN_ALIAS, HUMAN_LOOPS, makeHumanHair } from './human.js';
-import { EMOTE_MOVES, EMOTE_STOCK, buildEmoteClips } from './emotes.js';
-import { buildInteriors, INTERIORS, lavaPools, CAVE } from './interiors.js';
-import { unlockAudio, playMusic, sfx, setVolumes, fxMute } from './audio.js';
-import { net, resume, signIn, signOut, loadCloud, cloudSave, flushSave, refreshBoard, setTown, connect, updateProfile, sendPos, sendChat, cleanChat, sendNet, isAdmin, adminSend, adminInbox, adminFindPlayer, lastPlayed } from './online.js';
+import { terrainH, buildWorld, buildFlowers, buildMeadow, place, tentAt, S_PROP, S_BUILD, colliders, clouds, dynamic, LAKE, CAMP, MINE, S_NATURE, blocked, isFree, ZONES, WORLD_R, VS, TOWNS, ROADS, townFacing, VALLEY_ARENAS } from './world.js?v=1ed9d04299d1b80e34125557cae786f9a4cc866d';
+import { LANDS, landPt, VALLEY_DOCK, buildLands, buildWilds, makeSnow, makeEmbers, MAGMA_FX, landRoads, coastOf, SANDS_FX, palmNode, roundNode, cloudWalk } from './lands.js?v=1ed9d04299d1b80e34125557cae786f9a4cc866d';
+import { ICONS } from './icons.js?v=1ed9d04299d1b80e34125557cae786f9a4cc866d';
+import { HUMAN_ALIAS, HUMAN_LOOPS, makeHumanHair } from './human.js?v=1ed9d04299d1b80e34125557cae786f9a4cc866d';
+import { EMOTE_MOVES, EMOTE_STOCK, buildEmoteClips } from './emotes.js?v=1ed9d04299d1b80e34125557cae786f9a4cc866d';
+import { buildInteriors, INTERIORS, lavaPools, CAVE } from './interiors.js?v=1ed9d04299d1b80e34125557cae786f9a4cc866d';
+import { unlockAudio, playMusic, sfx, setVolumes, fxMute } from './audio.js?v=1ed9d04299d1b80e34125557cae786f9a4cc866d';
+import { net, resume, signIn, signOut, loadCloud, cloudSave, flushSave, refreshBoard, setTown, connect, updateProfile, sendPos, sendChat, cleanChat, sendNet, isAdmin, adminSend, adminInbox, adminFindPlayer, lastPlayed } from './online.js?v=1ed9d04299d1b80e34125557cae786f9a4cc866d';
 
 const $ = (id) => document.getElementById(id);
 let resizeCount = 0; addEventListener('resize', () => { resizeCount++; });

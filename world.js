@@ -1,5 +1,5 @@
 // Static world: ground, lake, paths, village buildings, forest, mountains, clouds, campfire.
-import { THREE, scene, gradient, stylize, registerMesh, toon, rng, foliageMat, puffNormals } from './engine.js';
+import { THREE, scene, gradient, stylize, registerMesh, toon, rng, foliageMat, puffNormals } from './engine.js?v=1ed9d04299d1b80e34125557cae786f9a4cc866d';
 
 export const S_BUILD = 6.6, S_NATURE = 4.5, S_PROP = 2.6; // v84: houses a bit bigger to suit the taller heroes
 export const LAKE = { x: 39, z: -9, r: 16 }; // v88: bigger lake (was r 12 at 37,-7)

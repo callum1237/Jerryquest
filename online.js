@@ -1,7 +1,7 @@
 // JerryQuest online: accounts, cloud saves, seeing friends, shared towns and the global rich list.
 // Everything here quietly does nothing when config.js has no Supabase keys (or the page can't reach them),
 // so the game always works offline too.
-import { ONLINE } from './config.js';
+import { ONLINE } from './config.js?v=1ed9d04299d1b80e34125557cae786f9a4cc866d';
 
 export const net = {
   enabled: !!(ONLINE.url && ONLINE.key),
