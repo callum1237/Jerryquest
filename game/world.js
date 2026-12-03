@@ -170,7 +170,9 @@ export function natural(name, { pal = PAL.valley, h = 0, w = 0, fit = null, sway
       if (puff && !flower) puffNormals(geo); else if (!geo.attributes.normal) geo.computeVertexNormals();
       geo.computeBoundingBox();
       m.geometry = geo;
-      registerMesh(m, foliageMat(std.map, { lo: pal[0], hi: pal[1], y0: geo.boundingBox.min.y, y1: geo.boundingBox.max.y, sway, cut: ud.cut ? 0.5 : 0, paint: paint && !flower, mul, puff: puff && !flower }));
+      // v99: tree and bush canopies breathe in the breeze too (a slow, small sway, sized to the canopy)
+      const sw = sway || (small ? 0 : +((geo.boundingBox.max.y - geo.boundingBox.min.y) * 0.025).toFixed(3));
+      registerMesh(m, foliageMat(std.map, { lo: pal[0], hi: pal[1], y0: geo.boundingBox.min.y, y1: geo.boundingBox.max.y, sway: sw, cut: ud.cut ? 0.5 : 0, paint: paint && !flower, mul, puff: puff && !flower }));
       // small plants go on layer 3: drawn in colour only (no ink, no shadow) to keep things quick
       m.layers.set(small ? 3 : 2); m.castShadow = cast && !small; m.receiveShadow = true;
     } else {
