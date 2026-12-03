@@ -694,11 +694,11 @@ Object.assign(QUESTS, {
     ready: `So it is Pompington. He kept the Dark King's invitation with the gold seal, and he wants to use it to get you through the Keep's gate. "Nobody will cheer," he wrote. "I know. I want to help anyway." ...I think I like him.`, done: `Pompington is hiding in a crate at Windmere Dock, holding his invitation very carefully.`,
     need: { clues: 3 }, clueName: "Pompington's notes found",
     spots: [
-      { x: 4926, z: 32, in: 'clouds', title: 'A note in a teacup', text: '"To the Hero. It is me. Percival. Please do not hit me. I came to say sorry, and I brought something useful. Follow the notes. P."' },
-      { x: 5074, z: 32, in: 'clouds', title: 'A note under a stone', text: '"I still have HIS invitation, with the gold seal. The Keep\'s gate opens for that seal. I could open it for you. If you want. P." Then the harpies swoop down!', ambush: ['storm_harpy', 3] },
+      { x: 4958, z: 32, in: 'clouds', title: 'A note in a teacup', text: '"To the Hero. It is me. Percival. Please do not hit me. I came to say sorry, and I brought something useful. Follow the notes. P."' },
+      { x: 5042, z: 32, in: 'clouds', title: 'A note under a stone', text: '"I still have HIS invitation, with the gold seal. The Keep\'s gate opens for that seal. I could open it for you. If you want. P." Then the harpies swoop down!', ambush: ['storm_harpy', 3] },
       { x: 5008, z: -40, in: 'clouds', title: 'A note on the plaza', text: '"Nobody will cheer for me. I know that now. I want to help anyway. That is allowed, I think? Your friend (I hope), Percival."', ambush: ['living_armour', 2] },
     ],
-    reward: { coins: 9500, xp: { hero: 85000 } }, desc: "Follow Pompington's notes (glowing spots on the town islands and the Sky Plaza), then return to Skykeeper Wren.",
+    reward: { coins: 9500, xp: { hero: 85000 } }, desc: "Follow Pompington's notes (glowing spots on the bridges to the towns and on the Sky Plaza), then return to Skykeeper Wren.",
   },
   st_sky_garden: {
     story: true, chapter: 'Chapter 5', name: 'The Gardener', giver: 'skykeeper', after: ['st_sky_pomp'], land: 'clouds',
