@@ -12922,7 +12922,11 @@ function hatSync(a) {
   if (!F.hat || !kind) { for (const h of hairs) { h.visible = true; hairPlace(h); } return; }
   const P = hatPlace(a);
   let k = P.k;
-  const place = () => { F.hat.scale.copy(F.hat.userData.s0 || _hv.set(1, 1, 1)).multiplyScalar(k); F.hat.position.set(P.c.x, P.top - 1.12 * k, P.c.z - P.sz.z * 0.04); };
+  // v99: the sculpted heads are smaller than the old chibi head these were fitted on: full helms shrink to fit them
+  // and sit round the face itself, so they read as a helmet, not a giant ball
+  const T = window.__faceTune || {}, fullFit = kind === 'full' && a.sculpt;
+  if (fullFit) k = P.k * (T.HK ?? 0.66);
+  const place = () => { F.hat.scale.copy(F.hat.userData.s0 || _hv.set(1, 1, 1)).multiplyScalar(k); if (fullFit) F.hat.position.set(HC.x + FACE_POS.x, HC.y + FACE_POS.y + (T.HY ?? 0.04) - 0.72 * k, HC.z + FACE_POS.z - (T.HZ ?? 0.02)); else F.hat.position.set(P.c.x, P.top - 1.12 * k, P.c.z - P.sz.z * 0.04); };
   if (kind === 'cap') {
     // a hat a little wider for big hair (up to 8%), measured round the hair where the crown sits
     let w = 0; const brim0 = P.top - 1.12 * P.k + 1.0 * P.k;
