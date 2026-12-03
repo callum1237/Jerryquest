@@ -4033,7 +4033,7 @@ function faceLib() {
   const P = {};
   G.face.scene.traverse((o) => { if (o.isMesh) P[o.name] = o; });
   FACE = { P, sex: {}, skinMats: new Map(), eyeMats: new Map(), hairMats: new Map() };
-  { const T1 = window.__faceTune || {}; FACE_S = T1.S ?? 0.93; FACE_POS.y = T1.PY ?? -0.11; }
+  { const T1 = window.__faceTune || {}; FACE_S = T1.S ?? 0.88; FACE_POS.y = T1.PY ?? -0.11; FACE_K.set(T1.KX ?? 0.93, T1.KY ?? 0.92, T1.KZ ?? 0.88); }
   // v99: a calmer, simpler skin: the sculpt's painted detail (stubble, creases, deep shadows) is toned right down
   for (const s of ['M', 'F']) {
     const m = P['head_' + s] && P['head_' + s].material; if (!m || !m.map || m.userData.calm) continue;
@@ -4060,7 +4060,7 @@ function faceLib() {
   const v = new THREE.Vector3();
   // storybook proportions for every part (heads, brows, eyes, hair, beard): a rounder, roomier cranium and a
   // shorter jaw than the life-like sculpt
-  const T0 = window.__faceTune || {}, JAW = T0.JAW ?? 0.86, CR = T0.CR ?? 0.07, Y0 = -0.12;
+  const T0 = window.__faceTune || {}, JAW = T0.JAW ?? 0.86, CR = T0.CR ?? -0.03, Y0 = -0.12;
   const story = (geo) => {
     const p = geo.attributes.position;
     for (let i = 0; i < p.count; i++) {
@@ -4106,12 +4106,12 @@ function faceLib() {
     for (let i = 0; i < ep.count; i++) { v.fromBufferAttribute(ep, i); bx[v.x < 0 ? 0 : 1].expandByPoint(v); }
     const ctr = bx.map((b) => b.getCenter(new THREE.Vector3())), r = bx[0].getSize(new THREE.Vector3()).y * 0.5;
     // bigger storybook eyes: swell each socket (and the brow above it) around the eyeball
-    const T = window.__faceTune || {}, R = r * (T.R || 3), A = T.A ?? 0.7;
+    const T = window.__faceTune || {}, R = r * (T.R || 3), A = T.A ?? 0.5;
     const swell = (geo) => {
       const p = geo.attributes.position;
       for (let i = 0; i < p.count; i++) {
         v.fromBufferAttribute(p, i);
-        for (const c of ctr) { const d = v.distanceTo(c); if (d < R) { const w = A * Math.pow(1 - d / R, 1.4); v.sub(c); v.x *= 1 + w; v.y *= 1 + w * (v.y > 0 ? (T.YU ?? 3.5) : (T.Y ?? 1.9)); v.z *= 1 + w * 0.8; v.add(c); } }
+        for (const c of ctr) { const d = v.distanceTo(c); if (d < R) { const w = A * Math.pow(1 - d / R, 1.4); v.sub(c); v.x *= 1 + w; v.y *= 1 + w * (v.y > 0 ? (T.YU ?? 2.6) : (T.Y ?? 1.4)); v.z *= 1 + w * 0.8; v.add(c); } }
         p.setXYZ(i, v.x, v.y, v.z);
       }
       geo.computeBoundingSphere();
@@ -4164,6 +4164,22 @@ function faceEyeMats(col) {
   FACE.eyeMats.set(col, m); return m;
 }
 const lidGeo = new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI * 0.5);
+const lashGeos = new Map();
+function lashGeo(e, fem, side) {
+  const T = window.__faceTune || {}, key = `${e.x.toFixed(4)}|${e.y.toFixed(4)}|${fem}|${side}|${T.L0 ?? ''}|${T.L1 ?? ''}`;
+  if (lashGeos.has(key)) return lashGeos.get(key);
+  const pts = [], y0 = T.L0 ?? 0.12, y1 = T.L1 ?? 0.5, out = 1.06;
+  for (let i = 0; i <= 16; i++) {
+    const th = Math.PI * (0.06 + 0.88 * i / 16), x = Math.cos(th) * 0.97, y = y0 + y1 * Math.sin(th);
+    const zz = Math.sqrt(Math.max(0.02, 1 - x * x - y * y));
+    pts.push(new THREE.Vector3(x * e.x * out, y * e.y * out, zz * e.z * out));
+  }
+  if (fem) { const tip = pts[side > 0 ? 0 : pts.length - 1]; const flick = tip.clone().add(new THREE.Vector3(side * e.x * 0.22, e.y * 0.16, -e.z * 0.05)); if (side > 0) pts.unshift(flick); else pts.push(flick); }
+  const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 32, e.y * (T.LW ?? 0.07), 5, false);
+  // thicker towards the outer corner
+  const p = g.attributes.position; g.computeBoundingBox();
+  lashGeos.set(key, g); return g;
+}
 // Build the sculpted head into the face group. Returns false when face.txt isn't loaded (falls back to the old head).
 function buildSculptHead(a, fg, L) {
   if (!faceLib()) return false;
@@ -4184,6 +4200,9 @@ function buildSculptHead(a, fg, L) {
   a.lids = F.ctr.map((c) => {
     const lid = new THREE.Mesh(lidGeo); registerMesh(lid, lm); lid.position.copy(c); lid.scale.copy(F.esz).multiplyScalar(1.12); lid.visible = false; u.add(lid); return lid;
   });
+  // a soft dark lash line along each upper lid (the storybook almond eye), with a little flick for women
+  const lashM = toon('#2a1710'); lashM.toon.onBeforeCompile = () => {}; lashM.toon.customProgramCacheKey = () => 'lashNoRim';
+  for (const [k, c] of F.ctr.entries()) { const l = new THREE.Mesh(lashGeo(F.esz, s === 'F', k ? 1 : -1)); registerMesh(l, lashM); l.position.copy(c); l.userData.hasInk = true; u.add(l); }
   a.lidBase = window.__lidTest ?? (L.eyeStyle === 'sleepy' ? 0.42 : L.eyeStyle === 'sharp' ? 0.36 : 0);
   setLids(a, a.lidBase);
   a.sculpt = true; a.faceGroupUnit = u;
