@@ -1,7 +1,7 @@
 // Continents: each story chapter takes you to a new land, reached by ship.
 // Every land is built far away from the valley (x ≈ 1000+), and sailing moves you there through a fade.
 import { THREE, scene, registerMesh, toon, rng } from './engine.js';
-import { M, instanced, place, colliders, tinted, lib, S_BUILD, S_PROP, LAKE, TOWNS, natural, naturalCopy, PAL, paintGround, crag } from './world.js';
+import { M, instanced, place, colliders, tinted, lib, S_BUILD, S_PROP, LAKE, TOWNS, natural, naturalCopy, PAL, paintGround, crag, ZONES } from './world.js';
 
 const FX = 1000, FZ = 0, MX = 2000, MZ = 0, DX = 3000, DZ = 0, KX = 4000, KZ = 0;
 // Every land is a round board: the harbour bay in the south (from z + coast), the village just above it,
@@ -10,7 +10,7 @@ export const LANDS = {
   // Chapter 2. Towns sit either side of the village; Icicle Woods (west) and Snowman Hills (east) are hunting
   // grounds; the Ogre's Pass (north-west), the Twins' Ridge (north-east) and the Ice Palace (north) are boss stages.
   frost: {
-    id: 'frost', name: 'Frostwhisker Peaks', x: FX, z: FZ, r: 150, coast: 66,
+    id: 'frost', name: 'Frostwhisker Peaks', x: FX, z: FZ, r: 195, coast: 66,
     arrive: { x: FX, z: FZ + 71 }, captain: { x: FX + 4, z: FZ + 73 },
     village: { x: FX, z: FZ + 50 }, elder: { x: FX - 4, z: FZ + 48 },
     pond: { x: FX - 26, z: FZ - 14, r: 8 },
@@ -24,7 +24,7 @@ export const LANDS = {
   // Chapter 3. Mire Hollow (west), the Sunken Ruins (east) and Gobbler's Pool (north) are each a boss's own
   // big stage, far apart; the bog's monsters roam the ground between them, off the boardwalks.
   marsh: {
-    id: 'marsh', name: 'Gobbler Marsh', x: MX, z: MZ, r: 150, coast: 66, villageName: 'Lilypad Landing',
+    id: 'marsh', name: 'Gobbler Marsh', x: MX, z: MZ, r: 195, coast: 66, villageName: 'Lilypad Landing',
     arrive: { x: MX, z: MZ + 71 }, captain: { x: MX + 4, z: MZ + 73 },
     village: { x: MX, z: MZ + 50 }, elder: { x: MX - 4, z: MZ + 47 },
     pond: { x: MX + 24, z: MZ + 16, r: 8, name: 'Deep Pool' },
@@ -41,7 +41,7 @@ export const LANDS = {
   },
 };
 LANDS.sands = {
-  id: 'sands', name: 'Brassbolt Sands', x: DX, z: DZ, r: 135, villageName: 'Oasis Rest',
+  id: 'sands', name: 'Brassbolt Sands', x: DX, z: DZ, r: 180, villageName: 'Oasis Rest',
   arrive: { x: DX, z: DZ + 49 }, captain: { x: DX + 4, z: DZ + 51 },
   village: { x: DX, z: DZ + 30 }, elder: { x: DX - 4, z: DZ + 27 },
   pond: { x: DX + 9, z: DZ + 22, r: 5, name: 'The Oasis' },
@@ -68,7 +68,7 @@ LANDS.marsh.boss = 'gobbler';
 // v68: Magma Caverns, an optional land (not part of the story) full of flaming skeletons and dragons.
 // Its monsters are far above Chapter 4, so it is the place to go once you are strong.
 LANDS.magma = {
-  id: 'magma', name: 'Magma Caverns', x: KX, z: KZ, r: 115, villageName: 'Cinder Camp', optional: true,
+  id: 'magma', name: 'Magma Caverns', x: KX, z: KZ, r: 150, villageName: 'Cinder Camp', optional: true,
   arrive: { x: KX, z: KZ + 49 }, captain: { x: KX + 4, z: KZ + 51 },
   village: { x: KX, z: KZ + 30 }, elder: { x: KX - 4, z: KZ + 27 },
   pond: { x: KX + 2, z: KZ - 8, r: 7, name: 'Lava Lake' },
@@ -96,10 +96,75 @@ for (const L of Object.values(LANDS)) {
   if (L.lookout) mv(L.lookout);
   for (const T of TOWNS) if (T.land === L.id) mv(T);
 }
+// v99 (Callum: "make maps bigger, add more areas and regions"): every land grew (frost and marsh 150 -> 195,
+// sands 135 -> 180, magma 115 -> 150) and the new outer ring holds wild regions with their own scarier monsters.
+// Each is a zone (so it gets a name on the map, a banner, a cleared floor) reached by a road from `from`.
+const WILDS = {
+  frost: [['lake', 'Frozen Lake', -150, 10, 22, 'woods'], ['yeticaves', 'Yeti Caves', 155, 15, 22, 'hills'], ['aurora', 'Aurora Plateau', 0, -150, 22, 'grumble']],
+  marsh: [['rotroot', 'Rotroot Grove', -155, -40, 22, 'mire'], ['drowned', 'Drowned Village', 150, -10, 22, 'ruins'], ['church', 'Sunken Church', 0, -155, 22, 'gobbler']],
+  sands: [['glass', 'Glass Canyon', -125, -70, 20, 'sphinx'], ['tombs', 'Scarab Tombs', 125, -70, 20, 'workshop'], ['mirage', 'Mirage Oasis', 0, -140, 20, 'colossus']],
+  magma: [['rift', 'Obsidian Rift', 0, -118, 20, 'roost']],
+};
+for (const [id, list] of Object.entries(WILDS)) {
+  const L = LANDS[id];
+  for (const [k, name, dx, dz, r, from] of list) L.zones[k] = { name, x: L.x + dx, z: L.z + dz, r, wild: true, from: L.zones[from] || L.arenas[from] };
+}
+// v101 Chapter 5: the Castle in the Clouds. A ring of floating islands high above a sea of cloud, tied together
+// by rope bridges. You can only walk on the islands and the bridges; everything between is a long way down.
+const CX = 5000, CZ = 0;
+LANDS.clouds = {
+  id: 'clouds', name: 'Castle in the Clouds', x: CX, z: CZ, r: 200, villageName: 'Windmere Dock', sky: true,
+  arrive: { x: CX, z: CZ + 50 }, captain: { x: CX + 4, z: CZ + 51 },
+  village: { x: CX, z: CZ + 28 }, elder: { x: CX - 4, z: CZ + 24 },
+  pond: { x: CX + 15, z: CZ + 20, r: 3.6, name: 'Rainbow Spring' },
+  cross: { x: CX, z: CZ - 34 },
+  zones: {
+    bridges: { name: 'Broken Bridges', x: CX - 88, z: CZ - 50, r: 22 },
+    garden: { name: 'Gargoyle Garden', x: CX + 88, z: CZ - 50, r: 22 },
+    spire: { name: 'Storm Spire', x: CX - 74, z: CZ - 134, r: 23 },
+    hall: { name: "Harold's Hall", x: CX + 74, z: CZ - 134, r: 23 },
+    keep: { name: 'The Sky Keep', x: CX, z: CZ - 166, r: 24 },
+  },
+  boss: 'keep',
+  map: { bg: '#bcd4f2', sea: '#bcd4f2', ground: '#bfe39a', zone: '#a8d488', boss: '#c8b8e8', pond: '#8fd8f0', tree: '#5a9a5a', treeHi: '#f0c8e8', town: '#e8e0c0' },
+};
+{
+  const CL = LANDS.clouds, Z = CL.zones, I = (x, z, r, name) => ({ x: CX + x, z: CZ + z, r, name });
+  // the islands: Windmere Dock, the two town islands, the Sky Plaza in the middle, then the five far islands
+  CL.isles = [I(0, 30, 26), I(-86, 34, 26), I(86, 34, 26), I(0, -34, 22, 'Sky Plaza'),
+    { ...Z.bridges, r: 31 }, { ...Z.garden, r: 31 }, { ...Z.spire, r: 31 }, { ...Z.hall, r: 31 }, { ...Z.keep, r: 34 }].map(({ x, z, r, name }) => ({ x, z, r, name }));
+  // each bridge runs from just inside one island's edge to just inside the next one's
+  const link = (a, b) => { const A = CL.isles[a], B = CL.isles[b], dx = B.x - A.x, dz = B.z - A.z, d = Math.hypot(dx, dz), ux = dx / d, uz = dz / d;
+    return [A.x + ux * (A.r - 2), A.z + uz * (A.r - 2), B.x - ux * (B.r - 2), B.z - uz * (B.r - 2)]; };
+  CL.bridges = [[0, 1], [0, 2], [0, 3], [3, 4], [3, 5], [4, 6], [5, 7], [3, 8]].map(([a, b]) => link(a, b));
+  CL.roadNet = CL.bridges;
+}
+export const BRIDGE_W = 4.6;
+// keep someone on the islands and bridges: anything that steps off the edge is put back on the nearest bit of ground
+export function cloudWalk(p, pad = 0) {
+  if (p.x < CX - 300 || p.x > CX + 300) return;
+  const CL = LANDS.clouds; let bx = 0, bz = 0, bd = Infinity;
+  for (const Q of CL.isles) {
+    const dx = p.x - Q.x, dz = p.z - Q.z, d = Math.hypot(dx, dz), R = Q.r - 1.2 - pad;
+    if (d <= R) return;
+    if (d - R < bd) { bd = d - R; bx = Q.x + (dx / d) * R; bz = Q.z + (dz / d) * R; }
+  }
+  for (const [x1, z1, x2, z2] of CL.bridges) {
+    const dx = x2 - x1, dz = z2 - z1, k = Math.max(0, Math.min(1, ((p.x - x1) * dx + (p.z - z1) * dz) / (dx * dx + dz * dz)));
+    const qx = x1 + dx * k, qz = z1 + dz * k, ox = p.x - qx, oz = p.z - qz, d = Math.hypot(ox, oz), W = BRIDGE_W / 2 - 0.6 - pad;
+    if (d <= W) return;
+    if (d - W < bd) { bd = d - W; bx = qx + (ox / d) * W; bz = qz + (oz / d) * W; }
+  }
+  if (bd < Infinity) { p.x = bx; p.z = bz; }
+}
 const coastOf = (L) => L.coast ?? 44;
 export { coastOf };
 // roads, shared by the land builder and the map. The two big lands have a hand-laid network;
 // the others run straight from the village out to each zone and town.
+// a road from the edge of the stage a wild region hangs off to the edge of the region
+function wildRoads(L, out, edge) {
+  for (const Z of Object.values(L.zones)) if (Z.wild && Z.from) out.push([...edge(Z.from, Z.from.r + 1, Z), ...edge(Z, Z.r, Z.from)]);
+}
 export function landRoads(L) {
   if (L.roadNet) return L.roadNet;
   const V = L.village, out = [[L.arrive.x, L.arrive.z + 5, V.x, V.z]];
@@ -109,11 +174,13 @@ export function landRoads(L) {
     for (const T of TOWNS) if (T.land === L.id) out.push(T.home && T.home[1] === C.z ? [C.x, C.z, T.x, T.z] : [V.x, V.z, T.x, T.z]);
     const B = L.zones[L.boss], mid = { x: C.x, z: (C.z + B.z) / 2 };
     out.push([C.x, C.z, ...edge(B, B.r, C)]);
-    for (const [k, Z] of Object.entries(L.zones)) if (k !== L.boss) out.push([C.x, C.z, ...edge(Z, Z.r, C)]);
+    for (const [k, Z] of Object.entries(L.zones)) if (k !== L.boss && !Z.wild) out.push([C.x, C.z, ...edge(Z, Z.r, C)]);
     for (const A of Object.values(L.arenas || {})) out.push([mid.x, mid.z, ...edge(A, A.r, mid)]);
+    wildRoads(L, out, edge);
     return (L.roadNet = out);
   }
-  for (const [k, Z] of Object.entries(L.zones)) out.push(k === L.boss ? [V.x, V.z, Z.x, Z.z + Z.r] : [V.x, V.z, Z.x + Math.sign(V.x - Z.x) * 8, Z.z + Math.sign(V.z - Z.z) * 8]);
+  wildRoads(L, out, (P, r, from) => { const dx = P.x - from.x, dz = P.z - from.z, d = Math.hypot(dx, dz); return [P.x - (dx / d) * (r - 1), P.z - (dz / d) * (r - 1)]; });
+  for (const [k, Z] of Object.entries(L.zones)) if (!Z.wild) out.push(k === L.boss ? [V.x, V.z, Z.x, Z.z + Z.r] : [V.x, V.z, Z.x + Math.sign(V.x - Z.x) * 8, Z.z + Math.sign(V.z - Z.z) * 8]);
   for (const T of TOWNS) if (T.land === L.id) out.push([V.x, V.z, T.x, T.z]);
   return out;
 }
@@ -121,7 +188,7 @@ export function landRoads(L) {
 const LK = LAKE.r / 12; // the pier sits on the south-west shore however big the lake is
 export const VALLEY_DOCK = { x: LAKE.x - 10.5 * LK, z: LAKE.z - 10.5 * LK, ship: { x: LAKE.x - 3 * LK, z: LAKE.z - 2 * LK }, arrive: { x: LAKE.x - 12 * LK, z: LAKE.z - 8 * LK } };
 
-export function landAt(x) { for (const L of Object.values(LANDS)) if (Math.abs(x - L.x) < 200) return L; return null; }
+export function landAt(x) { for (const L of Object.values(LANDS)) if (Math.abs(x - L.x) < 300) return L; return null; }
 
 const mat = (c) => toon(c);
 function add(mesh, col, { cast = true } = {}) { registerMesh(mesh, mat(col)); mesh.castShadow = cast; mesh.receiveShadow = true; return mesh; }
@@ -204,7 +271,7 @@ function crystal(col = '#9fe6ff') {
 // Shared bits for the big lands: rolling ground with a harbour bay, the sea, flat paths and discs.
 function landGround(L, cols3, rise, colourAt) {
   const R = L.r, C = coastOf(L), size = (R + 70) * 2;
-  const gGeo = new THREE.PlaneGeometry(size, size, 140, 140); gGeo.rotateX(-Math.PI / 2);
+  const seg = Math.round(size / 3.2), gGeo = new THREE.PlaneGeometry(size, size, seg, seg); gGeo.rotateX(-Math.PI / 2); // v99: keeps the detail as lands grow
   const pos = gGeo.attributes.position, cols = [], [cA, cB, cC] = cols3.map((c) => new THREE.Color(c)), t = new THREE.Color();
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i), d = Math.hypot(x, z);
@@ -259,11 +326,12 @@ function landKit(L, pathCol) {
 function edgeBelt(L, tries, place2, nearPath, free, dens = 0.55) {
   const R = L.r, C = coastOf(L);
   // v76: the lands grew, so the belt also thins out inwards across the new outskirts (sparser groves there)
-  for (let i = 0; i < tries * 1.8; i++) {
+  for (let i = 0; i < tries * 1.8 * Math.max(1, R / 150); i++) { // v99: more trees round the bigger lands
     const a = rng() * Math.PI * 2, rr = R - 44 + rng() * 64, x = L.x + Math.cos(a) * rr, z = L.z + Math.sin(a) * rr;
     if (z - L.z > C - 6 && Math.abs(x - L.x) < 40) continue;
-    if (rng() > (rr < R - 14 ? dens * 0.3 : dens) || nearPath(x, z) || !free(x, z, 1.4)) continue;
-    if ([...Object.values(L.zones), ...Object.values(L.arenas || {}), ...(L.camps || [])].some((q) => Math.hypot(q.x - x, q.z - z) < q.r + 3)) continue;
+    // v100: more space between trees and a wider clearing round every region, arena and camp
+    if (rng() > (rr < R - 14 ? dens * 0.18 : dens * 0.85) || nearPath(x, z) || !free(x, z, 2.8)) continue;
+    if ([...Object.values(L.zones), ...Object.values(L.arenas || {}), ...(L.camps || [])].some((q) => Math.hypot(q.x - x, q.z - z) < q.r + 6)) continue;
     place2(x, z);
   }
 }
@@ -315,12 +383,12 @@ export function buildLands() {
   // trees: a belt of snowy pines round the edge, thick in Icicle Woods, a few lone ones in between
   edgeBelt(L, 420, (x, z) => pineAt(x, z, 4.2 + rng() * 1.6), nearPath, (x, z, p) => free(x, z, p) && arenas.every((A) => Math.hypot(A.x - x, A.z - z) > A.r + 3));
   const W = Z.woods;
-  for (let i = 0; i < 70; i++) {
+  for (let i = 0; i < 55; i++) { // v100: a roomier pine wood
     const a = rng() * Math.PI * 2, rr = 7 + rng() * (W.r + 4), x = W.x + Math.cos(a) * rr, z = W.z + Math.sin(a) * rr;
-    if (nearPath(x, z) || !free(x, z, 1.6)) continue;
+    if (nearPath(x, z) || !free(x, z, 3)) continue;
     pineAt(x, z, 3.8 + rng() * 1.8);
   }
-  for (let i = 0; i < 26; i++) { const [x, z] = rnd(20, R - 16); if (!open(x, z, 3, 5)) continue; pineAt(x, z, 4 + rng() * 1.2); }
+  for (let i = 0; i < 26; i++) { const [x, z] = rnd(20, R - 16); if (!open(x, z, 5, 6)) continue; pineAt(x, z, 4 + rng() * 1.2); }
   // v81: painted pines whose tips are frosted with snow (same spots and sizes as the old cone pines)
   { const ph = (() => { const b = new THREE.Box3().setFromObject(snowPine()); return b.max.y - b.min.y; })() * 1.4;
     const P = new THREE.Vector3(), lists = [[], []];
@@ -348,6 +416,7 @@ export function buildLands() {
   buildMarsh();
   buildSands();
   buildMagma();
+  buildClouds();
 }
 
 // ---------- Gobbler Marsh props ----------
@@ -466,10 +535,10 @@ export function buildMarsh() {
   edgeBelt(L, 380, (x, z) => willowAt(x, z, 3.6 + rng() * 1.4), nearPath, (x, z, p) => free(x, z, p) && Object.values(Z).every((q) => Math.hypot(q.x - x, q.z - z) > q.r + 3), 0.5);
   for (let i = 0; i < 40; i++) {
     const a = Math.PI + (rng() - 0.5) * 2.4, rr = MH.r + 3 + rng() * 10, x = MH.x + Math.cos(a) * rr, z = MH.z + Math.sin(a) * rr;
-    if (nearPath(x, z) || !free(x, z, 1.8)) continue;
+    if (nearPath(x, z) || !free(x, z, 3)) continue;
     willowAt(x, z, 3.2 + rng() * 1.4);
   }
-  for (let i = 0; i < 24; i++) { const [x, z] = rnd(18, R - 16); if (!open(x, z, 3, 5)) continue; willowAt(x, z, 3.4 + rng()); }
+  for (let i = 0; i < 24; i++) { const [x, z] = rnd(18, R - 16); if (!open(x, z, 5, 6)) continue; willowAt(x, z, 3.4 + rng()); }
   instanced(willow(), wil);
   // reeds round the puddles and pools, a few toadstools in Mire Hollow, a couple of mossy rocks
   const ts = [], tsB = [], rocks = [];
@@ -571,7 +640,7 @@ export function palmNode(x, z, sc = 1.8) {
 export function buildSands() {
   const L = LANDS.sands, R = L.r;
   // rolling golden dunes, flat in the middle, rising at the edge, with a sandy bay for the harbour
-  const gGeo = new THREE.PlaneGeometry(250, 250, 110, 110); gGeo.rotateX(-Math.PI / 2);
+  const gGeo = new THREE.PlaneGeometry((R + 70) * 2, (R + 70) * 2, 150, 150); gGeo.rotateX(-Math.PI / 2); // v99: was 250 across; the land grew
   const pos = gGeo.attributes.position, cols = [], cA = new THREE.Color('#f0d8a0'), cB = new THREE.Color('#e6c486'), cC = new THREE.Color('#f8e6b8'), t = new THREE.Color();
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i), d = Math.hypot(x, z);
@@ -620,7 +689,7 @@ export function buildSands() {
   for (let i = 0; i < 90; i++) {
     const a = rng() * Math.PI * 2, rr = 52 + rng() * 22, x = DX + Math.cos(a) * rr, z = DZ + Math.sin(a) * rr;
     if (z - DZ > 40 && Math.abs(x - DX) < 38) continue;
-    if (rng() > 0.45 || nearPath(x, z) || !free(x, z, 2)) continue;
+    if (rng() > 0.4 || nearPath(x, z) || !free(x, z, 3.2)) continue;
     palmAt(x, z, 1.5 + rng() * 0.6);
   }
   instanced(palm(), palms);
@@ -769,7 +838,7 @@ export function buildMagma() {
   // stalagmites, basalt columns, obsidian and ember crystals, well apart
   const tall = [], cols = [], obs = [], emb = [];
   edgeBelt(L, 300, (x, z) => { if (rng() < 0.5) { tall.push(M(x, 0, z, 3.2 + rng() * 2.4, rng() * 6)); colliders.push({ x, z, r: 1.1 }); } else { cols.push(M(x, 0, z, 2.6 + rng() * 1.6, rng() * 6)); colliders.push({ x, z, r: 1.1 }); } }, nearPath, free, 0.5);
-  for (let i = 0; i < 40 && tall.length < 160; i++) { const [x, z] = rnd(18, R - 14); if (!open(x, z, 4, 3)) continue; tall.push(M(x, 0, z, 2.4 + rng() * 1.4, rng() * 6)); colliders.push({ x, z, r: 0.9 }); }
+  for (let i = 0; i < 30 && tall.length < 160; i++) { const [x, z] = rnd(18, R - 14); if (!open(x, z, 6, 5)) continue; tall.push(M(x, 0, z, 2.4 + rng() * 1.4, rng() * 6)); colliders.push({ x, z, r: 0.9 }); }
   for (let i = 0; i < 30 && obs.length < 7; i++) { const [x, z] = rnd(16, R - 14); if (!open(x, z, 5, 3)) continue; obs.push(M(x, 0, z, 1.4 + rng() * 0.8, rng() * 6)); colliders.push({ x, z, r: 0.5 }); }
   for (let i = 0; i < 30 && emb.length < 6; i++) { const [x, z] = rnd(16, R - 14); if (!open(x, z, 5, 3)) continue; emb.push(M(x, 0, z, 1.2 + rng() * 0.6, rng() * 6)); colliders.push({ x, z, r: 0.5 }); }
   instanced(stalagmite(), tall); instanced(basalt(), cols); instanced(crystal('#3a2a4a'), obs);
@@ -799,4 +868,302 @@ export function makeEmbers() {
     a.needsUpdate = true; pts.position.set(cx, 0, cz);
   };
   return pts;
+}
+
+// ---------- v99: the wild regions ----------
+// Landmarks for the new regions out on the edge of every map. The middle of each is left open for its monsters.
+export function buildWilds() {
+  const lists = new Map();
+  const put = (tpl, x, z, s, ry = rng() * 6.28) => { if (!lists.has(tpl)) lists.set(tpl, []); lists.get(tpl).push(M(x, 0, z, s, ry)); };
+  const prim = (geo, col, x, y, z, { ry = 0, rx = 0, rz = 0, s = null, hit = 0, cast = true } = {}) => { const m = new THREE.Mesh(geo); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); if (s) m.scale.set(...s); scene.add(add(m, col, { cast })); if (hit) colliders.push({ x, z, r: hit }); return m; };
+  const glowM = (col, o = 0.8) => new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+  const glow = (geo, col, x, y, z, s = 1, o = 0.8) => { const m = new THREE.Mesh(geo, glowM(col, o)); m.position.set(x, y, z); m.scale.setScalar(s); m.layers.set(1); scene.add(m); return m; };
+  const floor = (Z, col, k = 1.1, y = 0.028) => { const m = new THREE.Mesh(new THREE.CircleGeometry(Z.r * k, 56)); m.rotation.x = -Math.PI / 2; m.position.set(Z.x, y, Z.z); registerMesh(m, paintGround(toon(col, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), { k: 1 })); m.receiveShadow = true; scene.add(m); return m; };
+  const water = (x, z, r, col) => { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 36)); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.045, z); registerMesh(m, toon(col, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.receiveShadow = true; scene.add(m); return m; };
+  // n things round the outside of the region (between r0 and r1 of its radius), leaving the middle open
+  const around = (Z, n, r0, r1, f) => { for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + rng() * 0.5, rr = Z.r * (r0 + rng() * (r1 - r0)); f(Z.x + Math.cos(a) * rr, Z.z + Math.sin(a) * rr, a, i); } };
+  const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+  const W = (k) => ZONES[k] || Object.values(LANDS).map((L) => L.zones[k]).find(Boolean);
+  const dead = natural('DeadTree_1', { h: 2.4, bark: '#6a5a50' }), dead2 = natural('DeadTree_2', { h: 2.6, bark: '#5a4a44' });
+  const rockT = (tint) => natural('Rock_Medium_1', { h: 1, bark: tint });
+  const shroom = natural('Mushroom_Common', { h: 0.9 }), shroom2 = natural('Mushroom_Laetiporus', { h: 0.9 });
+  // a dark doorway set into a mound or cliff: two posts, a lintel and the black inside
+  const doorway = (x, z, ry, col, s = 1) => {
+    const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; g.scale.setScalar(s);
+    for (const sx of [-1.3, 1.3]) { const p = new THREE.Mesh(box(0.6, 2.8, 0.6)); p.position.set(sx, 1.4, 0); g.add(add(p, col)); }
+    const l = new THREE.Mesh(box(3.4, 0.6, 0.8)); l.position.y = 3; g.add(add(l, col));
+    const dark = new THREE.Mesh(new THREE.PlaneGeometry(2, 2.7)); dark.position.set(0, 1.35, -0.05); registerMesh(dark, toon('#140c10')); g.add(dark);
+    scene.add(g); colliders.push({ x, z, r: 1.6 * s }); return g;
+  };
+  // ---- Jerry Valley ----
+  { const Z = W('barrow'); // Barrow Downs: grassy burial mounds with stone doors, a ring of standing stones, gravestones
+    around(Z, 4, 0.75, 0.9, (x, z, a) => { prim(new THREE.SphereGeometry(1, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), '#6f8a58', x, 0, z, { s: [6, 2.6, 5], ry: a, hit: 4.6 }); doorway(x - Math.cos(a) * 4.6, z - Math.sin(a) * 4.6, -a + Math.PI / 2 + Math.PI, '#9a968c', 0.8); });
+    around(Z, 10, 1.05, 1.08, (x, z, a) => prim(box(1, 3.6 + rng() * 1.2, 0.7), '#a4a29a', x, 1.7, z, { ry: -a, rz: (rng() - 0.5) * 0.2, hit: 0.7 }));
+    around(Z, 14, 0.3, 0.65, (x, z) => prim(new THREE.CapsuleGeometry(0.4, 0.6, 3, 8), '#b8b4aa', x, 0.45, z, { s: [1, 1, 0.35], ry: rng() * 0.6 - 0.3, rz: (rng() - 0.5) * 0.3, hit: 0.4 }));
+    around(Z, 6, 0.85, 1.0, (x, z, a, i) => put(i % 2 ? dead : dead2, x, z, 2.6 + rng() * 0.8));
+    for (let i = 0; i < 4; i++) { const a = rng() * 6.28, rr = Z.r * 0.6 * rng(); glow(new THREE.SphereGeometry(0.25, 10, 8), '#9cff9a', Z.x + Math.cos(a) * rr, 1.6 + rng(), Z.z + Math.sin(a) * rr, 1, 0.7); }
+  }
+  { const Z = W('sunkenmine'); // the Sunken Mine: a cliff with a mine mouth, rails, carts and lanterns
+    const cr = []; around(Z, 8, 1.0, 1.15, (x, z, a) => { if (Math.sin(a) < 0) { cr.push(M(x, -0.5, z, 4.5 + rng() * 2.5, rng() * 6)); colliders.push({ x, z, r: 2.2 }); } });
+    instanced(crag('#8a7a68'), cr);
+    const mx = Z.x, mz = Z.z - Z.r * 0.85; doorway(mx, mz, 0, '#6a4a2e', 1.4);
+    for (let i = 0; i < 9; i++) { const z = mz + 2 + i * 1.6; prim(box(2.6, 0.12, 0.3), '#6a4a2e', mx, 0.07, z, { cast: false }); }
+    for (const sx of [-0.8, 0.8]) prim(box(0.12, 0.14, 14.5), '#8a8a90', mx + sx, 0.15, mz + 8.2, { cast: false });
+    for (const [dx, dz, ry] of [[0, 6, 0], [-4, 12, 0.6]]) { const g = prim(box(1.6, 1, 2.2), '#7a5a3a', mx + dx, 0.75, mz + dz, { ry, hit: 1.3 }); for (const [wx, wz] of [[-0.85, -0.7], [0.85, -0.7], [-0.85, 0.7], [0.85, 0.7]]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.14, 10)); w.rotation.z = Math.PI / 2; w.position.set(wx, -0.45, wz); g.add(add(w, '#3a3034')); } const ore = new THREE.Mesh(new THREE.DodecahedronGeometry(0.6, 0)); ore.position.y = 0.6; ore.scale.set(1.1, 0.6, 1.4); g.add(add(ore, '#c87a4a')); }
+    around(Z, 6, 0.55, 0.8, (x, z) => { prim(new THREE.CylinderGeometry(0.1, 0.12, 2.4, 6), '#5a3a22', x, 1.2, z, { hit: 0.25 }); glow(new THREE.SphereGeometry(0.28, 10, 8), '#ffc85a', x, 2.5, z, 1, 0.85); });
+    around(Z, 8, 0.4, 0.9, (x, z) => put(rockT('#9a8a7a'), x, z, 1.4 + rng() * 1.2));
+  }
+  { const Z = W('fen'); // the Whispering Fen: dark pools, reeds, toadstools, crooked trees and floating wisps
+    for (let i = 0; i < 5; i++) { const a = (i / 5) * 6.28 + 0.3, rr = Z.r * (0.55 + rng() * 0.35); water(Z.x + Math.cos(a) * rr, Z.z + Math.sin(a) * rr, 2.5 + rng() * 2.5, '#3f6a6a'); }
+    const rd = reeds(); around(Z, 26, 0.45, 1.05, (x, z) => put(rd, x, z, 2.2 + rng()));
+    around(Z, 12, 0.5, 1.0, (x, z, a, i) => put(i % 2 ? shroom : shroom2, x, z, 1.6 + rng() * 1.6));
+    around(Z, 7, 0.9, 1.1, (x, z, a, i) => put(i % 3 ? dead2 : dead, x, z, 2.4 + rng() * 0.9));
+    for (let i = 0; i < 8; i++) { const a = rng() * 6.28, rr = Z.r * rng(); glow(new THREE.SphereGeometry(0.2, 10, 8), '#bfffe0', Z.x + Math.cos(a) * rr, 1.2 + rng() * 1.6, Z.z + Math.sin(a) * rr, 1, 0.75); }
+  }
+  // ---- Frostwhisker Peaks ----
+  { const Z = W('lake'); // Frozen Lake: a wide sheet of cracked ice ringed by ice spikes
+    floor(Z, '#e6f2fb', 1.12); water(Z.x, Z.z, Z.r * 0.82, '#bfe6fb');
+    for (let i = 0; i < 10; i++) { const a = rng() * 6.28, len = 3 + rng() * 6, rr = rng() * Z.r * 0.6; prim(box(0.12, 0.02, len), '#7fb8d8', Z.x + Math.cos(a) * rr, 0.06, Z.z + Math.sin(a) * rr, { ry: rng() * 6, cast: false }); }
+    around(Z, 18, 0.88, 1.06, (x, z) => prim(new THREE.ConeGeometry(0.5 + rng() * 0.4, 2 + rng() * 2.6, 5), '#c8ecff', x, 1.2, z, { rz: (rng() - 0.5) * 0.4, hit: 0.6 }));
+    around(Z, 5, 0.95, 1.1, (x, z, a, i) => put(i % 2 ? dead : dead2, x, z, 2.4 + rng() * 0.8));
+  }
+  { const Z = W('yeticaves'); // Yeti Caves: a ring of snowy crags with two dark cave mouths, bones and boulders
+    floor(Z, '#eef4fa', 1.1);
+    const cr = []; around(Z, 11, 1.0, 1.15, (x, z, a) => { if (Math.sin(a) < -0.1) { cr.push(M(x, -0.5, z, 4.5 + rng() * 2.5, rng() * 6)); colliders.push({ x, z, r: 2.2 }); } });
+    instanced(crag('#dce6f0'), cr);
+    doorway(Z.x - 6, Z.z - Z.r * 0.82, 0.2, '#8a96a8', 1.5); doorway(Z.x + 7, Z.z - Z.r * 0.78, -0.25, '#8a96a8', 1.3);
+    around(Z, 10, 0.3, 0.8, (x, z) => prim(new THREE.CylinderGeometry(0.08, 0.08, 1.1, 6), '#f1e8d4', x, 0.1, z, { rz: Math.PI / 2, ry: rng() * 6, cast: false }));
+    around(Z, 7, 0.45, 0.85, (x, z) => put(rockT('#e8eef6'), x, z, 1.6 + rng() * 1.4));
+  }
+  { const Z = W('aurora'); // Aurora Plateau: glowing crystal pillars round a rune floor under the northern lights
+    floor(Z, '#d8d4f4', 1.1); floor(Z, '#c8bcf0', 0.45, 0.032);
+    around(Z, 9, 0.85, 0.95, (x, z, a, i) => { const h = 4 + (i % 3) * 1.4, c = i % 2 ? '#a898ff' : '#7fe8d0'; prim(new THREE.OctahedronGeometry(0.9, 0), c, x, h / 2, z, { s: [1, h / 1.8, 1], ry: rng(), hit: 0.9 }); glow(new THREE.SphereGeometry(0.9, 12, 10), c, x, h * 0.6, z, 1.5, 0.35); });
+    for (let i = 0; i < 6; i++) { const a = rng() * 6.28, rr = Z.r * 0.4 * rng(); glow(new THREE.OctahedronGeometry(0.35, 0), i % 2 ? '#b8a8ff' : '#8affd8', Z.x + Math.cos(a) * rr, 2 + rng() * 2, Z.z + Math.sin(a) * rr, 1, 0.8); }
+  }
+  // ---- Gobbler Marsh ----
+  { const Z = W('rotroot'); // Rotroot Grove: twisted purple trees and giant toadstools
+    floor(Z, '#4a5a44', 1.1);
+    const tw = natural('TwistedTree_1', { h: 3.2, pal: ['#2a1e3a', '#7a5a9a'] });
+    around(Z, 12, 0.8, 1.1, (x, z, a) => { if (Math.sin(a) > 0.35) return; put(tw, x, z, 1.9 + rng() * 0.7); colliders.push({ x, z, r: 1.3 }); }); // none on the near (south) side, so they never hide the fight
+    around(Z, 9, 0.4, 0.8, (x, z, a, i) => put(i % 2 ? shroom : shroom2, x, z, 3 + rng() * 3));
+    for (let i = 0; i < 8; i++) { const a = rng() * 6.28, rr = Z.r * rng(); glow(new THREE.SphereGeometry(0.18, 8, 6), '#d8a8ff', Z.x + Math.cos(a) * rr, 1 + rng() * 2, Z.z + Math.sin(a) * rr, 1, 0.7); }
+  }
+  { const Z = W('drowned'); // Drowned Village: flooded ground with half-sunk huts and broken boardwalks
+    water(Z.x, Z.z, Z.r * 0.95, '#3f7a6a');
+    around(Z, 5, 0.6, 0.85, (x, z, a) => { const h = stiltHut(x, z, a, '#7a8a7a', '#4a5a3a'); h.rotation.z = (rng() - 0.5) * 0.35; h.rotation.x = (rng() - 0.5) * 0.25; h.position.y = -0.8; });
+    around(Z, 14, 0.2, 0.95, (x, z) => prim(box(0.4, 0.08, 2.4), '#8a6a48', x, 0.12, z, { ry: rng() * 6, rz: (rng() - 0.5) * 0.2, cast: false }));
+    const rd = reeds(); around(Z, 20, 0.7, 1.05, (x, z) => put(rd, x, z, 2 + rng()));
+  }
+  { const Z = W('church'); // the Sunken Church: broken stone walls, a leaning spire, gravestones in the water
+    water(Z.x, Z.z, Z.r * 0.9, '#46786a');
+    const cx = Z.x, cz = Z.z - Z.r * 0.4, st = '#8a9a8c';
+    for (let i = -3; i <= 3; i++) for (const sx of [-6, 6]) if (i !== 1) prim(box(0.9, 2 + ((i * 7 + sx) % 3 + 3) % 3 * 1.6, 2.2), st, cx + sx, 1.5, cz + i * 2.2, { hit: 1 });
+    prim(box(12.9, 4.2, 0.9), st, cx, 2.1, cz - 7.7, { hit: 0 }); colliders.push({ x: cx - 4, z: cz - 7.7, r: 1.4 }, { x: cx, z: cz - 7.7, r: 1.4 }, { x: cx + 4, z: cz - 7.7, r: 1.4 });
+    const sp = prim(box(2.4, 7, 2.4), st, cx + 3, 3.3, cz - 9.5, { rz: 0.16, hit: 1.6 }); const tip = new THREE.Mesh(new THREE.ConeGeometry(1.9, 3.4, 4)); tip.position.y = 5.2; tip.rotation.y = Math.PI / 4; sp.add(add(tip, '#5a6a6a'));
+    around(Z, 12, 0.55, 0.95, (x, z) => prim(new THREE.CapsuleGeometry(0.4, 0.6, 3, 8), '#a8b0a8', x, 0.35, z, { s: [1, 1, 0.35], ry: rng(), rz: (rng() - 0.5) * 0.5, hit: 0.4 }));
+    for (let i = 0; i < 6; i++) glow(new THREE.SphereGeometry(0.16, 8, 6), '#ffe08a', cx - 4 + rng() * 8, 1 + rng() * 0.4, cz - 6 + rng() * 10, 1, 0.9);
+  }
+  // ---- Brassbolt Sands ----
+  { const Z = W('glass'); // Glass Canyon: red canyon walls and great shards of glass
+    floor(Z, '#e8c08a', 1.1);
+    const cr = []; around(Z, 12, 1.0, 1.15, (x, z, a) => { if (Math.sin(a) < 0.2) { cr.push(M(x, -0.5, z, 4.5 + rng() * 2.5, rng() * 6)); colliders.push({ x, z, r: 2.2 }); } });
+    instanced(crag('#d89a68'), cr);
+    around(Z, 12, 0.35, 0.85, (x, z) => { const h = 1.6 + rng() * 2.6, m = new THREE.Mesh(new THREE.OctahedronGeometry(0.6, 0), new THREE.MeshBasicMaterial({ color: '#bff4ff', transparent: true, opacity: 0.55 })); m.position.set(x, h / 2, z); m.scale.set(1, h / 1.2, 1); m.rotation.set((rng() - 0.5) * 0.5, rng() * 6, (rng() - 0.5) * 0.5); scene.add(m); glow(new THREE.SphereGeometry(0.5, 10, 8), '#9fe8ff', x, h * 0.5, z, 1, 0.3); colliders.push({ x, z, r: 0.6 }); });
+  }
+  { const Z = W('tombs'); // Scarab Tombs: little pyramids with dark doors, obelisks and stone coffins
+    floor(Z, '#f0d8a0', 1.1);
+    around(Z, 2, 0.82, 0.9, (x, z, a) => { const p = prim(new THREE.ConeGeometry(6.5, 7, 4), '#e0bc78', x, 3.5, z, { ry: Math.PI / 4, hit: 4.8 }); p.castShadow = true; doorway(x - Math.cos(a) * 4.9, z - Math.sin(a) * 4.9, -a + Math.PI / 2 + Math.PI, '#c89a58', 0.8); });
+    around(Z, 6, 0.95, 1.05, (x, z) => { const o = prim(box(0.9, 5, 0.9), '#e8c890', x, 2.5, z, { hit: 0.7 }); const t = new THREE.Mesh(new THREE.ConeGeometry(0.7, 1, 4)); t.position.y = 3; t.rotation.y = Math.PI / 4; o.add(add(t, '#ffd23f')); });
+    around(Z, 5, 0.35, 0.6, (x, z) => { prim(box(1.1, 0.8, 2.4), '#c8a060', x, 0.4, z, { ry: rng() * 6, hit: 1.1 }); });
+  }
+  { const Z = W('mirage'); // Mirage Oasis: a shimmering pool among palms and broken columns
+    floor(Z, '#f4e2b0', 1.1); const pool = water(Z.x, Z.z + 4, 6.5, '#6fd0e0');
+    pool.onBeforeRender = () => { pool.material.color.setHSL(0.52 + Math.sin(performance.now() * 0.0007) * 0.03, 0.6, 0.62); };
+    const pm = palm(); around(Z, 10, 0.75, 1.05, (x, z, a) => { if (Math.sin(a) > 0.35) return; put(pm, x, z, 1.8 + rng() * 0.5); colliders.push({ x, z, r: 0.45 }); });
+    around(Z, 7, 0.45, 0.65, (x, z) => prim(new THREE.CylinderGeometry(0.6, 0.7, 1.2 + rng() * 2.8, 8), '#e8d0a0', x, 1, z, { rz: (rng() - 0.5) * 0.3, hit: 0.8 }));
+  }
+  // ---- Magma Caverns ----
+  { const Z = W('rift'); // the Obsidian Rift: black glass spikes round a glowing crack in the ground
+    floor(Z, '#2e2628', 1.1);
+    for (let i = -3; i <= 3; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.2 + rng() * 0.8, 4.4)); m.rotation.x = -Math.PI / 2; m.rotation.z = 0.4 + (rng() - 0.5) * 0.4; m.position.set(Z.x + i * 3.6, 0.05, Z.z + Math.sin(i) * 2.4); registerMesh(m, toon('#ff7a2a', { emissive: '#ff5a1a', polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); scene.add(m); }
+    around(Z, 16, 0.8, 1.08, (x, z) => prim(new THREE.ConeGeometry(0.7 + rng() * 0.6, 3 + rng() * 4, 5), '#2a2030', x, 1.8, z, { rz: (rng() - 0.5) * 0.3, hit: 0.9 }));
+  }
+  for (const [tpl, list] of lists) instanced(tpl, list);
+}
+
+// ---------- v101: Chapter 5, the Castle in the Clouds ----------
+// Painted floating islands (a grassy top, an earthy rim and a craggy rock cone hanging underneath) over a soft sea
+// of cloud, rope bridges between them, and a landmark on every island.
+export function buildClouds() {
+  const L = LANDS.clouds, Z = L.zones, V = L.village, P = L.pond;
+  const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+  const prim = (geo, col, x, y, z, { ry = 0, rx = 0, rz = 0, s = null, hit = 0, cast = true } = {}) => { const m = new THREE.Mesh(geo); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); if (s) m.scale.set(...s); scene.add(add(m, col, { cast })); if (hit) colliders.push({ x, z, r: hit }); return m; };
+  const glowM = (col, o = 0.8) => new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+  const glow = (geo, col, x, y, z, s = 1, o = 0.8) => { const m = new THREE.Mesh(geo, glowM(col, o)); m.position.set(x, y, z); m.scale.setScalar(s); m.layers.set(1); scene.add(m); return m; };
+  const lists = new Map();
+  const put = (tpl, x, y, z, s, ry = rng() * 6.28) => { if (!lists.has(tpl)) lists.set(tpl, []); lists.get(tpl).push(M(x, y, z, s, ry)); };
+  const free = (x, z, pad) => colliders.every((c) => Math.hypot(c.x - x, c.z - z) > c.r + pad);
+  const onBridge = (x, z, pad) => L.bridges.some(([x1, z1, x2, z2]) => { const dx = x2 - x1, dz = z2 - z1, k = Math.max(0, Math.min(1, ((x - x1) * dx + (z - z1) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - x1 - dx * k, z - z1 - dz * k) < BRIDGE_W / 2 + pad; });
+
+  // the sea of cloud far below, and soft cloud banks drifting under and between the islands
+  const sea = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400)); sea.rotation.x = -Math.PI / 2; sea.position.set(CX, -26, CZ - 60);
+  registerMesh(sea, toon('#eef2ff')); sea.receiveShadow = false; scene.add(sea);
+  const puff = new THREE.Group(), puffM = toon('#ffffff');
+  for (const [x, y, z, r] of [[0, 0, 0, 1], [0.9, -0.1, 0.2, 0.75], [-0.85, -0.12, 0.1, 0.7], [0.3, 0.35, -0.2, 0.62], [-0.35, 0.25, 0.4, 0.55], [0.1, -0.2, -0.7, 0.6]]) {
+    const s = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10)); s.position.set(x, y, z); s.scale.y = 0.62; registerMesh(s, puffM); s.castShadow = false; puff.add(s);
+  }
+  const puffs = [];
+  for (let i = 0; i < 150; i++) {
+    const a = rng() * Math.PI * 2, rr = 30 + rng() * 260, x = CX + Math.cos(a) * rr, z = CZ - 60 + Math.sin(a) * rr;
+    puffs.push(M(x, -14 - rng() * 9, z, 7 + rng() * 9, rng() * 6));
+  }
+  // banks hugging each island's underside, so the islands look like they sit in the cloud
+  for (const Q of L.isles) for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2 + rng() * 0.4, rr = Q.r * (0.8 + rng() * 0.35); puffs.push(M(Q.x + Math.cos(a) * rr, -6 - rng() * 4, Q.z + Math.sin(a) * rr, 3.5 + rng() * 3, rng() * 6)); }
+  instanced(puff, puffs, { flat: true, cast: false });
+
+  // the islands themselves
+  const grass = [new THREE.Color('#9ed47e'), new THREE.Color('#bfe592'), new THREE.Color('#8cc8a0')], t = new THREE.Color();
+  const topM = paintGround(toon('#ffffff', { vertexColors: true }), { k: 1.1 }), rockM = toon('#ffffff', { vertexColors: true }), rimM = toon('#b88a64');
+  const rockTop = new THREE.Color('#b8906c'), rockMid = new THREE.Color('#9a8aa8'), rockLow = new THREE.Color('#6e6488');
+  for (const Q of L.isles) {
+    const top = new THREE.CircleGeometry(Q.r, 72, 0, Math.PI * 2); top.rotateX(-Math.PI / 2);
+    const tp = top.attributes.position, tc = [];
+    for (let i = 0; i < tp.count; i++) { const x = tp.getX(i) + Q.x, z = tp.getZ(i) + Q.z, n = Math.sin(x * 0.11) * Math.cos(z * 0.09) + 0.5 * Math.sin(x * 0.27 + z * 0.19); t.copy(grass[0]).lerp(n > 0 ? grass[1] : grass[2], Math.min(1, Math.abs(n) * 0.6)); tc.push(t.r, t.g, t.b); }
+    top.setAttribute('color', new THREE.Float32BufferAttribute(tc, 3));
+    const tm = new THREE.Mesh(top); tm.position.set(Q.x, 0, Q.z); registerMesh(tm, topM); tm.receiveShadow = true; scene.add(tm);
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(Q.r, Q.r * 0.97, 1.5, 72, 1, true)); rim.position.set(Q.x, -0.76, Q.z); registerMesh(rim, rimM); scene.add(rim);
+    // a craggy cone of rock underneath, wobbly so it reads as stone, earthy at the top and dusky purple at the tip
+    const depth = Q.r * 1.05, cone = new THREE.ConeGeometry(Q.r * 0.97, depth, 30, 7, true); cone.rotateX(Math.PI);
+    const cp = cone.attributes.position, cc = [];
+    for (let i = 0; i < cp.count; i++) {
+      const x = cp.getX(i), y = cp.getY(i), z = cp.getZ(i), k = (depth / 2 - y) / depth; // 0 at the top ring, 1 at the tip
+      const a = Math.atan2(z, x), wob = 1 + (k > 0.02 ? 0.12 * Math.sin(a * 7 + Q.x) + 0.08 * Math.sin(a * 13 + y * 0.4) : 0);
+      cp.setX(i, x * wob); cp.setZ(i, z * wob);
+      t.copy(rockTop).lerp(k < 0.4 ? rockMid : rockLow, k < 0.4 ? k / 0.4 : (k - 0.4) / 0.6); cc.push(t.r, t.g, t.b);
+    }
+    cone.setAttribute('color', new THREE.Float32BufferAttribute(cc, 3)); cone.computeVertexNormals();
+    const cm = new THREE.Mesh(cone); cm.position.set(Q.x, -1.5 - depth / 2, Q.z); registerMesh(cm, rockM); cm.castShadow = false; scene.add(cm);
+    // glowing sky crystals and roots hanging under the rim
+    for (let i = 0; i < 5; i++) { const a = rng() * 6.28, rr = Q.r * (0.5 + rng() * 0.35); const c = prim(new THREE.ConeGeometry(0.5 + rng() * 0.6, 3 + rng() * 3, 5), i % 2 ? '#a8e8ff' : '#e8b8ff', Q.x + Math.cos(a) * rr, -1.5 - depth * (0.3 + rng() * 0.25), Q.z + Math.sin(a) * rr, { rx: Math.PI, cast: false }); c.scale.y = 1.2; }
+  }
+
+  // rope bridges: planks, posts every few steps, and two sagging rope rails
+  const plank = new THREE.Mesh(box(BRIDGE_W, 0.2, 0.78)); registerMesh(plank, toon('#b8834e')); plank.castShadow = true;
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.16, 1.5, 6)); post.position.y = 0.55; registerMesh(post, toon('#6a3e22')); post.castShadow = true;
+  const planks = [], posts = [], ropeM = toon('#d8c09a');
+  for (const [x1, z1, x2, z2] of L.bridges) {
+    const dx = x2 - x1, dz = z2 - z1, len = Math.hypot(dx, dz), ry = Math.atan2(dx, dz), ux = dx / len, uz = dz / len;
+    for (let d = 0.5; d < len; d += 0.92) planks.push(M(x1 + ux * d, -0.06 - Math.sin((d / len) * Math.PI) * 0.06, z1 + uz * d, 1, ry + (rng() - 0.5) * 0.05));
+    for (const side of [-1, 1]) {
+      const ox = -uz * side * (BRIDGE_W / 2 - 0.1), oz = ux * side * (BRIDGE_W / 2 - 0.1);
+      for (let d = 0; d <= len + 0.1; d += len / Math.max(2, Math.round(len / 6))) posts.push(M(x1 + ux * d + ox, 0, z1 + uz * d + oz, 1, 0));
+      const pts = []; for (let i = 0; i <= 12; i++) { const q = i / 12; pts.push(new THREE.Vector3(x1 + dx * q + ox, 1.15 - Math.sin(q * Math.PI) * 0.35, z1 + dz * q + oz)); }
+      const rope = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.06, 5)); registerMesh(rope, ropeM); scene.add(rope);
+    }
+  }
+  instanced(plank, planks, { flat: true }); instanced(post, posts, { flat: true });
+
+  // Windmere Dock: cosy homes round a cobbled square, windmills, the pier and the hovering sky-ship
+  const sq = new THREE.Mesh(new THREE.CircleGeometry(7.5, 40)); sq.rotation.x = -Math.PI / 2; sq.position.set(V.x, 0.035, V.z);
+  registerMesh(sq, paintGround(toon('#e8d8b8', { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), { k: 0.8, cobble: [V.x, V.z, 30] })); sq.receiveShadow = true; scene.add(sq);
+  const lane = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 50)); lane.rotation.x = -Math.PI / 2; lane.position.set(CX, 0.03, CZ + 30);
+  registerMesh(lane, paintGround(toon('#e0cca8', { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), { k: 0.8, cobble: [V.x, V.z, 30] })); scene.add(lane);
+  place('building_well_blue', V.x, V.z, 3.2);
+  for (const [n, dx, dz, s] of [['building_tavern_blue', -15, -9, 4.4], ['building_home_B_blue', -16, 9, 4], ['building_home_A_red', 15, 10, 4], ['building_tower_A_red', 13, -14, 4.2]]) place(n, V.x + dx, V.z + dz, s, Math.atan2(-dx, -dz));
+  for (const [dx, dz] of [[-20, -1], [19, -3]]) place('building_windmill_green', V.x + dx, V.z + dz, 4.6, Math.atan2(-dx, -dz));
+  for (const [n, dx, dz] of [['barrel', 5.5, 4], ['crate_A_big', -5.5, 5], ['sack', -6.2, 3.8]]) place(n, V.x + dx, V.z + dz, S_PROP, rng() * 6, { shrink: 0.6 });
+  for (const [dx, dz] of [[-3.5, 14], [3.5, 14]]) { prim(new THREE.CylinderGeometry(0.12, 0.14, 3.4, 6), '#6a3e22', V.x + dx, 1.7, V.z + dz, { hit: 0.25 }); prim(new THREE.PlaneGeometry(1.1, 1.6), dx < 0 ? '#6a8ad8' : '#f0c040', V.x + dx + 0.6, 2.7, V.z + dz, { ry: Math.PI / 2 }); }
+  pier(CX, CZ + 54, 11, 0);
+  // (moored off to the west of the pier, so its balloon never comes between the camera and you)
+  const ship = makeShip(CX - 9, CZ + 62, 0.25, '#fff1d6', '#7a9ae8'); ship.position.y = 0.8;
+  const balloon = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16)); balloon.scale.set(3.4, 2.4, 5); balloon.position.set(0, 9.6, 0); ship.add(add(balloon, '#f0d8a0'));
+  for (const sx of [-1, 1]) { const st = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16, 0, Math.PI * 2, Math.PI * 0.4, Math.PI * 0.2)); st.scale.set(3.45, 2.45, 5.05); st.position.set(0, 9.6, 0); st.rotation.z = sx * 0.5; ship.add(add(st, '#7a9ae8')); }
+  for (const [x, z] of [[-1.3, -2.4], [1.3, -2.4], [-1.3, 2.4], [1.3, 2.4]]) { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 6, 4)); r.position.set(x * 1.25, 6.6, z * 1.3); r.rotation.set(z * -0.06, 0, x * 0.18); ship.add(add(r, '#d8c09a')); }
+  const prop = new THREE.Mesh(box(0.25, 2.6, 0.3)); prop.position.set(0, 1.2, -3.3); ship.add(add(prop, '#8a5230'));
+  L.ship = ship; L.prop = prop;
+  colliders.push({ x: CX - 9, z: CZ + 62, r: 3 });
+  // the Rainbow Spring: a little pool with a rainbow arching over it
+  prim(new THREE.CircleGeometry(P.r + 1.1, 28), '#d8ccb0', P.x, 0.04, P.z, { rx: -Math.PI / 2, cast: false });
+  prim(new THREE.CircleGeometry(P.r, 28), '#8fd8f0', P.x, 0.05, P.z, { rx: -Math.PI / 2, cast: false });
+  colliders.push({ x: P.x, z: P.z, r: P.r });
+  ['#ff8a8a', '#ffc86a', '#fff08a', '#9ae08a', '#8ac8ff', '#c8a0ff'].forEach((c, i) => { const arc = new THREE.Mesh(new THREE.TorusGeometry(3.6 - i * 0.22, 0.11, 6, 40, Math.PI), glowM(c, 0.55)); arc.position.set(P.x, 0, P.z); arc.layers.set(1); scene.add(arc); });
+
+  // the Sky Plaza: a round stone floor with a statue of a winged knight, and a signpost to everywhere
+  const PZ = L.isles[3];
+  prim(new THREE.CircleGeometry(10, 48), '#dcd6e8', PZ.x, 0.032, PZ.z, { rx: -Math.PI / 2, cast: false });
+  prim(new THREE.RingGeometry(9.6, 10.4, 48), '#b8aed0', PZ.x, 0.036, PZ.z, { rx: -Math.PI / 2, cast: false });
+  prim(new THREE.CylinderGeometry(1.6, 1.9, 1.2, 8), '#c8c0d8', PZ.x, 0.6, PZ.z, { hit: 2 });
+  // the Sky Heart: a big crystal floating over the plinth, glowing softly
+  const heart = prim(new THREE.OctahedronGeometry(1.1, 0), '#bfe8ff', PZ.x, 3.4, PZ.z, { s: [1, 1.7, 1] }); L.heart = heart;
+  glow(new THREE.SphereGeometry(1.8, 14, 10), '#9fd8ff', PZ.x, 3.4, PZ.z, 1, 0.35);
+  for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2 + 0.4; prim(new THREE.OctahedronGeometry(0.35, 0), '#e8c8ff', PZ.x + Math.cos(a) * 2.2, 2.4 + (i % 2) * 0.6, PZ.z + Math.sin(a) * 2.2); }
+  signpost(PZ.x + 4, PZ.z + 7, '#7a4a2a', '#f0e0b0');
+
+  // Broken Bridges: snapped bridge ends poking out over the drop, loose planks, rope posts and floating debris
+  { const Q = L.isles[4];
+    for (const a of [Math.PI * 0.95, Math.PI * 1.25, Math.PI * 1.6, Math.PI * 0.6]) {
+      const ex = Q.x + Math.cos(a) * (Q.r - 1), ez = Q.z + Math.sin(a) * (Q.r - 1), ry = Math.atan2(Math.cos(a), Math.sin(a)), n = 4 + Math.floor(rng() * 4);
+      for (let i = 0; i < n; i++) { const d = i * 0.92; put(plank, ex + Math.cos(a) * d, -0.06 - i * i * 0.03, ez + Math.sin(a) * d, 1, ry + (rng() - 0.5) * 0.3 * (i / n)); }
+      for (const side of [-1, 1]) prim(new THREE.CylinderGeometry(0.13, 0.16, 1.5, 6), '#6a3e22', ex - Math.sin(a) * side * 2.1, 0.55, ez + Math.cos(a) * side * 2.1, { hit: 0.2 });
+    }
+    for (let i = 0; i < 10; i++) { const a = rng() * 6.28, rr = Q.r * (0.55 + rng() * 0.35), x = Q.x + Math.cos(a) * rr, z = Q.z + Math.sin(a) * rr; if (onBridge(x, z, 2) || !free(x, z, 2)) continue; prim(box(BRIDGE_W * 0.6, 0.18, 0.7), '#a87a48', x, 0.1, z, { ry: rng() * 3, rz: 0.08 }); }
+    for (const [dx, dz] of [[-10, 8], [9, -9], [12, 10]]) place('crate_A_big', Q.x + dx, Q.z + dz, S_PROP * 1.2, rng() * 6, { shrink: 0.6 });
+    for (let i = 0; i < 6; i++) { const a = rng() * 6.28, rr = Q.r + 6 + rng() * 10; prim(new THREE.DodecahedronGeometry(1.2 + rng() * 1.6, 0), '#9a8aa8', Q.x + Math.cos(a) * rr, -2 + rng() * 5, Q.z + Math.sin(a) * rr, { rx: rng() * 3, ry: rng() * 3, cast: false }); }
+  }
+  // Gargoyle Garden: clipped hedges, stone pedestals (some empty: their gargoyles have gone walking) and a fountain
+  { const Q = L.isles[5], hedge = toon('#4f9a4a');
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2 + 0.26, rr = Q.r - 5, x = Q.x + Math.cos(a) * rr, z = Q.z + Math.sin(a) * rr;
+      if (onBridge(x, z, 2)) continue;
+      const hg = new THREE.Mesh(box(5, 2, 1.4)); hg.position.set(x, 1, z); hg.rotation.y = -a + Math.PI / 2; registerMesh(hg, hedge); hg.castShadow = true; scene.add(hg); colliders.push({ x, z, r: 1.6 });
+    }
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2, rr = Q.r * 0.6, x = Q.x + Math.cos(a) * rr, z = Q.z + Math.sin(a) * rr;
+      prim(box(1.8, 1.2, 1.8), '#b8b4c0', x, 0.6, z, { ry: a, hit: 1.2 });
+      if (i % 3 === 0) { prim(new THREE.SphereGeometry(0.7, 10, 8), '#9a96a6', x, 1.7, z); prim(new THREE.ConeGeometry(0.35, 0.8, 4), '#9a96a6', x, 2.5, z); }
+    }
+    prim(new THREE.CylinderGeometry(3.4, 3.6, 0.8, 24), '#c8c4d0', Q.x, 0.4, Q.z, { hit: 3.6 });
+    prim(new THREE.CircleGeometry(3, 24), '#8fd8f0', Q.x, 0.82, Q.z, { rx: -Math.PI / 2, cast: false });
+    prim(new THREE.CylinderGeometry(0.4, 0.5, 2.2, 10), '#c8c4d0', Q.x, 1.4, Q.z);
+    glow(new THREE.SphereGeometry(0.5, 12, 10), '#bfefff', Q.x, 2.7, Q.z, 1, 0.7);
+  }
+  // Storm Spire: a tall crooked tower of stone with a crackling crystal on top under its own storm cloud
+  { const Q = L.isles[6], sx = Q.x - 2, sz = Q.z - Q.r + 8;
+    prim(new THREE.CylinderGeometry(2.2, 4, 18, 8), '#8a84a0', sx, 9, sz, { hit: 4.2, rz: 0.04 });
+    prim(new THREE.CylinderGeometry(1.2, 2.2, 8, 8), '#9a94b0', sx + 0.3, 21, sz, { rz: 0.07 });
+    prim(new THREE.OctahedronGeometry(1.6, 0), '#bfe8ff', sx + 0.6, 27, sz, { s: [1, 1.8, 1] });
+    glow(new THREE.SphereGeometry(2.4, 14, 10), '#8fd0ff', sx + 0.6, 27, sz, 1, 0.45);
+    const storm = new THREE.Mesh(new THREE.CircleGeometry(30, 40), new THREE.MeshBasicMaterial({ color: '#4a4a78', transparent: true, opacity: 0.12, depthWrite: false })); storm.rotation.x = -Math.PI / 2; storm.position.set(Q.x, 0.06, Q.z); scene.add(storm);
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2 + 0.4, x = Q.x + Math.cos(a) * (Q.r - 4), z = Q.z + Math.sin(a) * (Q.r - 4); if (onBridge(x, z, 2)) continue; prim(new THREE.CylinderGeometry(0.12, 0.18, 4.5, 6), '#7a7488', x, 2.25, z, { hit: 0.3 }); glow(new THREE.SphereGeometry(0.3, 10, 8), '#bfe8ff', x, 4.7, z, 1, 0.9); }
+  }
+  // Harold's Hall: a giant's dining hall open to the sky, with columns, a giant chair, a goblet and a boot
+  { const Q = L.isles[7];
+    prim(new THREE.CircleGeometry(Q.r - 3, 56), '#d8c8a8', Q.x, 0.03, Q.z, { rx: -Math.PI / 2, cast: false });
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2 + 0.39, x = Q.x + Math.cos(a) * (Q.r - 4), z = Q.z + Math.sin(a) * (Q.r - 4); if (onBridge(x, z, 3)) continue; prim(new THREE.CylinderGeometry(1.3, 1.5, 12, 10), '#e8e0d0', x, 6, z, { hit: 1.6 }); prim(box(3.4, 0.8, 3.4), '#d8d0c0', x, 12.3, z); }
+    const cx = Q.x, cz = Q.z - Q.r + 7;
+    prim(box(9, 1.6, 8), '#8a5a3a', cx, 3.6, cz, { hit: 5 }); prim(box(9, 10, 1.4), '#7a4a2e', cx, 8.4, cz - 3.6);
+    for (const [ox, oz] of [[-4, -3.4], [4, -3.4], [-4, 3.4], [4, 3.4]]) prim(box(1, 3, 1), '#6a3e22', cx + ox, 1.5, cz + oz);
+    prim(new THREE.CylinderGeometry(1.6, 0.9, 3.4, 16, 1, true), '#ffd23f', Q.x + 11, 1.7, Q.z + 4, { hit: 1.6 });
+    prim(box(2.6, 3, 5), '#6a4a3a', Q.x - 12, 1.5, Q.z + 3, { ry: 0.5, hit: 2.4 });
+  }
+  // The Sky Keep: the castle itself, with towers, banners and a tiled courtyard in front for the last fight
+  { const Q = L.isles[8];
+    prim(new THREE.CircleGeometry(Z.keep.r, 56), '#d4cce0', Z.keep.x, 0.03, Z.keep.z, { rx: -Math.PI / 2, cast: false });
+    for (let i = 0; i < 4; i++) prim(new THREE.RingGeometry(4 + i * 5, 4.4 + i * 5, 56), '#b8aed0', Z.keep.x, 0.036, Z.keep.z, { rx: -Math.PI / 2, cast: false });
+    place('building_castle_blue', Q.x, Q.z - Q.r + 4, 15, 0);
+    for (const s of [-1, 1]) { place('building_tower_A_red', Q.x + s * 20, Q.z - Q.r + 10, 8.5, 0); place('flag_blue', Q.x + s * 7, Q.z - Q.r + 18, S_PROP * 2.4, 0, { collide: false }); }
+  }
+  // blossom trees round the edges of the friendly islands, well apart, and a few rocks
+  const blossom = natural('CommonTree_5', { h: 1.9, pal: ['#a8548a', '#ffc8e0'] }), leafy = natural('CommonTree_1', { h: 1.8, pal: PAL.spring });
+  const rockT = natural('Rock_Medium_1', { h: 1, bark: '#c8c0d8' });
+  for (const [qi, want] of [[0, 9], [1, 5], [2, 5], [3, 7], [4, 6], [5, 4]]) {
+    const Q = L.isles[qi]; let n = want;
+    for (let i = 0; i < want * 4 && n > 0; i++) {
+      const a = rng() * 6.28, rr = Q.r * (0.7 + rng() * 0.2), x = Q.x + Math.cos(a) * rr, z = Q.z + Math.sin(a) * rr;
+      if (onBridge(x, z, 3) || !free(x, z, 4.5) || Math.sin(a) > 0.35 || Math.hypot(x - V.x, z - V.z) < 11) continue;
+      put(rng() < 0.6 ? blossom : leafy, x, 0, z, 2.3 + rng() * 0.6); colliders.push({ x, z, r: 1.1 }); n--;
+    }
+  }
+  for (const qi of [3, 4, 6, 7]) { const Q = L.isles[qi]; for (let i = 0; i < 4; i++) { const a = rng() * 6.28, rr = Q.r * (0.75 + rng() * 0.15), x = Q.x + Math.cos(a) * rr, z = Q.z + Math.sin(a) * rr; if (onBridge(x, z, 3) || !free(x, z, 3)) continue; put(rockT, x, 0, z, 1.4 + rng()); colliders.push({ x, z, r: 0.9 }); } }
+  for (const [tpl, list] of lists) instanced(tpl, list, { flat: true });
 }

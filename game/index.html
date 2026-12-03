@@ -860,7 +860,7 @@
   #menu button { --c: #ffd84a; background: linear-gradient(180deg, color-mix(in srgb, var(--c) 55%, #fff), var(--c) 55%, color-mix(in srgb, var(--c) 80%, #000)); color: #fff; text-shadow: 0 2px 0 color-mix(in srgb, var(--c) 45%, #000), 0 0 3px rgb(0 0 0 / .35); border-width: 3px; border-radius: 14px; box-shadow: inset 0 3px 0 rgb(255 255 255 / .55), inset 0 -3px 0 rgb(0 0 0 / .15), 0 4px 0 var(--ink); }
   #menu button img { filter: drop-shadow(0 2px 0 rgb(0 0 0 / .35)); }
   #b-skills { --c: #f2b416 !important; } #b-bag { --c: #f07a2c !important; } #b-quests { --c: #3a8fe8 !important; } #b-craft { --c: #3fae4a !important; }
-  #b-crew { --c: #e0483e !important; } #b-look { --c: #e85fa8 !important; } #b-opts { --c: #7a6ad8 !important; }
+  #b-crew { --c: #e0483e !important; } #b-look { --c: #e85fa8 !important; } #b-opts { --c: #7a6ad8 !important; } #b-friends { --c: #2fa89a !important; }
   #menu button[aria-pressed="true"] { transform: translateY(2px) scale(1.04); box-shadow: inset 0 3px 0 rgb(255 255 255 / .55), 0 2px 0 var(--ink), 0 0 0 3px #fff8c8; }
   .panel { border-width: 3.5px; }
   body.sheet-open:not(.sheet-bag) #hotbar { display: none; }
@@ -1173,6 +1173,21 @@
   #friendsui .fr-acts button { padding: 5px 9px; border-radius: 8px; border: 1.5px solid #d6b47a; background: #fff0c4; font: 700 12px var(--body, sans-serif); color: #4a2a12; cursor: pointer; }
   #friendsui .fr-acts button:hover { background: #ffe08a; }
   #friendsui .fr-acts .fr-rm { background: none; border-color: transparent; color: #a8785a; }
+  #friendsui .fr-tabs { display: flex; gap: 4px; flex: 1; }
+  #friendsui .fr-tabs button { border: 0; background: none; padding: 4px 10px 6px; border-radius: 10px 10px 0 0; font: 800 17px/1.1 var(--display, serif); color: #9a7a56; cursor: pointer; border-bottom: 2.5px solid transparent; }
+  #friendsui .fr-tabs button small { font: 700 11px/1 var(--body, sans-serif); color: inherit; opacity: .8; margin-left: 2px; }
+  #friendsui .fr-tabs button[aria-selected="true"] { color: #4a2a12; border-bottom-color: #b48a4a; }
+  #friendsui .fr-tabs button:hover { color: #4a2a12; }
+  #friendsui .fr-head { align-items: flex-end; padding-bottom: 0; }
+  #friendsui .fr-list { max-height: min(52vh, 420px); overflow: auto; padding-right: 2px; }
+  #friendsui .fr-row.me { background: #fff4d6; }
+  #friendsui .fr-tag { display: inline-block; vertical-align: 1px; margin-left: 4px; padding: 1px 6px; border-radius: 6px; background: #e4f3ec; color: #2a7a66; font: 800 10px/1.4 var(--body, sans-serif); letter-spacing: .04em; }
+  #friendsui .fr-who small em { font-style: normal; color: #3a8a5a; }
+  #friendsui .fr-acts .fr-plus { background: #e4f3ec; border-color: #9ccbb8; color: #24614f; }
+  #friendsui .fr-acts .fr-rm.armed { background: #fbe2dc; border-color: #e0a090; color: #a03a2a; }
+  #friendsui .fr-empty a { color: #2a7a66; font-weight: 800; }
+  #b-friends { position: relative; }
+  #b-friends .fr-badge { position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: #4cc46a; color: #fff; font: 800 11px/14px var(--display, sans-serif); border: 2px solid var(--ink); text-shadow: none; }
   #friendsui .fr-empty, #friendsui .fr-hint { font: 600 12px/1.4 var(--body, sans-serif); color: #8a6a4a; margin: 8px 2px 0; }
   #chatlog p.ann { color: #ffd23f; font-style: normal; font-weight: 700; }
   #chatlog p.old { opacity: 0; }
@@ -1469,8 +1484,7 @@
   body .gearbtn { border-radius: 10px; }
   body .gtop .hint { margin: 0 0 8px; }
   body .dfig b { font-family: var(--title); font-size: 17px; color: var(--twi2); }
-  /* ================= v99 UI: finishing pass on the v90 storybook style =================
-     One family everywhere: vellum cards with a fine edge, twilight plates with gold lettering, gold for "chosen".
+  /* ================= v99 UI: finishing pass on the v90 storybook style ==========     One family everywhere: vellum cards with a fine edge, twilight plates with gold lettering, gold for "chosen".
      Older thick cartoon outlines and stray purples are brought into line; nothing here changes behaviour. */
   :root { --edge-soft: #b59563; --ink2: #5a3c22; --twi-ink: #241b46; --gold-btn: linear-gradient(180deg, #fff0c2, #e6b955 60%, #d49b32); }
   body ::selection { background: rgb(201 162 83 / .35); }
@@ -1729,6 +1743,32 @@
   body.sheet-bag #status { visibility: hidden; }
   body.sheet-open #chips { visibility: hidden; }
   @media (max-width: 1100px) { body.sheet-quests #status { visibility: hidden; } }
+=======
+
+  /* ---- story moments (Dec 3, storyline thread): cinematic bars, chapter ribbon, memory scenes ---- */
+  #cinebars i { position: fixed; left: 0; right: 0; height: 0; background: #120a18; z-index: 3; pointer-events: none; transition: height .45s cubic-bezier(.2,.8,.2,1); box-shadow: 0 0 24px rgb(0 0 0 / .35); }
+  #cinebars i:first-child { top: 0; } #cinebars i:last-child { bottom: 0; }
+  body.cine #cinebars i { height: min(9vh, 64px); }
+  body.cine #tracker, body.cine #minimap, body.cine #hotbar { opacity: .3; transition: opacity .4s; }
+  #dialog .chapribbon { display: none; }
+  #dialog.story .chapribbon { display: block; position: absolute; top: -13px; right: 26px; padding: 3px 14px 4px; border-radius: 999px; background: linear-gradient(#5a3a9a, #3e2670); color: #ffe9a8; font: 700 12px/1.2 var(--title, Cinzel, serif); letter-spacing: .06em; text-transform: uppercase; border: 2px solid #c9a253; box-shadow: 0 3px 0 rgb(0 0 0 / .25); }
+  #dialog.story { box-shadow: 0 0 0 3px rgb(201 162 83 / .55), 0 14px 40px rgb(20 8 30 / .45); }
+  #memory { position: fixed; inset: 0; z-index: 45; display: grid; place-items: center; padding: 24px; cursor: pointer; background: radial-gradient(ellipse at 50% 45%, rgb(40 60 110 / .82), rgb(6 8 24 / .96) 75%); animation: memin .9s ease both; }
+  #memory.out { animation: memout .7s ease both; }
+  #memory .mem-glow { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 50% 40%, rgb(190 220 255 / .18), transparent 55%); animation: memglow 5s ease-in-out infinite alternate; }
+  #memory .mem-card { position: relative; width: min(620px, 100%); text-align: center; color: #eaf2ff; }
+  #memory small { display: block; font: 700 13px/1 var(--body, sans-serif); letter-spacing: .18em; text-transform: uppercase; color: #a9c4ff; margin-bottom: 8px; }
+  #memory h2 { font: 700 clamp(24px, 4vw, 34px)/1.15 var(--title, Cinzel, serif); color: #fff4d6; margin: 0 0 18px; text-shadow: 0 0 18px rgb(150 190 255 / .6); }
+  #memory .mem-text p { font: 600 clamp(16px, 2.2vw, 19px)/1.6 var(--body, Nunito, sans-serif); margin: 0 0 14px; opacity: 0; transform: translateY(8px); transition: opacity .9s ease, transform .9s ease; text-shadow: 0 2px 6px rgb(0 0 0 / .5); }
+  #memory .mem-text p.on { opacity: 1; transform: none; }
+  #memory .mem-text p:first-child { font-style: italic; color: #c8d8ff; }
+  #memory button { margin-top: 10px; width: auto; min-width: 220px; padding-inline: 36px; opacity: 0; pointer-events: none; transition: opacity .6s; }
+  #memory.done button { opacity: 1; pointer-events: auto; }
+  #memory .mem-hint { position: absolute; bottom: 18px; left: 0; right: 0; text-align: center; font: 700 12px/1 var(--body, sans-serif); color: #8aa4d8; letter-spacing: .1em; }
+  #memory.done .mem-hint { display: none; }
+  @keyframes memin { from { opacity: 0; backdrop-filter: blur(0); } to { opacity: 1; } }
+  @keyframes memout { to { opacity: 0; } }
+  @keyframes memglow { from { opacity: .6; } to { opacity: 1; } }
 </style>
 
 <div id="stage"></div>
@@ -1749,6 +1789,7 @@
   <button id="b-craft" hidden aria-pressed="false" title="Craft" aria-label="Craft"><img data-icon="hammer" alt="">Craft</button>
   <button id="b-crew" aria-pressed="false" title="Crew" aria-label="Crew"><img data-icon="shield" alt="">Crew</button>
   <button id="b-look" hidden aria-pressed="false" title="Look" aria-label="Look"><img data-icon="mirror" alt="">Look</button>
+  <button id="b-friends" aria-pressed="false" title="Friends (L)" aria-label="Friends"><img data-icon="heart" alt="">Friends</button>
   <button id="b-opts" aria-pressed="false" title="Options" aria-label="Options"><img data-icon="gear" alt="">Options</button>
 </nav>
 
