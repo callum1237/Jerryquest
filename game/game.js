@@ -6292,13 +6292,13 @@ function renderSheet() {
     $('l-cape').onclick = () => { S.look.cape = !S.look.cape; applyLook(); save(); renderSheet(); };
   } else if (sheetMode === 'opts') {
     el.innerHTML = `<h3>Options</h3><div class="opts">
-      <button id="o-style" aria-pressed="${styled.on}">Storybook look: ${styled.on ? 'On' : 'Off'}</button>
-      <button id="o-guide" aria-pressed="${S.guideOn !== false}">Quest arrow: ${S.guideOn !== false ? 'On' : 'Off'}</button>
+      <button id="o-style" class="tgl" aria-pressed="${styled.on}"><span>Storybook look</span><i aria-hidden="true"></i></button>
+      <button id="o-guide" class="tgl" aria-pressed="${S.guideOn !== false}"><span>Quest arrow</span><i aria-hidden="true"></i></button>
       <h4>Graphics</h4>
       <div class="seg" id="o-gfx">${[['auto', 'Auto'], ['high', 'High'], ['medium', 'Medium'], ['low', 'Low']].map(([k, nm]) => `<button data-gfx="${k}" aria-pressed="${gfxMode === k}">${nm}</button>`).join('')}</div>
       <p class="hint">${gfxMode === 'auto' ? `Auto picks for your computer (now ${gfxLevel === 'high' ? 'High' : gfxLevel === 'medium' ? 'Medium' : 'Low'}).` : 'Low is smoothest on older computers and laptops.'}</p>
-      <button id="o-full" aria-pressed="${isFull()}">Fullscreen: ${isFull() ? 'On' : 'Off'} <small>(${keyOf('full')})</small></button>
-      <button id="o-fps" aria-pressed="${fpsShow}">Frame counter: ${fpsShow ? 'On' : 'Off'}</button>
+      <button id="o-full" class="tgl" aria-pressed="${isFull()}"><span>Fullscreen <small>${keyOf('full')}</small></span><i aria-hidden="true"></i></button>
+      <button id="o-fps" class="tgl" aria-pressed="${fpsShow}"><span>Frame counter</span><i aria-hidden="true"></i></button>
       <h4>Time of day</h4>
       <div class="seg" id="o-tod">${[['cycle', 'Day and night'], ['day', 'Day'], ['golden', 'Golden hour'], ['night', 'Night']].map(([k, nm]) => `<button data-tod="${k}" aria-pressed="${(S.tod || 'cycle') === k}">${nm}</button>`).join('')}</div>
       <h4>Sound</h4>
@@ -9699,9 +9699,10 @@ function drawMap(cv, full) {
     // place names on little ribbons
     for (const [name, x, z] of (Lm ? Lm.places : PLACES)) {
       const [u, v] = toPx(x, z), w = g.measureText(name).width + fs * 1.05 * dpr, h = fs * 1.45 * dpr;
-      g.fillStyle = '#7a4ac8'; g.strokeStyle = '#3a2010'; g.lineWidth = 2 * dpr;
-      g.beginPath(); g.roundRect(u - w / 2, v - h * 0.72, w, h, 6 * dpr); g.fill(); g.stroke();
-      g.fillStyle = '#fff3c4'; g.fillText(name, u, v + 1 * dpr);
+      // v99: twilight name plates with a fine gold edge, to match the window title bars
+      g.fillStyle = 'rgba(36,27,70,0.9)'; g.strokeStyle = '#d8b462'; g.lineWidth = 1.25 * dpr;
+      g.beginPath(); g.roundRect(u - w / 2, v - h * 0.72, w, h, 5 * dpr); g.fill(); g.stroke();
+      g.fillStyle = '#f6e3a6'; g.fillText(name, u, v + 1 * dpr);
     }
     // under each town: who is mayor, or that monsters hold it
     {
