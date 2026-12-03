@@ -420,8 +420,81 @@ Object.assign(QUESTS, {
     done: 'The Heartstone shattered into shards when the seal broke. Find them, hero.',
     need: { kills: 3 }, prefer: 'skel', reward: { coins: 60, xp: { hero: 200 } }, desc: 'Defeat 3 skeletons at the camp south-west of the village, then return to King Jerrold.',
   },
+  // Story steps between the bosses (Dec 3, Callum: "I want the gameplay to be a lot longer")
+  st_watch: {
+    story: true, chapter: 'Chapter 1', name: 'The Night Watch', giver: 'king', after: ['st_1'],
+    intro: `The dead are rising every night now, all over the valley, and Captain Rowan's guards cannot hold the roads alone. Before I send you after the shards, I need the valley safe enough to travel. Clear the roads: defeat 15 monsters anywhere in Jerry Valley.`,
+    ready: `The roads are quieter. Rowan says you fight like three of his guards. But the dead keep saying one word as they fall, over and over. A name. Fenwick went very quiet when I told him.`, done: `The roads are a little safer, thanks to you.`,
+    need: { kills: 15 }, reward: { coins: 120, xp: { hero: 400 } }, desc: 'Defeat 15 monsters anywhere in Jerry Valley, then return to King Jerrold.',
+  },
+  st_records: {
+    story: true, chapter: 'Chapter 1', name: 'The Torn Pages', giver: 'king', after: ['st_watch'],
+    intro: `Fenwick keeps the castle records in an old iron vault under the library. The lock has rusted shut after a hundred years. Bring him 5 iron ore (the iron rocks by the mine) so Brom can forge a new key, and let us see what the old books say about the Heartstone.`,
+    ready: `We opened the vault. Every book about the Heartstone is there... but a hundred years of pages have been torn out. All of them about the old Royal Wizard. Somebody did not want anyone to remember him. And the biggest shard? Fenwick says it fell into the Ember Cave.`, done: `The vault is open, but the pages about the Royal Wizard are gone.`,
+    need: { iron_ore: 5 }, reward: { coins: 150, xp: { hero: 500 } }, desc: 'Mine 5 iron ore and bring it to King Jerrold.',
+  },
+  st_trail: {
+    story: true, chapter: 'Chapter 1', name: "Harold's Trail", giver: 'king', after: ['st_crags', 'st_hollow'],
+    intro: `Grey is spreading out of Glimmerwood like spilled ink, and the monsters it touches turn nasty. Harold is feeding on dark magic. Bring me 5 dark essence from the monsters (they drop it now and then) and Fenwick will brew a charm to keep the grey off you in his forest.`,
+    ready: `Fenwick's charm is ready. He says the dark essence smells of something old... like a wizard's tower, long shut up. Now go to Glimmerwood and face Harold.`, done: `You carry Fenwick's charm against the grey.`,
+    need: { dark_essence: 5 }, reward: { coins: 220, xp: { hero: 700 } }, desc: 'Collect 5 dark essence from monsters (they drop it sometimes) and bring it to King Jerrold.',
+  },
+  st_frost_supply: {
+    story: true, chapter: 'Chapter 2', name: 'Picks for the Pass', giver: 'elder', after: ['st_frost1'], land: 'frost',
+    intro: `The road to the palace is buried under ice as hard as stone. Frida the Frostsmith can forge picks to cut through it, but she needs frostsilver. Mine 6 frostsilver ore from the blue rocks around Snowdrop and bring it to me.`,
+    ready: `Picks for everyone! While we dig, let me tell you a story. The Queen has sat beside the North Wardstone for a hundred years. She never sleeps. My granny said she was waiting for a friend who never came back.`, done: `The ice road is cut. Ogre's Pass lies ahead.`,
+    need: { frostsilver_ore: 6 }, reward: { coins: 450, xp: { hero: 4000 } }, desc: 'Mine 6 frostsilver ore in Frostwhisker Peaks and bring it to Elder Mittens.',
+  },
+  st_frost_letters: {
+    story: true, chapter: 'Chapter 2', name: 'Letters in the Ice', giver: 'elder', after: ['st_grumble'], land: 'frost',
+    intro: `Since Grumblefrost fell, the frost skeletons have been carrying something: little letters frozen in blocks of ice. Defeat 15 frost monsters and bring me whatever they carry. I want to know who the Queen is writing to.`,
+    ready: `We thawed them out. They are all from the Queen. Hundreds of them, a hundred years of letters, never sent. Every one starts the same: "My dear old friend ${DK}..." Hero, the Queen knew the Dark King. She knew him before he was the Dark King.`, done: `The Queen's letters sit drying by the fire. Nobody wants to read the rest.`,
+    need: { kills: 15 }, reward: { coins: 650, xp: { hero: 6500 } }, desc: 'Defeat 15 monsters in Frostwhisker Peaks for Elder Mittens.',
+  },
+  st_frost_harold: {
+    story: true, chapter: 'Chapter 2', name: 'Footprints in the Snow', giver: 'elder', after: ['st_thaw'], land: 'frost',
+    intro: `Harold left footprints in the snow as big as bathtubs, and monsters are following them like ducklings. Follow the trail out across the peaks and clear the monsters on it: defeat 20 frost monsters.`,
+    ready: `You followed them to the cliffs? And the footprints just... stopped at the edge, and went UP? Into the sky? Then whatever he is taking the Wardstone to, it is not on the ground. Go south, hero. The marsh folk sent a bird asking for help.`, done: `The footprints end at the cliff edge. Captain Barnaby can sail you south to Gobbler Marsh for Chapter 3.`,
+    need: { kills: 20 }, reward: { coins: 1400, xp: { hero: 15000 } }, desc: 'Defeat 20 monsters in Frostwhisker Peaks along Harold\'s trail.',
+  },
+  st_reeds: {
+    story: true, chapter: 'Chapter 3', name: 'Voices in the Reeds', giver: 'croakley', after: ['st_marsh1'], land: 'marsh',
+    intro: `The singing comes from deep in the reeds where no boat can go. Bring me 8 bogwood logs from the dark trees and we will build a raft and go and look. Bring a friend. Bring two.`,
+    ready: `We found one of them. Old Bartholomew the fisherman, standing in the water up to his waist, green as a frog and singing with his eyes shut. When he saw us he whispered just three words: "the witch's cauldron". Then he went back to singing.`, done: `The raft is tied up at Lilypad Landing. Nobody wants to use it again.`,
+    need: { bogwood_logs: 8 }, reward: { coins: 1800, xp: { hero: 24000 } }, desc: 'Chop 8 bogwood logs in Gobbler Marsh and bring them to Mayor Croakley.',
+  },
+  st_cure: {
+    story: true, chapter: 'Chapter 3', name: 'Clean Water', giver: 'croakley', after: ['st_mire'], land: 'marsh',
+    intro: `Mother Mire said clean water turns them back. Bramblewick can build a filter for the village well, but it needs mireiron from the deep pools. Fish up 5 mireiron ore and bring it here.`,
+    ready: `The filter works! Old Bartholomew drank a cup and turned from green to... a sort of pale green. He knew his own name! He says the bog-folk were singing to something under the Gobbler's pool. Something with a glowing stone in its belly.`, done: `The well runs clean. The bog-folk come to drink, one or two at a time.`,
+    need: { mireiron_ore: 5 }, reward: { coins: 2600, xp: { hero: 32000 } }, desc: 'Fish 5 mireiron ore from the deep pools in Gobbler Marsh and bring it to Mayor Croakley.',
+  },
+  st_hunters: {
+    story: true, chapter: 'Chapter 3', name: 'The Dark King\'s Hunters', giver: 'croakley', after: ['st_choice'], land: 'marsh',
+    intro: `Hero, something is hunting you. Shadows with too many eyes have been seen at the edge of the marsh, asking for "the one who touched the stone". Whatever you chose at the Wardstone, the Dark King has noticed. Defeat 20 monsters in the marsh before they reach the village.`,
+    ready: `They carried orders with a black seal: "Bring me the one who touched the stone. Unharmed. I want to talk." Talk? The Dark King wants to TALK to you? Well, he will have to wait. Professor Tinkerwell has written from Brassbolt Sands. Captain Barnaby can sail you south.`, done: `The hunters are gone, for now. Captain Barnaby can sail you to Brassbolt Sands for Chapter 4.`,
+    need: { kills: 20 }, reward: { coins: 3500, xp: { hero: 38000 } }, desc: 'Defeat 20 monsters in Gobbler Marsh.',
+  },
+  st_dig: {
+    story: true, chapter: 'Chapter 4', name: 'The Deep Scan', giver: 'tinkerwell', after: ['st_sand1'], land: 'sands',
+    intro: `My deep-scanner can see right through the sand, but it runs on sunstone. Mine me 6 sunstone from the glowing rocks and I will show you what the clockwork kingdom is hiding down there.`,
+    ready: `Look at the screen! There is the old city... the Colossus... and under ALL of it, deeper than anything should be, something huge and round and pale. Like a moon, buried in the earth. And it is moving, hero. Slowly, it is breathing.`, done: `Tinkerwell's scanner hums quietly. He has covered the screen with a tea towel.`,
+    need: { sunstone_ore: 6 }, reward: { coins: 4500, xp: { hero: 42000 } }, desc: 'Mine 6 sunstone in Brassbolt Sands and bring it to Professor Tinkerwell.',
+  },
+  st_pomp_trail: {
+    story: true, chapter: 'Chapter 4', name: 'The Shiny Trail', giver: 'tinkerwell', after: ['st_storm'], land: 'sands',
+    intro: `That invitation was addressed to Pompington, and every clockwork soldier out there has been polished to a mirror shine. He is close. Defeat 20 monsters out in the dunes and look for anything he dropped.`,
+    ready: `You found his diary! Listen: "Dear Diary, HE says when the Heartstone opens, everyone will finally know my name. I only have to take out one little stone. It is so heavy. It is so cold. It whispers." Oh, Pompington. What have you done?`, done: `Pompington's diary sits on Tinkerwell's bench, under a heavy spanner.`,
+    need: { kills: 20 }, reward: { coins: 6000, xp: { hero: 52000 } }, desc: 'Defeat 20 monsters in Brassbolt Sands and look for Pompington\'s trail.',
+  },
+  st_last_guard: {
+    story: true, chapter: 'Chapter 4', name: 'The Cracks of Light', giver: 'tinkerwell', after: ['st_colossus'], land: 'sands',
+    intro: `With the Colossus down, cracks are opening all over the plaza, and pale light is leaking out of them. Monsters are crawling up through the cracks! Defeat 25 of them before they reach Oasis Rest.`,
+    ready: `The cracks have stopped spreading. But that light, hero. It is the same pale light I saw on my scanner. Whatever is under the sand, it knows the Colossus is gone. And what is that shape rising in the north?`, done: `The cracks in the plaza glow faintly at night. Nobody walks there after dark.`,
+    need: { kills: 25 }, reward: { coins: 8000, xp: { hero: 70000 } }, desc: 'Defeat 25 monsters in Brassbolt Sands.',
+  },
   st_dragon: {
-    story: true, chapter: 'Chapter 1', name: "Gagron's Lair", giver: 'king', after: ['st_1'], bossType: 'boss_gagron',
+    story: true, chapter: 'Chapter 1', name: "Gagron's Lair", giver: 'king', after: ['st_records'], bossType: 'boss_gagron',
     intro: `When the Heartstone broke, its biggest shard fell into the Ember Cave, north-east of the castle. Something woke up down there: Gagron the Hideous, a fire dragon, and he is guarding it. Watch the ground: when it glows, his fire is coming. Jump, dash or run!`,
     ready: `You beat Gagron and brought back the shard! It is warm as a hearth. But he told you something else, did he not? That he GUARDED the Heartstone once, long before I was born, and that I "do not know what I guard". Hmph. Dragons say all sorts of things. He also says a pale giant threw the shard into his cave. Harold the Grotesque.`, done: `The Ember shard glows on its stand. Gagron lives by the village well now, and he keeps staring up at the castle.`,
     need: { boss: 1 }, reward: { coins: 200, xp: { hero: 700 } }, desc: 'Defeat Gagron the Hideous in the Ember Cave (north-east of the castle).',
@@ -433,7 +506,7 @@ Object.assign(QUESTS, {
     need: { boss: 1 }, reward: { coins: 150, xp: { hero: 500 } }, desc: 'Defeat Bonecrusher in the Grumble Crags (west).',
   },
   st_glimmer: {
-    story: true, chapter: 'Chapter 1', name: 'Harold the Grotesque', giver: 'king', after: ['st_crags', 'st_hollow'], bossType: 'boss_gloom',
+    story: true, chapter: 'Chapter 1', name: 'Harold the Grotesque', giver: 'king', after: ['st_trail'], bossType: 'boss_gloom',
     intro: `Bonecrusher and Rattlebones both said the same name: Harold. Harold the Grotesque, a giant as pale as milk, who handed out the shards like party favours. He sits in Glimmerwood, to the east, drinking the colour out of the forest with the last shard. He is ${DARK_KING}'s right hand in this land. Beat him, and bring that shard home.`,
     ready: `The Glimmerwood shard! All four pieces are home... and yet the Heartstone will not mend. And Harold got away? He laughed, said "HE is calling me", stepped into a shadow and was gone? I do not like that at all. Come back and speak with me.`, done: `The shards are home, but something is still wrong with the Heartstone. And Harold is out there somewhere.`,
     need: { boss: 1 }, reward: { coins: 300, xp: { hero: 900 } }, desc: 'Defeat Harold the Grotesque in Glimmerwood (east).',
@@ -459,13 +532,13 @@ Object.assign(QUESTS, {
     need: { kills: 6 }, reward: { coins: 300, xp: { hero: 2500 } }, desc: 'Defeat 6 frost monsters in Frostwhisker Peaks.',
   },
   st_grumble: {
-    story: true, chapter: 'Chapter 2', name: 'The Ogre of the Pass', giver: 'elder', after: ['st_frost1'], bossType: 'boss_grumble', land: 'frost',
+    story: true, chapter: 'Chapter 2', name: 'The Ogre of the Pass', giver: 'elder', after: ['st_frost_supply'], bossType: 'boss_grumble', land: 'frost',
     intro: 'The path to the Ice Palace is blocked by Grumblefrost, a snow ogre the size of a house. He rolls snowballs bigger than my cottage. When you see the long line on the ground, get out of its way! And when his axe sticks in the ice, hit him hard.',
     ready: 'Grumblefrost is snoring in a snowdrift! The pass is open.', done: 'The pass to the palace is clear, thanks to you.',
     need: { boss: 1 }, reward: { coins: 600, xp: { hero: 6000 } }, desc: 'Defeat Grumblefrost at Ogre\'s Pass (north-west of Snowdrop).',
   },
   st_twins: {
-    story: true, chapter: 'Chapter 2', name: 'The Avalanche Twins', giver: 'elder', after: ['st_grumble'], bossType: 'boss_twin_a', land: 'frost',
+    story: true, chapter: 'Chapter 2', name: 'The Avalanche Twins', giver: 'elder', after: ['st_frost_letters'], bossType: 'boss_twin_a', land: 'frost',
     intro: 'Hail and Sleet, the Avalanche Twins, guard Twins\' Ridge for the Queen. They share one strength between them: hurt one and the other gets furious. Bring a friend if you can, one for each twin!',
     ready: 'Both twins beaten at once! The snowmen are cheering. Well, they would be, if they could move.', done: 'Twins\' Ridge is quiet again.',
     need: { boss: 1 }, reward: { coins: 700, xp: { hero: 7000 } }, desc: 'Defeat both Avalanche Twins on Twins\' Ridge (north-east).',
@@ -480,24 +553,24 @@ Object.assign(QUESTS, {
     story: true, chapter: 'Chapter 2', name: 'Thaw', giver: 'elder', after: ['st_frost_boss'], land: 'frost', onStart: () => startThaw(),
     intro: 'Oh dear, oh dear. The Queen was right: her cold was holding the darkness back. The Wardstone of the North is cracking, and shadow wolves are coming for it. She will re-freeze it, but she needs time. Go to the palace and hold them off!',
     ready: `The Wardstone is frozen again... but only HALF of it. That pale giant, Harold, came out of the storm, ripped the other half clean off and walked away into the sky with it. He was BIGGER, hero. Much bigger than the stories say. And the Queen sends a warning: a man in very shiny armour came to her palace last month, asking all about Wardstones. Oh, and the Wardstone glowed when you touched it. Another memory.`,
-    done: `The north is safe, for now. Captain Barnaby can sail you south to Gobbler Marsh for Chapter 3.`,
+    done: `The north is safe, for now. But where did Harold go?`,
     need: { kills: 12 }, reward: { coins: 1200, xp: { hero: 12000 } }, desc: 'Defend the Wardstone at the Ice Palace: defeat 12 shadow wolves or frost monsters.',
   },
   // Chapter 3: Gobbler Marsh. Captain Barnaby sails there once the north is safe.
   st_marsh1: {
-    story: true, chapter: 'Chapter 3', name: 'Welcome to the Murk', giver: 'croakley', after: ['st_thaw'], land: 'marsh',
+    story: true, chapter: 'Chapter 3', name: 'Welcome to the Murk', giver: 'croakley', after: ['st_frost_harold'], land: 'marsh',
     intro: `Ribbit! Oh! Sorry, a visitor. I am Mayor Croakley of Lilypad Landing. Things keep VANISHING here: boots, boats, a whole bridge. And now... people. Three of my fishermen went out last week and never came home. Something is wrong in this marsh, and the slimes and bats are getting bolder every night. Thin them out for us, would you?`,
     ready: `The bog is a bit less bitey. But listen. At night, out in the reeds, I can hear my fishermen SINGING. They should not be singing, hero. They should be home.`, done: 'Lilypad Landing breathes easier, thanks to you.',
     need: { kills: 8 }, reward: { coins: 1500, xp: { hero: 20000 } }, desc: 'Defeat 8 monsters in Gobbler Marsh.',
   },
   st_mire: {
-    story: true, chapter: 'Chapter 3', name: 'Mother Mire', giver: 'croakley', after: ['st_marsh1'], bossType: 'boss_mire', land: 'marsh',
+    story: true, chapter: 'Chapter 3', name: 'Mother Mire', giver: 'croakley', after: ['st_reeds'], bossType: 'boss_mire', land: 'marsh',
     intro: `Mother Mire, the bog witch of Mire Hollow, says she is guarding the Marsh Wardstone. But her cauldron bubbles all night, and every time it does, someone else goes missing. Go and ask her some questions. With your sword out.`,
     ready: `She was turning my villagers into bog creatures? For the Dark King's army? All for a promise of being young again? That is the most horrible thing I have ever heard. The poor things are still out in the reeds, singing.`, done: `Mire Hollow is quiet. The cauldron has gone cold, and the singing is softer now.`,
     need: { boss: 1 }, reward: { coins: 2500, xp: { hero: 30000 } }, desc: 'Defeat Mother Mire in Mire Hollow (west).',
   },
   st_sogg: {
-    story: true, chapter: 'Chapter 3', name: 'The Sunken Knight', giver: 'croakley', after: ['st_mire'], bossType: 'boss_sogg', land: 'marsh',
+    story: true, chapter: 'Chapter 3', name: 'The Sunken Knight', giver: 'croakley', after: ['st_cure'], bossType: 'boss_sogg', land: 'marsh',
     intro: 'A knight has risen out of the Sunken Ruins! Rusty, soggy and VERY cross. Mother Mire must have woken him. He has been underwater for a hundred years, so he might know where the Wardstone went. Beat some sense into him!',
     ready: 'Sir Soggington says the Wardstone is in the Gobbler\'s BELLY? Well, that explains the burping.', done: 'Sir Soggington dries out by the well now, teaching sword drills to the tadpoles.',
     need: { boss: 1 }, reward: { coins: 2800, xp: { hero: 34000 } }, desc: 'Defeat Sir Soggington in the Sunken Ruins (east).',
@@ -523,18 +596,18 @@ Object.assign(QUESTS, {
   st_choice: {
     story: true, chapter: 'Chapter 3', name: 'Light or Dark', giver: 'croakley', after: ['st_gobbler'], land: 'marsh', onStart: () => openPathChoice(),
     intro: 'The Marsh Wardstone has split into a black half and a white half. They hum when you come near. Mother Mire says whoever touches them first takes in their power. Dark, light... or neither. Choose carefully, hero. (The King\'s wizard can undo it later, for a price.)',
-    ready: 'It is done. The halves have gone quiet. You feel... different.', done: 'You made your choice at the Marsh Wardstone.',
+    ready: 'It is done. The halves have gone quiet. You feel... different.', done: 'You made your choice at the Marsh Wardstone. Something out in the marsh felt it too.',
     need: { choice: 1 }, reward: { coins: 3000, xp: { hero: 30000 } }, desc: 'Touch the Wardstone halves and choose: Vampire, Angel or Human. (Talk to Mayor Croakley.)',
   },
   // Chapter 4: Brassbolt Sands. Captain Barnaby sails there once you have chosen your path.
   st_sand1: {
-    story: true, chapter: 'Chapter 4', name: 'Sand in Everything', giver: 'tinkerwell', after: ['st_choice'], land: 'sands',
+    story: true, chapter: 'Chapter 4', name: 'Sand in Everything', giver: 'tinkerwell', after: ['st_hunters'], land: 'sands',
     intro: 'Ah! A visitor! Mind the gears. I am Professor Tinkerwell, last engineer of old Brassbolt. Under this sand sleeps a whole clockwork kingdom, and something is WINDING IT BACK UP. Clockwork soldiers marching about, sand gloops in my socks... Clear some out so I can think!',
     ready: 'Splendid! Those soldiers had fresh oil in their joints. Someone is maintaining them. Someone with very shiny taste.', done: 'Oasis Rest can hear itself think again.',
     need: { kills: 10 }, reward: { coins: 5000, xp: { hero: 45000 } }, desc: 'Defeat 10 monsters in Brassbolt Sands.',
   },
   st_sphinx: {
-    story: true, chapter: 'Chapter 4', name: 'The Sphinx Engine', giver: 'tinkerwell', after: ['st_sand1'], land: 'sands',
+    story: true, chapter: 'Chapter 4', name: 'The Sphinx Engine', giver: 'tinkerwell', after: ['st_dig'], land: 'sands',
     intro: 'The Sphinx Engine guards the old kingdom\'s memory. It knows where the Desert Wardstone went, but it only talks to people who answer its riddles. Three right answers. Wrong answers make it... cross. Its voicebox, Cogsworth, stands between its paws.',
     ready: `Three riddles! You clever thing. The Sphinx says the Desert Wardstone sits in the chest of the Colossus, and has for nine hundred years, "to guard the sleeper below". What sleeper? Oh, I do not like the sound of that at all.`, done: 'The Sphinx Engine purrs when you walk past now.',
     need: { riddles: 3 }, reward: { coins: 4000, xp: { hero: 40000 } }, desc: 'Answer 3 riddles at the Sphinx Engine (west). Talk to Cogsworth.',
@@ -546,7 +619,7 @@ Object.assign(QUESTS, {
     need: { crates: 4 }, reward: { coins: 4500, xp: { hero: 42000 } }, desc: 'Find the 4 lost caravan crates in the sandstorm.',
   },
   st_pomp: {
-    story: true, chapter: 'Chapter 4', name: 'The Shiny Traitor', giver: 'tinkerwell', after: ['st_storm'], bossType: 'boss_pomp', land: 'sands',
+    story: true, chapter: 'Chapter 4', name: 'The Shiny Traitor', giver: 'tinkerwell', after: ['st_pomp_trail'], bossType: 'boss_pomp', land: 'sands',
     intro: `Pompington is working for the Dark King! He has stolen my battle-suit from Rustwind Yard: rockets, a big sword, the lot. I think he is the one who cracked your Heartstone, hero. Go and get my suit back, and get the truth out of him.`,
     ready: `So it WAS him. Pompington pried the core out of the Heartstone with his own hands, for a promise of glory. And then a letter came for him, and every scrap of gold on that suit burned away in front of you? The Dark King does not forgive failure. Remember that.`, done: `Pompington sits at Oasis Rest, staring at nothing. Somebody should talk to him, one day.`,
     need: { boss: 1 }, reward: { coins: 7000, xp: { hero: 60000 } }, desc: 'Defeat Sir Percival Pompington in Rustwind Yard (east).',
@@ -558,7 +631,7 @@ Object.assign(QUESTS, {
     need: { boss: 1 }, reward: { coins: 10000, xp: { hero: 90000 } }, desc: 'Defeat the Brassbolt Colossus in Colossus Plaza (north).',
   },
   st_castle: {
-    story: true, chapter: 'Chapter 4', name: 'The Floating Castle', giver: 'tinkerwell', after: ['st_colossus'], land: 'sands',
+    story: true, chapter: 'Chapter 4', name: 'The Floating Castle', giver: 'tinkerwell', after: ['st_last_guard'], land: 'sands',
     intro: 'Something huge is rising behind the plaza. Go to the lookout on the north road and see what it is. Take your friends. Take biscuits.',
     ready: `A castle. Floating. That is HIS castle, hero. And a bird just came from King Jerrold. He says he is sorry. He has always known who was locked inside the Heartstone. His grandfather made him promise never to tell anyone, not even you.`, done: `The Floating Castle hangs in the sky. Chapter 5 is coming soon!`,
     need: { castle: 1 }, reward: { coins: 6000, xp: { hero: 50000 } }, desc: 'Go to the lookout north of Oasis Rest and see what is rising.',
@@ -568,10 +641,10 @@ Object.assign(QUESTS, {
 // The Prologue and Chapters 1 to 4 are playable; Chapter 5 is the plan.
 const CHAPTERS = [
   { id: 'pro', tag: 'Prologue', name: 'The Crack', land: 'Jerry Valley', quests: ['st_1'] },
-  { id: 'c1', tag: 'Chapter 1', name: 'The Shards', land: 'Jerry Valley', quests: ['st_dragon', 'st_crags', 'st_glimmer', 'st_hollow', 'st_socket'] },
-  { id: 'c2', tag: 'Chapter 2', name: 'The Frozen North', land: 'Frostwhisker Peaks', quests: ['st_frost1', 'st_grumble', 'st_twins', 'st_frost_boss', 'st_thaw'] },
-  { id: 'c3', tag: 'Chapter 3', name: 'The Hungry Swamp', land: 'Gobbler Marsh', quests: ['st_marsh1', 'st_mire', 'st_sogg', 'st_goon', 'st_lantern', 'st_gobbler', 'st_choice'] },
-  { id: 'c4', tag: 'Chapter 4', name: 'The Clockwork Ruins', land: 'Brassbolt Sands', quests: ['st_sand1', 'st_sphinx', 'st_storm', 'st_pomp', 'st_colossus', 'st_castle'] },
+  { id: 'c1', tag: 'Chapter 1', name: 'The Shards', land: 'Jerry Valley', quests: ['st_watch', 'st_records', 'st_dragon', 'st_crags', 'st_hollow', 'st_trail', 'st_glimmer', 'st_socket'] },
+  { id: 'c2', tag: 'Chapter 2', name: 'The Frozen North', land: 'Frostwhisker Peaks', quests: ['st_frost1', 'st_frost_supply', 'st_grumble', 'st_frost_letters', 'st_twins', 'st_frost_boss', 'st_thaw', 'st_frost_harold'] },
+  { id: 'c3', tag: 'Chapter 3', name: 'The Hungry Swamp', land: 'Gobbler Marsh', quests: ['st_marsh1', 'st_reeds', 'st_mire', 'st_cure', 'st_sogg', 'st_goon', 'st_lantern', 'st_gobbler', 'st_choice', 'st_hunters'] },
+  { id: 'c4', tag: 'Chapter 4', name: 'The Clockwork Ruins', land: 'Brassbolt Sands', quests: ['st_sand1', 'st_dig', 'st_sphinx', 'st_storm', 'st_pomp_trail', 'st_pomp', 'st_colossus', 'st_last_guard', 'st_castle'] },
   { id: 'c5', tag: 'Chapter 5', name: 'Castle in the Clouds', land: 'The Floating Castle', quests: [], soon: true },
 ];
 function chapterNow() {
@@ -648,6 +721,9 @@ function parseSave(d) {
       // v87: perks moved to levels 10, 25, 40, 50, then 60, 75, 90, 100 (inside levels 20, 50, 80, 100, 120...)
       if (!d.v87) { S.v87 = 1; if (S.started && S.hero.xp > 0) S.v87Note = 1; const mv = { 25: 20, 75: 80, 125: 120, 175: 180 }; for (const key of ['perks', 'perkBan']) if (S[key]) { const o = {}; for (const [k, v] of Object.entries(S[key])) o[mv[k] || k] = v; S[key] = o; } }
       if (!d.v80) { S.v80 = 1; if (Object.values(S.hero.alloc).some((v) => v > 0)) { S.hero.alloc = { atk: 0, def: 0, hp: 0, mag: 0 }; S.v80Refund = 1; } }
+      // Dec 3: new story steps were added between the bosses. Steps before a quest you've started count as done.
+      const passed = (k) => { for (const a of (QUESTS[k].after || [])) if (S.quests[a] && S.quests[a].state !== 'done') { S.quests[a].state = 'done'; passed(a); } };
+      for (const k of Object.keys(QUESTS)) if (QUESTS[k].story && S.quests[k] && S.quests[k].state !== 'todo') passed(k);
       S.owned = S.owned.filter((k) => GEAR[k]);
       for (const sl of ['weapon', 'shield', 'armour']) if (!GEAR[S.equip[sl]]) S.equip[sl] = f.equip[sl];
       delete S.cls;
@@ -5720,7 +5796,7 @@ function questTarget(id) {
     if (b) return { x: b.home.x, z: b.home.y, inside: b.inside };
   }
   if (id === 'st_thaw') { const z = LANDS.frost.zones.palace; return { x: z.x, z: z.z, inside: 'frost' }; }
-  if (q.need.kills || q.need.bones) {
+  if (q.need.kills || q.need.bones || q.need.dark_essence) {
     let best = null, bd = 1e9;
     const zone = q.land || 'out', skel = q.prefer === 'skel' || q.need.bones;
     for (const e of enemies) if (!e.T.boss && e.hp > 0 && e.inside === zone && !e.T.town && (!skel || /^skel_/.test(e.type))) { const d = Math.hypot(e.pos.x - P.x, e.pos.z - P.z); if (d < bd) { bd = d; best = e; } }
