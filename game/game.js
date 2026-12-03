@@ -236,6 +236,7 @@ const gadgetMult = (k) => 1 + (((ARMOUR[S.equip.gadget] || {}).bonus || {})[k] |
 // Who drops what. Regular monsters roll this table; bosses always drop their trophy and may drop their weapon.
 const BOSS_WEAPON = { boss_gagron: 'k_flame', boss_crusher: 'k_cleaver', boss_gloom: 'm_gloom', boss_rattle: 'a_rattle', boss_twin_a: 'a_twin', boss_gobbler: 'k_tongue', boss_colossus: 'k_colossus', boss_pomp: 'a_pomp' };
 const DARK_KING = 'Morgoth the Menacing'; // working name, change it here
+const DK = DARK_KING.split(' ')[0]; // the Dark King's first name, used in the memory scenes
 // Everything can be sold. Treasures (rings, rubies, crowns) are rare drops worth a lot.
 const SELL = { treasure_map: 150, magma_shard: 220, obsidian_skull: 1200, dragon_heart: 6500, goon_hanky: 650, palm_logs: 22, sunstone_ore: 70, sphinx_coin: 600, pomp_monocle: 900, colossus_core: 1500, bogwood_logs: 14, mireiron_ore: 40, mire_charm: 500, rusty_helm: 500, gobbler_tooth: 800, grilled_shrimp: 5, grilled_trout: 12, fish_pie: 26, dragon_scale: 90, bread: 4, pie: 10, stew: 20, silver_ring: 40, ruby: 120, golden_crown: 400, frost_gem: 260, bone_dust: 3, dark_essence: 15, lucky_sock: 60, frost_crown: 300, gloom_hat: 60, rattle_tooth: 60, dark_omen: 500, logs: 3, oak_logs: 6, copper_ore: 4, iron_ore: 8, silver_ore: 15, gold_ore: 30, frostsilver_ore: 22, shrimp: 3, trout: 8, bones: 2 };
 const NODES = {
@@ -411,7 +412,7 @@ Object.assign(QUESTS, {
 Object.assign(QUESTS, {
   st_1: {
     story: true, chapter: 'Prologue', name: 'Darkness Stirs', giver: 'king', after: [],
-    intro: `For a hundred years the Heartstone kept the dark magic sealed away, and the kingdom knew only peace. Last night the Heartstone cracked. The seal is broken, and ${DARK_KING}'s servants are waking. The skeletons south-west of the village are the first of them. Show me you can stand against them: defeat 3.`,
+    intro: `For a hundred years the Heartstone kept the darkness locked away, and the kingdom forgot it was ever there. Last night the Heartstone cracked. The seal is broken, and ${DARK_KING} is waking. The dead are already rising: skeletons are crawling out of the old camp south-west of the village. Show me you can stand against them. Defeat 3.`,
     ready: 'You stood firm. Good. The kingdom will need that courage, for this is only the beginning.',
     done: 'The Heartstone shattered into shards when the seal broke. Find them, hero.',
     need: { kills: 3 }, prefer: 'skel', reward: { coins: 60, xp: { hero: 200 } }, desc: 'Defeat 3 skeletons at the camp south-west of the village, then return to King Jerrold.',
@@ -419,7 +420,7 @@ Object.assign(QUESTS, {
   st_dragon: {
     story: true, chapter: 'Chapter 1', name: "Gagron's Lair", giver: 'king', after: ['st_1'], bossType: 'boss_gagron',
     intro: `When the Heartstone broke, its biggest shard fell into the Ember Cave, north-east of the castle. Something woke up down there: Gagron the Hideous, a fire dragon, and he is guarding it. Watch the ground: when it glows, his fire is coming. Jump, dash or run!`,
-    ready: 'You beat Gagron and brought back the shard! It is warm as a hearth. And Gagron says a GIANT threw it into his cave? A pale fellow with black curls... Harold. Harold the Grotesque. Oh dear.', done: 'The Ember shard glows on its stand. Gagron will sulk in his cave for a while.',
+    ready: `You beat Gagron and brought back the shard! It is warm as a hearth. But he told you something else, did he not? That he GUARDED the Heartstone once, long before I was born, and that I "do not know what I guard". Hmph. Dragons say all sorts of things. He also says a pale giant threw the shard into his cave. Harold the Grotesque.`, done: `The Ember shard glows on its stand. Gagron lives by the village well now, and he keeps staring up at the castle.`,
     need: { boss: 1 }, reward: { coins: 200, xp: { hero: 700 } }, desc: 'Defeat Gagron the Hideous in the Ember Cave (north-east of the castle).',
   },
   st_crags: {
@@ -431,7 +432,7 @@ Object.assign(QUESTS, {
   st_glimmer: {
     story: true, chapter: 'Chapter 1', name: 'Harold the Grotesque', giver: 'king', after: ['st_crags', 'st_hollow'], bossType: 'boss_gloom',
     intro: `Bonecrusher and Rattlebones both said the same name: Harold. Harold the Grotesque, a giant as pale as milk, who handed out the shards like party favours. He sits in Glimmerwood, to the east, drinking the colour out of the forest with the last shard. He is ${DARK_KING}'s right hand in this land. Beat him, and bring that shard home.`,
-    ready: 'The Glimmerwood shard! Feel how it sparkles. All four pieces are home... and yet the Heartstone will not mend. And Harold kept saying "he promised"... Who promised? Come back and speak with me.', done: 'The shards are home, but something is still wrong with the Heartstone.',
+    ready: `The Glimmerwood shard! All four pieces are home... and yet the Heartstone will not mend. And Harold got away? He laughed, said "HE is calling me", stepped into a shadow and was gone? I do not like that at all. Come back and speak with me.`, done: `The shards are home, but something is still wrong with the Heartstone. And Harold is out there somewhere.`,
     need: { boss: 1 }, reward: { coins: 300, xp: { hero: 900 } }, desc: 'Defeat Harold the Grotesque in Glimmerwood (east).',
   },
   st_hollow: {
@@ -443,8 +444,8 @@ Object.assign(QUESTS, {
   st_socket: {
     story: true, chapter: 'Chapter 1', name: 'The Empty Socket', giver: 'king', after: ['st_crags', 'st_glimmer', 'st_hollow'],
     intro: `All four shards sit in the Heartstone, but look: there is a hole right in its heart, where the core should be. Old Fenwick says a powder of ground bones can show whose hands last touched it. Bring me 6 bones from the skeletons and we shall see.`,
-    ready: 'Fenwick sprinkles the powder... and the throne room glows! Scratch marks, all around the socket, from the INSIDE. Someone in this very room pried the core loose on purpose. And look: a footprint from a very shiny boot.',
-    done: 'Someone close to the throne cracked the Heartstone. Until we know who, the core is lost. A cold wind blows from the north. Take the ship at the lake pier to Frostwhisker Peaks.',
+    ready: `Fenwick sprinkles the powder... and the throne room glows! Scratch marks, all around the socket, from the INSIDE. Someone in this very room pried the core loose on purpose. And look: a footprint from a very shiny boot. Wait. The shards are glowing. There is something trapped in the stone... a memory.`,
+    done: `Someone close to the throne cracked the Heartstone. And that memory... a young wizard, smiling at my grandfather. Fenwick went white as milk when he saw it. A cold wind blows from the north. Take the ship at the lake pier to Frostwhisker Peaks.`,
     need: { bones: 6 }, reward: { coins: 250, xp: { hero: 1200 } }, desc: 'Defeat skeletons for bones (the camp south-west of the village), then bring King Jerrold 6 bones.',
   },
   // Chapter 2: a new land. Sail from the pier on the village lake to Frostwhisker Peaks.
@@ -468,28 +469,28 @@ Object.assign(QUESTS, {
   },
   st_frost_boss: {
     story: true, chapter: 'Chapter 2', name: 'The Ice Queen', giver: 'elder', after: ['st_twins'], bossType: 'boss_frost', land: 'frost',
-    intro: 'Queen Frostwhisker wants every land frozen solid, yours included. She thinks the cracked Heartstone means nobody can stop her. Her Ice Palace is straight north up the snowy path. Watch for her icy blasts, and when the ground glows, move!',
+    intro: `Queen Frostwhisker has frozen half the north and will not say why. The old folk say she has sat beside the North Wardstone for a hundred years without sleeping a wink. Whatever her reasons, her frost is killing our crops and her skeletons are killing our people. Her Ice Palace is straight north up the snowy path. Watch for her icy blasts, and when the ground glows, move!`,
     ready: 'The Queen is beaten and the snow is just snow again! You are a hero of the north as well as the valley.', done: 'Frostwhisker Peaks is free. The Queen sulks in her palace, much less frosty.',
     need: { boss: 1 }, reward: { coins: 800, xp: { hero: 8000 } }, desc: 'Defeat Queen Frostwhisker in the Ice Palace (north).',
   },
   st_thaw: {
     story: true, chapter: 'Chapter 2', name: 'Thaw', giver: 'elder', after: ['st_frost_boss'], land: 'frost', onStart: () => startThaw(),
     intro: 'Oh dear, oh dear. The Queen was right: her cold was holding the darkness back. The Wardstone of the North is cracking, and shadow wolves are coming for it. She will re-freeze it, but she needs time. Go to the palace and hold them off!',
-    ready: 'The Wardstone is frozen solid again! The Queen sends her thanks... and a warning. A man in VERY shiny armour came to her palace last month, asking all about Wardstones.',
-    done: 'The north is safe. But who was the shiny man? Captain Barnaby can sail you south to Gobbler Marsh for Chapter 3.',
+    ready: `The Wardstone is frozen again... but only HALF of it. That pale giant, Harold, came out of the storm, ripped the other half clean off and walked away into the sky with it. He was BIGGER, hero. Much bigger than the stories say. And the Queen sends a warning: a man in very shiny armour came to her palace last month, asking all about Wardstones. Oh, and the Wardstone glowed when you touched it. Another memory.`,
+    done: `The north is safe, for now. Captain Barnaby can sail you south to Gobbler Marsh for Chapter 3.`,
     need: { kills: 12 }, reward: { coins: 1200, xp: { hero: 12000 } }, desc: 'Defend the Wardstone at the Ice Palace: defeat 12 shadow wolves or frost monsters.',
   },
   // Chapter 3: Gobbler Marsh. Captain Barnaby sails there once the north is safe.
   st_marsh1: {
     story: true, chapter: 'Chapter 3', name: 'Welcome to the Murk', giver: 'croakley', after: ['st_thaw'], land: 'marsh',
-    intro: 'Ribbit! Oh! Sorry, a visitor. I am Mayor Croakley of Lilypad Landing. Things keep VANISHING here: boots, boats, a whole bridge last Tuesday. Something is eating the marsh. And now slimes and bats are everywhere. Thin them out for us, would you?',
-    ready: 'The bog is a bit less bitey already! Now, about those vanishing bridges...', done: 'Lilypad Landing breathes easier, thanks to you.',
+    intro: `Ribbit! Oh! Sorry, a visitor. I am Mayor Croakley of Lilypad Landing. Things keep VANISHING here: boots, boats, a whole bridge. And now... people. Three of my fishermen went out last week and never came home. Something is wrong in this marsh, and the slimes and bats are getting bolder every night. Thin them out for us, would you?`,
+    ready: `The bog is a bit less bitey. But listen. At night, out in the reeds, I can hear my fishermen SINGING. They should not be singing, hero. They should be home.`, done: 'Lilypad Landing breathes easier, thanks to you.',
     need: { kills: 8 }, reward: { coins: 1500, xp: { hero: 20000 } }, desc: 'Defeat 8 monsters in Gobbler Marsh.',
   },
   st_mire: {
     story: true, chapter: 'Chapter 3', name: 'Mother Mire', giver: 'croakley', after: ['st_marsh1'], bossType: 'boss_mire', land: 'marsh',
-    intro: 'Mother Mire, the bog witch of Mire Hollow, says she is guarding the Marsh Wardstone from "the Gobbler". But her cauldron bubbles all night, and things vanish whenever it does. Go and ask her some questions. Politely! With your sword out.',
-    ready: 'So she was FEEDING the Gobbler? For a promise of being young again? Oh, that is dreadful. And very on-brand for a witch.', done: 'Mire Hollow is quiet. The cauldron has gone cold.',
+    intro: `Mother Mire, the bog witch of Mire Hollow, says she is guarding the Marsh Wardstone. But her cauldron bubbles all night, and every time it does, someone else goes missing. Go and ask her some questions. With your sword out.`,
+    ready: `She was turning my villagers into bog creatures? For the Dark King's army? All for a promise of being young again? That is the most horrible thing I have ever heard. The poor things are still out in the reeds, singing.`, done: `Mire Hollow is quiet. The cauldron has gone cold, and the singing is softer now.`,
     need: { boss: 1 }, reward: { coins: 2500, xp: { hero: 30000 } }, desc: 'Defeat Mother Mire in Mire Hollow (west).',
   },
   st_sogg: {
@@ -513,7 +514,7 @@ Object.assign(QUESTS, {
   st_gobbler: {
     story: true, chapter: 'Chapter 3', name: 'The Gobbler', giver: 'croakley', after: ['st_lantern'], bossType: 'boss_gobbler', land: 'marsh',
     intro: 'The Gobbler is awake in its pool, north of the village. It lashes with its tongue, hides under the lily pads, and if it catches you... it SWALLOWS you. If that happens, wriggle! Mash attack and it will spit you out.',
-    ready: 'You beat the Gobbler! And it coughed up the Wardstone... but look. It has split in two.', done: 'The Gobbler sulks at the bottom of its pool. It has gone vegetarian.',
+    ready: `You beat the Gobbler! It coughed up the Wardstone... but look. It has split into a black half and a white half. And in the crack between them, something is glowing. Another memory.`, done: `The Gobbler sulks at the bottom of its pool. The missing villagers are coming home one by one, a bit green, but alive.`,
     need: { boss: 1 }, reward: { coins: 4000, xp: { hero: 50000 } }, desc: "Defeat the Gobbler in Gobbler's Pool (north).",
   },
   st_choice: {
@@ -532,7 +533,7 @@ Object.assign(QUESTS, {
   st_sphinx: {
     story: true, chapter: 'Chapter 4', name: 'The Sphinx Engine', giver: 'tinkerwell', after: ['st_sand1'], land: 'sands',
     intro: 'The Sphinx Engine guards the old kingdom\'s memory. It knows where the Desert Wardstone went, but it only talks to people who answer its riddles. Three right answers. Wrong answers make it... cross. Its voicebox, Cogsworth, stands between its paws.',
-    ready: 'Three riddles! You clever thing. And it said the Wardstone was taken to power "the Colossus"? Oh no. Oh no no no.', done: 'The Sphinx Engine purrs when you walk past now.',
+    ready: `Three riddles! You clever thing. The Sphinx says the Desert Wardstone sits in the chest of the Colossus, and has for nine hundred years, "to guard the sleeper below". What sleeper? Oh, I do not like the sound of that at all.`, done: 'The Sphinx Engine purrs when you walk past now.',
     need: { riddles: 3 }, reward: { coins: 4000, xp: { hero: 40000 } }, desc: 'Answer 3 riddles at the Sphinx Engine (west). Talk to Cogsworth.',
   },
   st_storm: {
@@ -543,20 +544,20 @@ Object.assign(QUESTS, {
   },
   st_pomp: {
     story: true, chapter: 'Chapter 4', name: 'The Shiny Traitor', giver: 'tinkerwell', after: ['st_storm'], bossType: 'boss_pomp', land: 'sands',
-    intro: 'Pompington is working for the Dark King! He has stolen my battle-suit from Rustwind Yard: rockets, a big sword, the lot. He was promised "glory beyond measure". Go and get my suit back. Try not to dent it. Actually, dent it as much as you like.',
-    ready: 'He cried? In the suit? Oh dear. Well, he says the Dark King promised to make him famous, then sent him a letter calling him "the shiny one" and never wrote again. Poor silly man.', done: 'Pompington is polishing pots at Oasis Rest to say sorry. Slowly.',
+    intro: `Pompington is working for the Dark King! He has stolen my battle-suit from Rustwind Yard: rockets, a big sword, the lot. I think he is the one who cracked your Heartstone, hero. Go and get my suit back, and get the truth out of him.`,
+    ready: `So it WAS him. Pompington pried the core out of the Heartstone with his own hands, for a promise of glory. And then a letter came for him, and every scrap of gold on that suit burned away in front of you? The Dark King does not forgive failure. Remember that.`, done: `Pompington sits at Oasis Rest, staring at nothing. Somebody should talk to him, one day.`,
     need: { boss: 1 }, reward: { coins: 7000, xp: { hero: 60000 } }, desc: 'Defeat Sir Percival Pompington in Rustwind Yard (east).',
   },
   st_colossus: {
     story: true, chapter: 'Chapter 4', name: 'The Brassbolt Colossus', giver: 'tinkerwell', after: ['st_pomp'], bossType: 'boss_colossus', land: 'sands',
-    intro: 'The Colossus is awake in its plaza, north of here, with the Wardstone ticking in its chest. Watch its fists: when one gets stuck in the ground, a gear pops loose. Hit it there! When its knees glow, JUMP its laser, or stand on a glowing pressure plate to short it out. At the end its core opens. That is your moment!',
-    ready: 'You did it! The Colossus is down and the Wardstone is safe. But... why is the sky going dark over the dunes?', done: 'The Colossus sits quietly in its plaza. Children climb on it now.',
+    intro: `The Colossus is awake in its plaza, north of here, with the Wardstone ticking in its chest. Watch its fists: when one gets stuck in the ground, a gear pops loose. Hit it there! When its knees glow, JUMP its laser, or stand on a glowing pressure plate to short it out. At the end its core opens. That is your moment! And hero... the Sphinx says it is not evil. It is a guard. I wonder what it has been guarding.`,
+    ready: `You did it, and the Wardstone is safe. But the Colossus was not our enemy, was it? It was a guard, watching something under the sand for nine hundred years. The Wardstone is glowing in your hands... another memory. And why is the sky going dark over the dunes?`, done: 'The Colossus sits quietly in its plaza. Children climb on it now.',
     need: { boss: 1 }, reward: { coins: 10000, xp: { hero: 90000 } }, desc: 'Defeat the Brassbolt Colossus in Colossus Plaza (north).',
   },
   st_castle: {
     story: true, chapter: 'Chapter 4', name: 'The Floating Castle', giver: 'tinkerwell', after: ['st_colossus'], land: 'sands',
     intro: 'Something huge is rising behind the plaza. Go to the lookout on the north road and see what it is. Take your friends. Take biscuits.',
-    ready: 'A castle. Floating. With purple windows. That is HIS castle, hero. The Dark King\'s. And it is flying towards the valley.', done: 'The Floating Castle hangs in the sky. Chapter 5 is coming soon!',
+    ready: `A castle. Floating. That is HIS castle, hero. And a bird just came from King Jerrold. He says he is sorry. He has always known who was locked inside the Heartstone. His grandfather made him promise never to tell anyone, not even you.`, done: `The Floating Castle hangs in the sky. Chapter 5 is coming soon!`,
     need: { castle: 1 }, reward: { coins: 6000, xp: { hero: 50000 } }, desc: 'Go to the lookout north of Oasis Rest and see what is rising.',
   },
 });
@@ -568,7 +569,7 @@ const CHAPTERS = [
   { id: 'c2', tag: 'Chapter 2', name: 'The Frozen North', land: 'Frostwhisker Peaks', quests: ['st_frost1', 'st_grumble', 'st_twins', 'st_frost_boss', 'st_thaw'] },
   { id: 'c3', tag: 'Chapter 3', name: 'The Hungry Swamp', land: 'Gobbler Marsh', quests: ['st_marsh1', 'st_mire', 'st_sogg', 'st_goon', 'st_lantern', 'st_gobbler', 'st_choice'] },
   { id: 'c4', tag: 'Chapter 4', name: 'The Clockwork Ruins', land: 'Brassbolt Sands', quests: ['st_sand1', 'st_sphinx', 'st_storm', 'st_pomp', 'st_colossus', 'st_castle'] },
-  { id: 'c5', tag: 'Chapter 5', name: 'The Dark King', land: 'The Floating Castle', quests: [], soon: true },
+  { id: 'c5', tag: 'Chapter 5', name: 'Castle in the Clouds', land: 'The Floating Castle', quests: [], soon: true },
 ];
 function chapterNow() {
   for (const c of CHAPTERS) if (c.soon || c.quests.some((k) => !S.quests[k] || S.quests[k].state !== 'done')) return c;
@@ -6910,6 +6911,9 @@ function openTalk(npc) {
   showDialog(d, { talky: true });
   npc.actor.face(player.pos.x, player.pos.z);
 }
+const STORY_MEMORY = { st_socket: 'memory_1', st_thaw: 'memory_2', st_gobbler: 'memory_3', st_colossus: 'memory_4' };
+// heroes who finished those quests before the memories existed get them once, in order
+function catchUpMemories() { for (const [q, m] of Object.entries(STORY_MEMORY)) if (S.quests[q] && S.quests[q].state === 'done') queueLetter(m); }
 function finishQuest(id, npc) {
   const q = QUESTS[id], st = S.quests[id];
   for (const [k, n] of Object.entries(q.need)) if (!QUEST_COUNTERS.includes(k)) takeItem(k, n);
@@ -6919,6 +6923,7 @@ function finishQuest(id, npc) {
   if (S.track === id) S.track = null;
   toast(`Quest complete: ${q.name}`, ICONS.coins, true);
   if (id === 'st_socket') queueLetter('st_socket');
+  if (STORY_MEMORY[id]) queueLetter(STORY_MEMORY[id]); // The Sealed King: each saved stone shows a memory of the Dark King
   burst(npc.actor.pos.clone().setY(2), '#9cff6b', 50, 6, 1.4);
   npc.actor.play('Cheer', { once: true, onFinish: () => npcIdle(npc) });
   refreshUI(); save();
@@ -8009,7 +8014,7 @@ function chipsTick() {
   setShown(t, together);
   const h = reviveTick(); setShown(hp, !!h);
   if (h) { setText(hp.firstChild, `Helping ${h.name} up...`); hp.lastChild.style.transform = `scaleX(${h.k.toFixed(3)})`; }
-  if (!dailyDone && S.started && S.seenIntro && !uiLock() && !document.body.classList.contains('titling')) { dailyDone = true; later(2, dailyGift); later(7, v80Note); }
+  if (!dailyDone && S.started && S.seenIntro && !uiLock() && !document.body.classList.contains('titling')) { dailyDone = true; later(2, dailyGift); later(7, v80Note); later(12, catchUpMemories); }
   setShown(r, rampage);
   if (rampage) { setText(r.firstChild, `Rampage ×${streak} · +${Math.round(streakBonus() * 100)}%`); r.lastChild.style.transform = `scaleX(${Math.max(0, left / STREAK_T).toFixed(3)})`; }
 }
@@ -10403,11 +10408,11 @@ const BOSS_LINES = {
   boss_pyrrhax: { intro: ['Mmm. Another little snack climbs all the way down into my Heart.', ['h', 'Are you... in charge of the dragons?'], 'I am Pyrrhax the Ashen. I was old when your king was an egg. Now hold still.'],
     low: 'You sting like an ember, little one. But embers go OUT.', defeat: ['*the great dragon sinks into the lava with a long, tired sigh*', ['h', 'I... actually did it.'], 'Hmph. Not bad. Not bad at all. Take my heart. I have a spare.'] },
   boss_pomp: { intro: ['Ah, the little helper! Admire my new suit. Rockets! Lasers! A cup holder!', ['h', 'That is Professor Tinkerwell\'s suit. And you work for the Dark King?!'], 'He promised me GLORY. Statues! Songs! My face on every coin! You would not understand.', 'Now hold still while I become a legend!'],
-    low: 'Not the paint! Do you know how much this gold leaf costs?!', defeat: ['*sniff* The suit is ruined. My hair is ruined. EVERYTHING is ruined.', ['h', 'Why did you do it?'], 'Nobody ever cheered for me. Not once. The Dark King said they would...', 'He has a castle, you know. It FLIES. I was going to have the room with the balcony.'] },
-  boss_colossus: { intro: ['*CLANK* *WHIRR* ...INTRUDER. DETECTED.', ['h', 'That is the biggest robot I have ever seen.'], 'I. AM. THE. BRASSBOLT. COLOSSUS. THE WARDSTONE. IS. MINE.'],
-    low: 'WARNING. WARNING. SPRINGS. COMING. LOOSE.', defeat: ['*CLUNK* ...POWER. FAILING.', ['h', 'The Wardstone! It is in its chest!'], 'THANK. YOU. I. WAS. VERY. TIRED.', '*the ground rumbles... something enormous rises in the north*'] },
-  boss_mire: { intro: ['Visitors! How lovely. Come closer, dearie, the cauldron is nice and warm.', ['h', 'What are you cooking?'], 'Oh, just a little something for a friend of mine. A BIG friend. A HUNGRY friend.'],
-    low: 'My beautiful wrinkles! You scuffed them!', defeat: ['Fine! FINE! Yes, I fed the Gobbler. Boots, boats, bridges, all of it.', ['h', 'Why?!'], 'The Dark King promised to make me young again. Young! Do you know how creaky my knees are?', 'He never kept his word, of course. They never do...'] },
+    low: 'Not the paint! Do you know how much this gold leaf costs?!', defeat: ['*sniff* The suit is ruined. EVERYTHING is ruined.', ['h', 'Why did you do it?'], 'Nobody ever cheered for me. Not once. The Dark King said they would.', 'I opened the Heartstone for him. I pried the core out with my own two hands. He said it would make me a LEGEND.', '*a black letter flutters down... and the gold on the suit begins to smoke and peel away*', 'No... NO! He is taking it all back! Please!'] },
+  boss_colossus: { intro: ['*CLANK* *WHIRR* ...INTRUDER. DETECTED.', ['h', 'That is the biggest robot I have ever seen.'], 'I. AM. THE. BRASSBOLT. COLOSSUS. I. GUARD. THE. SLEEPER. BELOW.', ['h', 'The sleeper? You mean the Dark King?'], 'NEGATIVE. SOMETHING. WORSE. NOBODY. TAKES. THE. STONE.'],
+    low: 'WARNING. WARNING. SPRINGS. COMING. LOOSE.', defeat: ['*CLUNK* ...POWER. FAILING.', ['h', 'The Wardstone! It is in its chest!'], 'TAKE. IT. KEEP. IT. LOCKED.', 'NINE. HUNDRED. YEARS. I. WATCHED. THE. HOLLOW. MOON.', 'DO. NOT. LET. IT. WAKE.', '*the ground rumbles... something enormous rises in the north*'] },
+  boss_mire: { intro: ['Oh, a fresh one. Come closer, dearie. The cauldron is nice and warm.', ['h', 'What are you cooking?'], 'Friends! My friends in the reeds need a new voice for their song. Yours will do nicely.'],
+    low: 'My beautiful wrinkles! You scuffed them!', defeat: ['Fine! FINE! Yes, it was me. Boots, boats, bridges... and the fishermen.', ['h', 'What did you DO to them?!'], 'Made them useful! Bog-folk, for HIS army. He promised to make me young again.', 'Feed them clean water and they will turn back, more or less. He never keeps his word, you know. They never do...'] },
   boss_sogg: { intro: ['*glub* WHO DISTURBS SIR PERCIVAL SOGGINGTON?', ['h', 'Wait, another Sir Percival?'], 'There is only ONE Sir Percival! The other one is a fraud with shiny armour! CHARGE!'],
     low: 'My armour is filling with tadpoles!', defeat: ['Oh... oh dear. A hundred years asleep and I attack the first nice person I see.', 'That witch woke me with a spell. Listen, young hero: the Marsh Wardstone is not lost.', 'The Gobbler SWALLOWED it. The very night the Heartstone cracked.'] },
   boss_goon: { intro: ['*sniiiiiff* Who\'s there? Cub closer, I cad\'t see you. Or smell you. I cad\'t smell ADYTHIG.', ['h', 'Are you Goonshoe?'], 'Goonshoe the Bogdweller! The odly giant who cad live by the Gobbler\'s pool. You kdow why? *SNORT* By dose has beed blocked for TWELVE YEARS.', ['h', 'That sounds awful, actually.'], 'It IS awful! ...Dow go away before I sdeeze od you.'],
@@ -10415,15 +10420,15 @@ const BOSS_LINES = {
   boss_gobbler: { intro: ['*BURRRRP*', ['h', 'Excuse YOU.'], '*gurgle gurgle* ...HUNGRY.'],
     low: '*sad gurgle*', defeat: ['*HURK*', ['h', 'It coughed something up!'], ['h', 'The Wardstone! But it\'s... split in two?'], '*tiny burp* ...sorry.'] },
   boss_gagron: { intro: ['WHO dares walk into my beautiful cave?', ['h', 'Um, hello? Are you Gagron the Hideous?'], 'HIDEOUS?! Who keeps calling me that?! I will roast you for that, tiny hero!'],
-    low: 'Not the face! Anything but the face!', defeat: ['Ugh... my chest... something is coming loose...', ['h', 'The shard! It was stuck inside you!'], 'Oh. OH. That feels SO much better. That nasty thing was whispering to me for weeks.', 'I think... I am shrinking? I am going to the village. I need a nap and a biscuit.', ['h', 'Wait, you were being controlled?'], 'Somebody threw that shard into my cave on purpose. Find them, little hero.'] },
+    low: 'Not the face! Anything but the face!', defeat: ['Ugh... my chest... something is coming loose...', ['h', 'The shard! It was stuck inside you!'], 'Oh. OH. That feels SO much better. That nasty thing was whispering to me for weeks.', ['h', 'Wait, you were being controlled?'], 'Somebody threw that shard into my cave on purpose. Find them, little hero.', 'And one more thing. I guarded the Heartstone once, before your King was even born. Ask him what is INSIDE it.', 'He does not know what he guards. Now... I need a nap and a biscuit.'] },
   boss_crusher: { intro: ['BONECRUSHER SMASH!', 'Mum said I can keep the shiny rock if I smash everyone who comes!', ['h', 'Your mum said that?']],
     low: "Ow! I'm telling my mum!", defeat: ['MUUUUM! The hero was mean to me!', 'Big Harold gave me the shiny rock! Go bother HIM!'] },
   boss_gloom: { intro: ['Ah. More colour, walking right into my grey little forest.', ['h', 'You must be Harold.'], 'HAROLD THE GROTESQUE. Look at me! Pale as porridge, freckles like spilled pepper. Everyone LAUGHED.', ['h', 'So you stole all the colours?'], 'He promised me that if the whole world went grey, nobody would ever laugh at me again. Now hold STILL.'],
-    low: 'Stop sparkling at me! It makes my freckles itch!', defeat: ["The colours... they're coming back. Ugh.", ['h', 'Who promised you all this, Harold?'], 'Someone close to your king. Shiny boots. Very shiny. That is all I know, I swear.', "...The colours are quite pretty, actually."] },
+    low: 'Stop sparkling at me! It makes my freckles itch!', defeat: ["The colours... they're coming back. NO!", ['h', 'Who promised you all this, Harold?'], 'Someone close to your king. Shiny boots. That is all you get from me.', 'Do you hear that? HE is calling me. North, where it is cold and grey and nobody laughs.', 'This is not over, little sparkle. Next time I will be BIGGER.', '*Harold steps into a shadow and is gone*'] },
   boss_rattle: { intro: ['Yarr! Who goes there? Have ye seen me ship?', ['h', 'Your ship? This is a graveyard.'], 'No ship? Then ye be walkin\' the plank!'],
     low: 'Me bones! Me lovely bones!', defeat: ['Arr... I only wanted me ship back...', 'If ye ever find a boat, tell her old Rattlebones misses her.', 'And beware the giant in Glimmerwood. Harold. He be the one who handed out the shards.'] },
-  boss_frost: { intro: ['Another warm little visitor. How dreadfully cosy.', ['h', 'Stop freezing everything, Your Majesty!'], 'Soon every land will be as quiet and lovely as mine. Frozen SOLID!'],
-    defeat: ['Wait... stop! Look at the sky!', ['h', "It's... turning purple?"], 'You fool! My cold was the only thing slowing the dark magic down!', 'Without my snow, the Wardstone of the North will crack. Go to Elder Mittens. Hurry!'] },
+  boss_frost: { intro: ['Another warm little visitor. How dreadfully cosy.', ['h', 'Stop freezing everything, Your Majesty!'], 'You have no idea what sleeps under my mountains. Nobody remembers. Only me.', 'Leave, or be frozen SOLID!'],
+    defeat: ['Wait... stop! Look at the sky!', ['h', "It's... turning purple?"], `You fool! I KNEW him. I knew ${DK} before he became... that thing.`, 'My cold was the only thing keeping his lock asleep!', 'Without my snow, the Wardstone of the North will crack. Go to Elder Mittens. Hurry!'] },
   boss_grumble: { intro: ['WHO walks on Grumblefrost\'s path?!', ['h', 'Just passing through!'], 'Nobody passes! Grumblefrost guards the Queen. Grumblefrost ROLL you flat!'],
     defeat: ['Grumblefrost... sleepy now...', 'Wake Grumblefrost in spring. Or never. Never is good.'] },
   boss_twin_a: { intro: ['Two heroes against one? No, no...', 'TWO twins against one hero! Ha!', ['h', 'Can we talk about this?'], 'Hurt one of us and you hurt both. Try it!'],
@@ -10706,8 +10711,8 @@ function openCreator(mode = 'edit') {
 function showStoryIntro(then) {
   if ($('storyintro')) return;
   const pages = [
-    ['Welcome, ' + heroName(), 'Long ago, a terrible darkness was sealed away deep beneath the realm.'],
-    ['The seal has broken', `Darkness has plagued the realm, as ${DARK_KING.split(' ')[0]} has awoken from his slumber. Monsters roam the roads and towns have fallen under his shadow.`],
+    ['Welcome, ' + heroName(), 'A hundred years ago, a great darkness was locked inside the Heartstone, and the kingdom forgot it was ever there.'],
+    ['The seal has broken', `Last night the Heartstone cracked. ${DK} is waking. The dead are rising, monsters roam the roads, and towns have fallen under his shadow.`],
     ['Your quest', 'It is up to you, warrior, to restore peace to the realm.'],
     ['It begins here', 'Your journey starts in Jerry Village. King Jerrold is waiting for you.'],
   ];
@@ -12848,21 +12853,25 @@ function openBoard(npc) {
 // ---------- letters from the Dark King ----------
 // After each big boss, a nervous bat called Flapsworth flaps in with a letter.
 const LETTERS = {
-  boss_gagron: 'Dear Hero,\n\nYou have beaten my dragon. I was not fond of him anyway. He kept setting my curtains on fire.\n\nEnjoy your little shard. You will need a great many more.',
+  memory_1: `The throne room, a hundred years ago. The banners are a different colour, and everything looks new.\n\nA young wizard in blue robes kneels before the old king, King Jerrold's grandfather. He is smiling.\n\n\"I am honoured, Your Majesty. I will be the best Royal Wizard this kingdom has ever had.\"\n\nThe old king smiles back. \"I know you will, ${DK}.\"\n\nThe memory fades. ${DK}. That is the Dark King's name.`,
+  memory_2: `Deep under the mountains, long ago. The young wizard holds up a lantern in a cave so big that the light cannot reach the roof.\n\nSomething is down there. A huge, round, pale shape, like a moon buried in the rock. It is breathing.\n\n\"It is waking up,\" ${DK} whispers. \"The Hollow Moon. And when it wakes, it will be hungry.\"\n\nHe runs. Behind him, in the dark, the pale thing slowly opens one eye.`,
+  memory_3: `\"There must be another way!\" the old king shouts.\n\n\"There is not,\" says ${DK}. He looks tired now, and older. \"The Hollow Moon is made of darkness, and darkness can be held. I will take it into myself. You will lock me inside the Heartstone, and the Wardstones will keep the lock shut.\"\n\n\"For how long?\"\n\n\"For as long as it takes. Promise me you will never open it.\"\n\nThe old king cries. But he promises.`,
+  memory_4: `The Heartstone blazes. ${DK} stands in the middle of the light, and the darkness pours into him like smoke into a bottle. He screams, but he does not stop.\n\nThe old king turns the key. Far away, in the snow, in the marsh and under the desert, the Wardstones flash.\n\nThe last thing ${DK} says before the light swallows him is: \"Do not let it out. Whatever I become, do not let it out.\"\n\nA hundred years alone in the dark, with the Hollow Moon whispering to him.\n\nNo wonder he went mad.`,
+  boss_gagron: `Dear Hero,\n\nYou have beaten my dragon. He was supposed to guard my prison, you know. Now he guards a well.\n\nEnjoy your little shard. You will need a great many more.`,
   boss_crusher: 'Dear Hero,\n\nBonecrusher\'s mother has written to me to complain. She says you were rude. I agree.\n\nStop collecting my shards at once.',
-  boss_gloom: 'Dear Hero,\n\nHarold was my biggest helper. In every sense. He is now crying in a VERY large cupboard.\n\nThis is all your fault.',
+  boss_gloom: `Dear Hero,\n\nYou made Harold cry. Then I made him stop. He is with me now, and he is growing.\n\nI would stay out of the north, if I were you.`,
   boss_rattle: 'Dear Hero,\n\nSo you have all four shards. How lovely for you.\n\nAsk your King what is missing from the middle of his precious Heartstone. Ask him who was in the throne room that night.',
   st_socket: 'Dear Hero,\n\nLooking for something? It is quite safe with me. Someone very close to your King was kind enough to hand it over.\n\nGo north if you like. It is cold there. I hope you did not pack a scarf.',
   boss_goon: 'Dear Hero,\n\nGoonshoe has written to complain that YOU cured his nose and now he can smell the bog. He says it is the worst day of his life.\n\nHa. Serves you both right.',
-  boss_mire: 'Dear Hero,\n\nMother Mire tells me you were very rude to her. She also tells me I owe her one youth potion. I do not.\n\nPlease stop beating my helpers. Good help is so hard to find.',
-  boss_gobbler: 'Dear Hero,\n\nYou made my Gobbler cough up its supper. Disgusting. Also, well done.\n\nThe stone has split, has it not? Touch the dark half. I did, long ago. It is ever so nice.',
-  boss_pomp: 'Dear Hero,\n\nPompington was supposed to be my shiniest helper. Instead he is polishing POTS.\n\nI am giving his battle-suit to someone more competent. Possibly a goat.',
-  boss_colossus: 'Dear Hero,\n\nYou broke my Colossus. It took nine hundred years to build and you broke it in an afternoon.\n\nNo matter. Look up.',
-  st_castle: 'Dear Hero,\n\nDo you like my castle? It floats. Yours does not. I win.\n\nI was a hero once, you know. I chose the dark half, just like you might. Come up and visit. I will put the kettle on.',
+  boss_mire: `Dear Hero,\n\nMother Mire was useful. You are becoming a nuisance.\n\nThe singing in the reeds will stop, in time. Most of them will even remember their names.`,
+  boss_gobbler: `Dear Hero,\n\nThe stone has split, has it not? Touch the dark half. I did, long ago. I took ALL of the dark, so that nobody else would ever have to.\n\nNobody ever thanked me for that.`,
+  boss_pomp: `Dear Hero,\n\nI have taken back everything I gave Pompington. The gold, the armour, the shine. He was only ever a key.\n\nAnd a key that has been used is just a bit of metal.`,
+  boss_colossus: `Dear Hero,\n\nYou broke my old guard dog. Good. It never let me near that stone.\n\nNow you have seen what I saw. Now you know why I had to get out. Look up.`,
+  st_castle: `Dear Hero,\n\nDo you like my castle? I built it out of a hundred years of bad dreams.\n\nI was a hero once. I saved every one of you, and you locked me in a stone and forgot my name. Come up and visit. We have so much to talk about.`,
   path_vamp_recruit: 'Dear Hero,\n\nWelcome to the desert, my dark little friend! Here is my offer: join me, and I will give you a castle of your very own. With a moat.\n\nThink about it. No rush. Actually, a little rush.',
-  vision_angel: 'Your halo hums, and for a moment you see a vision: a young man in shining armour, long ago, standing before the Heartstone. He reaches for the dark half. His hand trembles.\n\nA voice like warm bells whispers: "He was not born wicked. Remember that, when you meet him."',
+  vision_angel: `Your halo hums, and for a moment you see a vision: a young wizard in blue robes, long ago, standing inside the Heartstone's light. The darkness pours into him like smoke into a bottle. His hand trembles, but he does not let go.\n\nA voice like warm bells whispers: \"He was not born wicked. Remember that, when you meet him.\"`,
   path_vampire: 'Dear Hero,\n\nI felt you take the dark half. Welcome, welcome! We are going to get along SPLENDIDLY.\n\nWhen you reach the desert, think about whose side you would rather be on. I have biscuits.',
-  boss_frost: 'Dear Hero,\n\nYou beat the Queen. Splendid! Without her silly snow in the way, my magic flows north like warm soup.\n\nThank you so much for your help.',
+  boss_frost: `Dear Hero,\n\nYou beat the Queen. She never told you why she was so cold, did she? She was guarding ME. Thank you so much for melting my lock.\n\nHarold sends his love. He has brought me a present.`,
 };
 function queueLetter(id) {
   S.letters = S.letters || {};
@@ -12881,12 +12890,13 @@ function letterTick() {
   if (bossIntro || now - lastBossKill < 6) return;
   const id = S.letterQueue.shift(); save();
   // Flapsworth swoops down beside you
-  sfx('whoosh'); burst(player.pos.clone().setY(3), '#5a3a7a', 30, 5, 1);
+  sfx('whoosh'); burst(player.pos.clone().setY(3), id.startsWith('memory_') ? '#bfe0ff' : '#5a3a7a', 30, 5, 1);
   const d = $('dialog');
-  const vision = id.startsWith('vision_');
-  d.innerHTML = vision ? '<h3>A vision of light</h3><p class="via">Your halo glows warm and bright.</p><div class="letter"></div><div class="row"><button id="lbye" class="primary" data-e="1">Remember it</button></div>'
+  const vision = id.startsWith('vision_'), memory = id.startsWith('memory_');
+  d.innerHTML = memory ? `<h3>A memory in the stone</h3><p class="via">Memory ${id.slice(7)} of 4. The stone glows, and for a moment you are somewhere else.</p><div class="letter"></div><div class="row"><button id="lbye" class="primary" data-e="1">Remember it</button></div>`
+    : vision ? '<h3>A vision of light</h3><p class="via">Your halo glows warm and bright.</p><div class="letter"></div><div class="row"><button id="lbye" class="primary" data-e="1">Remember it</button></div>'
     : `<h3>A letter from ${DARK_KING}</h3><p class="via">Delivered by Flapsworth the bat, who is shaking a little.</p><div class="letter"></div><div class="row"><button id="lbye" class="primary" data-e="1">Fold it away</button></div>`;
-  d.querySelector('.letter').textContent = vision ? LETTERS[id] : `${LETTERS[id]}\n\nYours menacingly,\n${DARK_KING}`;
+  d.querySelector('.letter').textContent = vision || memory ? LETTERS[id] : `${LETTERS[id]}\n\nYours menacingly,\n${DARK_KING}`;
   $('lbye').onclick = () => { letterOpen = null; closeDialog(); };
   letterOpen = id; showDialog(d);
 }
@@ -12906,7 +12916,7 @@ function makeGagronFriend() {
   const m = markerSprite(); m.position.set(x, 3.4, z); scene.add(m);
   colliders.push({ x, z, r: 1.2 });
   gagronFriend = { id: 'gagron_pal', name: 'Gagron (much nicer now)', actor: a, marker: m, reach: 3.6, accent: '#e8743a',
-    lines: ['Hmph. Yes, it is me. That shard made me grumpy. Well, grumpier.', 'Fenwick says I am "reformed". I still think I am handsome.', 'If you see the one who threw that shard into my cave, I would like a word. A fiery word.', 'Do not call me hideous. Call me Gagron the Mildly Toasty.'] };
+    lines: ['Hmph. Yes, it is me. That shard made me grumpy. Well, grumpier.', 'Fenwick says I am "reformed". I still think I am handsome.', 'If you see the one who threw that shard into my cave, I would like a word. A fiery word.', 'Do not call me hideous. Call me Gagron the Mildly Toasty.', 'I guarded that Heartstone before your King was born. I remember the day they locked it. I remember the screaming.'] };
   npcs.push(gagronFriend);
 }
 
