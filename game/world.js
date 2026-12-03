@@ -6,7 +6,7 @@ export const LAKE = { x: 39, z: -9, r: 16 }; // v88: bigger lake (was r 12 at 37
 export const CAMP = { x: -22, z: 31 };
 // the Old Quarry: a big open pit out east past the dragon's cave, with copper, iron, silver and gold
 export const MINE = { x: 96, z: -48, r: 19 };
-export const WORLD_R = 205; // v76: was 150; the outer ring holds the outskirt towns
+export const WORLD_R = 250; // v76: was 150; the outer ring holds the outskirt towns. v99: 205 -> 250 for the wild regions
 // Little towns out in the woods that monsters have taken over. Free them to fly your flag there.
 // stars = how tough the monsters are (they range from a bit tougher than the camp to really nasty).
 export const TOWNS = [
@@ -43,6 +43,10 @@ export const ZONES = {
   crags: { name: 'Grumble Crags', x: -106, z: -4, r: 42, grass: '#9a9a78', grass2: '#b5a27e' },
   meadow: { name: 'Honeymeadow', x: 4, z: 108, r: 40, grass: '#8fc24e', grass2: '#c6c25c' },
   hollow: { name: 'Haunted Hollow', x: -10, z: -112, r: 38, grass: '#4f6b58', grass2: '#6a5f78' },
+  // v99 wild regions, out past the outskirt towns: tougher, scarier monsters live here
+  barrow: { name: 'Barrow Downs', x: -140, z: -160, r: 22, grass: '#6f7a62', grass2: '#857a70', wild: true },
+  sunkenmine: { name: 'Sunken Mine', x: 175, z: -118, r: 22, grass: '#8a7a5e', grass2: '#9a8a6a', wild: true },
+  fen: { name: 'Whispering Fen', x: -160, z: 140, r: 22, grass: '#4f7a62', grass2: '#6a8a6a', wild: true },
 };
 // Boss stages: a big cleared ring in the middle of each land, kept free of trees, rocks and props.
 export const VALLEY_ARENAS = [
@@ -53,7 +57,9 @@ export const VALLEY_ARENAS = [
 // Roads out of the valley: [toX, toZ, fromX, fromZ]
 export const ROADS = [[MINE.x - MINE.r + 1, MINE.z + 3, 44, -38], [58, 58, 2, 46], [-60, 58, 1, 40], [-56, -66, -16, -58], [62, -55, 25, -21], [ZONES.glimmer.x - 20, 6, 22, 10], [-86, -4, -28, -4], [4, 86, 0, 30], [-16, -58, 0, -40], [-10, -92, -16, -58],
   // v76 outskirt towns, each reached from its nearest old town (or Honeymeadow)
-  [154, 54, 78, 62], [62, 150, 26, 128], [-152, 60, -80, 62], [-79, -146, -64, -84]];
+  [154, 54, 78, 62], [62, 150, 26, 128], [-152, 60, -80, 62], [-79, -146, -64, -84],
+  // v99 roads out to the wild regions
+  [-119, -160, -99, -160], [158, -104, 112, -60], [-161, 118, -166, 76]];
 const nearRoad = (x, z, pad) => ROADS.some(([tx, tz, fx, fz]) => {
   const dx = tx - fx, dz = tz - fz, L2 = dx * dx + dz * dz;
   const t = Math.max(0, Math.min(1, ((x - fx) * dx + (z - fz) * dz) / L2));
@@ -281,6 +287,7 @@ export const blocked = (x, z) => Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE.r + 3
 const roadDist = (x, z) => { let m = 1e9; for (const [tx, tz, fx, fz] of ROADS) { const dx = tx - fx, dz = tz - fz, L2 = dx * dx + dz * dz; const t = Math.max(0, Math.min(1, ((x - fx) * dx + (z - fz) * dz) / L2)); m = Math.min(m, Math.hypot(x - (fx + dx * t), z - (fz + dz * t))); } return m; };
 const sstep = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 export const HILL_H = 4.2;
+const WILD_ZONES = Object.values(ZONES).filter((Z) => Z.wild);
 export function terrainH(x, z) {
   const d = Math.hypot(x, z);
   if (d > WORLD_R - 6 || d < 62) return 0;
@@ -291,6 +298,7 @@ export function terrainH(x, z) {
   h *= sstep(62, 92, d) * (1 - sstep(WORLD_R - 30, WORLD_R - 6, d));
   h *= sstep(9, 22, roadDist(x, z));
   for (const Z of VALLEY_ARENAS) h *= sstep(Z.r + 4, Z.r + 18, Math.hypot(x - Z.x, z - Z.z));
+  for (const Z of WILD_ZONES) h *= sstep(Z.r + 2, Z.r + 14, Math.hypot(x - Z.x, z - Z.z));
   for (const T of TOWNS) h *= sstep(T.r + 6, T.r + 22, Math.hypot(x - T.x, z - T.z));
   h *= sstep(LAKE.r + 5, LAKE.r + 18, Math.hypot(x - LAKE.x, z - LAKE.z));
   h *= sstep(MINE.r + 5, MINE.r + 18, Math.hypot(x - MINE.x, z - MINE.z));
@@ -302,7 +310,7 @@ export const isFree = (x, z, pad = 0) => !colliders.some((c) => Math.hypot(c.x -
 export function buildWorld(library) {
   lib = library;
   // painted ground
-  const gGeo = new THREE.PlaneGeometry(560, 560, 240, 240);
+  const gGeo = new THREE.PlaneGeometry(640, 640, 280, 280); // v99: bigger valley (was 560)
   gGeo.rotateX(-Math.PI / 2);
   const zc = new THREE.Color(), zc2 = new THREE.Color();
   const gc = [], cA = new THREE.Color('#58a046'), cB = new THREE.Color('#8ec25a'), cC = new THREE.Color('#3c8442'), tmpc = new THREE.Color();
@@ -438,7 +446,7 @@ export function buildWorld(library) {
     rounds['ABC'[Math.floor(rng() * 3)]].push(M(x, 0, z, S_NATURE * (big ? 1.15 : 0.95) * (0.85 + rng() * 0.35), rng() * 6));
     colliders.push({ x, z, r: big ? 1.35 : 1.0 });
   };
-  for (let i = 0; i < 2100; i++) {
+  for (let i = 0; i < 3100; i++) { // v99: more trees for the bigger valley (was 2100)
     const a = rng() * Math.PI * 2, rr = 56 + rng() * (WORLD_R - 44);
     const x = Math.cos(a) * rr, z = Math.sin(a) * rr;
     if (blocked(x, z) || (Math.abs(x) < 4 && z > 0 && z < 40) || Math.hypot(x - 4, z + 48) < 14 || Math.hypot(x - 4, z + 66) < 22 || Math.hypot(x - 62, z + 63) < 13 || (Math.abs(x - 2) < 5 && z < 0 && z > -50)) continue;
@@ -563,8 +571,8 @@ export function buildWorld(library) {
 
   // mountains around the edge of the world
   const far = { mountain_A_grass_trees: [], mountain_B_grass_trees: [], mountain_C_grass: [] };
-  for (let i = 0; i < 60; i++) {
-    const a = (i / 60) * Math.PI * 2 + rng() * 0.08, rr = WORLD_R + 14 + rng() * 10;
+  for (let i = 0; i < 74; i++) {
+    const a = (i / 74) * Math.PI * 2 + rng() * 0.08, rr = WORLD_R + 12 + rng() * 8;
     far[['mountain_A_grass_trees', 'mountain_B_grass_trees', 'mountain_C_grass'][i % 3]].push(M(Math.cos(a) * rr, -1, Math.sin(a) * rr, 14 + rng() * 5, rng() * 6));
   }
   // soften the mountain tops from acid yellow to a calm sage green
@@ -612,7 +620,7 @@ export function buildMeadow() {
   const lists = {};
   const put = (k, x, z, s) => (lists[k] = lists[k] || []).push(M(x, 0, z, s, nr() * 6.28));
   // grass clumps
-  for (let i = 0; i < 700; i++) {
+  for (let i = 0; i < 1000; i++) {
     const a = nr() * Math.PI * 2, rr = Math.sqrt(nr()) * WORLD_R, cx = Math.cos(a) * rr, cz = Math.sin(a) * rr;
     const zn = zoneAt(cx, cz); if (zn === 'hollow' || zn === 'crags') continue;
     const n = 4 + Math.floor(nr() * 5);
@@ -623,14 +631,14 @@ export function buildMeadow() {
     }
   }
   // wildflower patches
-  for (let i = 0; i < 130; i++) {
+  for (let i = 0; i < 190; i++) {
     const a = nr() * Math.PI * 2, rr = 14 + Math.sqrt(nr()) * (WORLD_R - 14), cx = Math.cos(a) * rr, cz = Math.sin(a) * rr;
     const zn = zoneAt(cx, cz); if (zn === 'hollow' || zn === 'crags') continue;
     const kind = nr() < 0.5 ? 'fl3' : 'fl4';
     for (let k = 0; k < 2; k++) { const x = cx + (nr() - 0.5) * 2.4, z = cz + (nr() - 0.5) * 2.4; if (ok(x, z)) put(kind, x, z, 0.8 + nr() * 0.5); }
   }
   // bushes, ferns and toadstools along the edge of the woods
-  for (let i = 0; i < 240; i++) {
+  for (let i = 0; i < 340; i++) {
     const a = nr() * Math.PI * 2, rr = 44 + nr() * (WORLD_R - 46), x = Math.cos(a) * rr, z = Math.sin(a) * rr;
     const zn = zoneAt(x, z); if (zn === 'hollow' || zn === 'crags') continue;
     const r = nr(); if (!ok(x, z, r < 0.4 ? 1.2 : 0.5)) continue;

@@ -5,7 +5,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import * as ENG from './engine.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { terrainH, buildWorld, buildFlowers, buildMeadow, place, tentAt, S_PROP, S_BUILD, colliders, clouds, dynamic, LAKE, CAMP, MINE, S_NATURE, blocked, isFree, ZONES, WORLD_R, VS, TOWNS, ROADS, townFacing, VALLEY_ARENAS } from './world.js';
-import { LANDS, landPt, VALLEY_DOCK, buildLands, makeSnow, makeEmbers, MAGMA_FX, landRoads, coastOf, SANDS_FX, palmNode, roundNode } from './lands.js';
+import { LANDS, landPt, VALLEY_DOCK, buildLands, buildWilds, makeSnow, makeEmbers, MAGMA_FX, landRoads, coastOf, SANDS_FX, palmNode, roundNode } from './lands.js';
 import { ICONS } from './icons.js';
 import { HUMAN_ALIAS, HUMAN_LOOPS, makeHumanHair } from './human.js';
 import { EMOTE_MOVES, EMOTE_STOCK, buildEmoteClips } from './emotes.js';
@@ -239,6 +239,9 @@ const DARK_KING = 'Morgoth the Menacing'; // working name, change it here
 const DK = DARK_KING.split(' ')[0]; // the Dark King's first name, used in the memory scenes
 // Everything can be sold. Treasures (rings, rubies, crowns) are rare drops worth a lot.
 const SELL = { treasure_map: 150, magma_shard: 220, obsidian_skull: 1200, dragon_heart: 6500, goon_hanky: 650, palm_logs: 22, sunstone_ore: 70, sphinx_coin: 600, pomp_monocle: 900, colossus_core: 1500, bogwood_logs: 14, mireiron_ore: 40, mire_charm: 500, rusty_helm: 500, gobbler_tooth: 800, grilled_shrimp: 5, grilled_trout: 12, fish_pie: 26, dragon_scale: 90, bread: 4, pie: 10, stew: 20, silver_ring: 40, ruby: 120, golden_crown: 400, frost_gem: 260, bone_dust: 3, dark_essence: 15, lucky_sock: 60, frost_crown: 300, gloom_hat: 60, rattle_tooth: 60, dark_omen: 500, logs: 3, oak_logs: 6, copper_ore: 4, iron_ore: 8, silver_ore: 15, gold_ore: 30, frostsilver_ore: 22, shrimp: 3, trout: 8, bones: 2 };
+// v99 trophies from the wild regions' monsters: worth selling, and a reason to hunt out on the edges of the map
+Object.assign(ITEMS, { grave_charm: 'Grave charm', ghost_wisp: 'Ghost wisp in a jar', troll_tusk: 'Troll tusk', wolf_pelt: 'Wolf pelt', glow_cap: 'Glowing cap', imp_horn: 'Demon horn', yeti_fur: 'Yeti fur', stalker_eye: 'Stalker eye' });
+Object.assign(SELL, { grave_charm: 45, ghost_wisp: 60, troll_tusk: 70, wolf_pelt: 40, glow_cap: 45, imp_horn: 80, yeti_fur: 90, stalker_eye: 120 });
 const NODES = {
   tree: { skill: 'woodcutting', req: 1, xp: 25, item: 'logs', name: 'Tree', verb: 'Chop', doing: 'Chopping', deplete: 0.3, respawn: 14 },
   oak: { skill: 'woodcutting', req: 5, xp: 40, item: 'oak_logs', name: 'Oak tree', verb: 'Chop', doing: 'Chopping', deplete: 0.22, respawn: 20 },
@@ -262,23 +265,23 @@ const ENEMY_TYPES = {
   skel_warrior: { name: 'Skeleton Warrior', hp: 28, maxHit: 5, weapon: 'Skeleton_Blade', xp: 30 },
   skel_mage: { name: 'Skeleton Mage', hp: 22, maxHit: 4, weapon: 'Skeleton_Staff', xp: 25, ranged: true },
   // minibosses: big, tough, and every third attack is a giant slam you can see coming (jump or run!)
-  boss_crusher: { name: 'Bonecrusher', model: 'skel_warrior', stuck: 2.2, stuckLine: 'Axe stuck! Mum!', hp: 280, maxHit: 8, weapon: 'axe_2handed', xp: 800, boss: true, scale: 2.5, coins: [90, 150], drop: 'lucky_sock', slam: 5.5 },
+  boss_crusher: { name: 'Bonecrusher', model: 'skel_warrior', stuck: 2.2, stuckLine: 'Axe stuck! Mum!', hp: 280, maxHit: 8, weapon: 'axe_2handed', xp: 800, boss: true, scale: 2.8, coins: [90, 150], drop: 'lucky_sock', slam: 5.5 },
   // Harold the Grotesque: a pale, freckled giant with black curls who steals the colour from Glimmerwood
   boss_gloom: { name: 'Harold the Grotesque', title: 'Giant of Glimmerwood', model: 'barbarian', hp: 340, maxHit: 8, weapon: 'Skeleton_Staff', xp: 1300, boss: true, scale: 3.1, coins: [150, 240], drop: 'gloom_hat', ranged: true, spread: true, slam: 5.5, tint: '#ffffff', suit: '#7a7090', hide: ['Barbarian_Hat', 'Mug'],
     look: { skin: 'porcelain', eyes: 'grey', eyeStyle: 'sharp', mouth: 'fang', hair: 'afro', hairLen: 'short', hairCol: 'black', hairShade: -0.6, mark: 'freckles', head: 'big', skinShade: -0.42 } },
   // the first story boss: a fire dragon in a cave north-east of the castle. Breathes fire and rains fireballs.
   boss_gagron: { name: 'Gagron the Hideous', model: 'drake', hp: 400, maxHit: 7, xp: 900, boss: true, dragon: true, scale: 2.1, drake: 'gagron', coins: [120, 200], drop: 'dragon_scale', inside: 'cave', noBones: true },
-  boss_rattle: { name: 'Captain Rattlebones', model: 'skel_minion', hp: 250, maxHit: 7, weapon: 'Skeleton_Blade', xp: 800, boss: true, scale: 2.3, coins: [90, 150], drop: 'rattle_tooth', slam: 6 },
+  boss_rattle: { name: 'Captain Rattlebones', model: 'skel_minion', hp: 250, maxHit: 7, weapon: 'Skeleton_Blade', xp: 800, boss: true, scale: 2.7, coins: [90, 150], drop: 'rattle_tooth', slam: 6 },
   gloom_shadow: { name: 'Shadow copy', model: 'skel_mage', hp: 14, maxHit: 5, weapon: 'Skeleton_Staff', xp: 20, ranged: true, scale: 2.1, tint: '#4a2a6a', coins: [0, 2] },
   // Chapter 2, Frostwhisker Peaks: icy skeletons that hit harder and give much more XP
   frost_minion: { name: 'Frost Skeleton', model: 'skel_minion', hp: 48, maxHit: 7, weapon: 'Skeleton_Blade', xp: 70, tint: '#bfe6ff', inside: 'frost', coins: [10, 22] },
   frost_warrior: { name: 'Icebone Warrior', model: 'skel_warrior', hp: 80, maxHit: 9, weapon: 'Skeleton_Blade', xp: 120, tint: '#9fd0ff', inside: 'frost', coins: [16, 30] },
   frost_mage: { name: 'Frost Caster', model: 'skel_mage', hp: 56, maxHit: 8, weapon: 'Skeleton_Staff', xp: 100, ranged: true, tint: '#d8c8ff', inside: 'frost', coins: [14, 26] },
-  boss_grumble: { name: 'Grumblefrost', title: 'Ogre of the Pass', model: 'barbarian', hp: 1000, maxHit: 13, weapon: 'axe_2handed', xp: 4000, boss: true, scale: 2.7, coins: [250, 380], drop: 'frost_gem', slam: 6, stuck: 2.2, stuckLine: 'Axe... frozen... in ice!', inside: 'frost', tint: '#e8f4ff',
+  boss_grumble: { name: 'Grumblefrost', title: 'Ogre of the Pass', model: 'barbarian', hp: 1000, maxHit: 13, weapon: 'axe_2handed', xp: 4000, boss: true, scale: 3.0, coins: [250, 380], drop: 'frost_gem', slam: 6, stuck: 2.2, stuckLine: 'Axe... frozen... in ice!', inside: 'frost', tint: '#e8f4ff',
     look: { skin: 'porcelain', eyes: 'sky', eyeStyle: 'sleepy', mouth: 'fang', hair: 'none', beard: 'full', hairCol: 'snow', head: 'chibi' } },
-  boss_twin_a: { name: 'Avalanche Twin: Hail', title: 'The Avalanche Twins', model: 'archer', hp: 1200, maxHit: 12, weapon: 'crossbow_1handed', xp: 3000, boss: true, scale: 2.2, coins: [200, 300], drop: 'frost_gem', ranged: true, inside: 'frost', tint: '#cfe8ff', twin: 'boss_twin_b',
+  boss_twin_a: { name: 'Avalanche Twin: Hail', title: 'The Avalanche Twins', model: 'archer', hp: 1200, maxHit: 12, weapon: 'crossbow_1handed', xp: 3000, boss: true, scale: 2.4, coins: [200, 300], drop: 'frost_gem', ranged: true, inside: 'frost', tint: '#cfe8ff', twin: 'boss_twin_b',
     look: { skin: 'peach', eyes: 'blue', eyeStyle: 'sharp', mouth: 'grin', hair: 'spiky', hairCol: 'snow' } },
-  boss_twin_b: { name: 'Avalanche Twin: Sleet', title: 'The Avalanche Twins', model: 'mage', hp: 1200, maxHit: 12, weapon: 'Skeleton_Staff', xp: 3000, boss: true, scale: 2.2, coins: [200, 300], drop: 'frost_gem', ranged: true, spread: true, slam: 5, inside: 'frost', tint: '#e0d8ff', twin: 'boss_twin_a',
+  boss_twin_b: { name: 'Avalanche Twin: Sleet', title: 'The Avalanche Twins', model: 'mage', hp: 1200, maxHit: 12, weapon: 'Skeleton_Staff', xp: 3000, boss: true, scale: 2.4, coins: [200, 300], drop: 'frost_gem', ranged: true, spread: true, slam: 5, inside: 'frost', tint: '#e0d8ff', twin: 'boss_twin_a',
     look: { sex: 'f', skin: 'peach', eyes: 'blue', eyeStyle: 'sharp', mouth: 'cat', hair: 'pony', hairLen: 'long', hairCol: 'snow' } },
   thaw_shadow: { name: 'Shadow Wolf', model: 'skel_minion', hp: 70, maxHit: 9, weapon: 'Skeleton_Blade', xp: 90, tint: '#5a3a8a', inside: 'frost', coins: [8, 16] },
   // Chapter 3: Gobbler Marsh. Slimes and bats are Quaternius' low-poly monsters (CC0).
@@ -289,22 +292,22 @@ const ENEMY_TYPES = {
     alias: { Idle: 'Bat_Flying', Idle_Combat: 'Bat_Flying', Running_A: 'Bat_Flying', Walking_A: 'Bat_Flying', Hit_A: 'Bat_Hit', Death_A: 'Bat_Death', '1H_Melee_Attack_Chop': 'Bat_Attack', '2H_Melee_Attack_Chop': 'Bat_Attack2', Spellcast_Shoot: 'Bat_Attack', Spellcasting: 'Bat_Attack2' } },
   bog_knight: { name: 'Bog Knight', model: 'skel_warrior', hp: 190, maxHit: 17, weapon: 'Skeleton_Blade', xp: 320, tint: '#9ac08a', inside: 'marsh', coins: [26, 46] },
   bog_witchling: { name: 'Marsh Witchling', model: 'skel_mage', hp: 150, maxHit: 16, weapon: 'Skeleton_Staff', xp: 300, ranged: true, tint: '#b8e09a', inside: 'marsh', coins: [24, 42] },
-  boss_mire: { name: 'Mother Mire', title: 'Bog Witch of Mire Hollow', model: 'mage', hp: 1700, maxHit: 18, weapon: 'Skeleton_Staff', xp: 9000, boss: true, scale: 2.3, coins: [400, 600], drop: 'mire_charm', ranged: true, spread: true, slam: 5, inside: 'marsh', tint: '#a8d890',
+  boss_mire: { name: 'Mother Mire', title: 'Bog Witch of Mire Hollow', model: 'mage', hp: 1700, maxHit: 18, weapon: 'Skeleton_Staff', xp: 9000, boss: true, scale: 2.5, coins: [400, 600], drop: 'mire_charm', ranged: true, spread: true, slam: 5, inside: 'marsh', tint: '#a8d890',
     look: { sex: 'f', skin: 'green', eyes: 'gold', eyeStyle: 'sharp', mouth: 'fang', hair: 'long', hairLen: 'long', hairCol: 'snow', mark: 'paint', ears: 'elf' } },
-  boss_sogg: { name: 'Sir Soggington', title: 'The Sunken Knight', model: 'knight', hp: 1900, maxHit: 19, weapon: 'sword_2handed_color', xp: 10000, boss: true, scale: 2.4, coins: [450, 650], drop: 'rusty_helm', slam: 5.5, stuck: 2.4, stuckLine: 'Glub! Water in me boots!', inside: 'marsh', tint: '#9ab0a0',
+  boss_sogg: { name: 'Sir Soggington', title: 'The Sunken Knight', model: 'knight', hp: 1900, maxHit: 19, weapon: 'sword_2handed_color', xp: 10000, boss: true, scale: 2.7, coins: [450, 650], drop: 'rusty_helm', slam: 5.5, stuck: 2.4, stuckLine: 'Glub! Water in me boots!', inside: 'marsh', tint: '#9ab0a0',
     look: { skin: 'blue', eyes: 'grey', eyeStyle: 'sleepy', mouth: 'calm', hair: 'none', beard: 'full', hairCol: 'green', hat: true } },
   // Chapter 4: Brassbolt Sands
   sand_gloop: { name: 'Sand Gloop', model: 'slime', hp: 230, maxHit: 21, xp: 420, inside: 'sands', coins: [34, 60], scale: 0.95, noBones: true, poof: true, tintAll: '#e8c070', mass: 1.4 },
   dust_bat: { name: 'Dust Bat', model: 'bat', hp: 170, maxHit: 20, xp: 380, inside: 'sands', coins: [28, 52], scale: 0.85, noBones: true, poof: true, fly: 1.7, mass: 0.7, tintAll: '#a8784a' },
   clock_soldier: { name: 'Clockwork Soldier', model: 'skel_warrior', hp: 290, maxHit: 24, weapon: 'Skeleton_Blade', xp: 520, tint: '#e0b058', inside: 'sands', coins: [40, 70], noBones: true },
   clock_conjurer: { name: 'Copper Conjurer', model: 'skel_mage', hp: 230, maxHit: 23, weapon: 'Skeleton_Staff', xp: 480, ranged: true, tint: '#d8885a', inside: 'sands', coins: [38, 66], noBones: true },
-  boss_pomp: { name: 'Sir Percival Pompington', title: 'In a Stolen Battle-Suit', model: 'knight', hp: 3400, maxHit: 24, weapon: 'sword_2handed_color', xp: 20000, boss: true, scale: 2.2, coins: [800, 1100], drop: 'pomp_monocle', slam: 5.5, inside: 'sands', suit: '#ffcf5a' },
+  boss_pomp: { name: 'Sir Percival Pompington', title: 'In a Stolen Battle-Suit', model: 'knight', hp: 3400, maxHit: 24, weapon: 'sword_2handed_color', xp: 20000, boss: true, scale: 2.5, coins: [800, 1100], drop: 'pomp_monocle', slam: 5.5, inside: 'sands', suit: '#ffcf5a' },
   boss_colossus: { name: 'The Brassbolt Colossus', title: 'Guardian of the Old Kingdom', model: 'skel_warrior', hp: 5200, maxHit: 28, weapon: 'axe_2handed', xp: 32000, boss: true, scale: 5.2, coins: [1200, 1600], drop: 'colossus_core', slam: 7, inside: 'sands', tintAll: '#d8a850', noBones: true, mass: 30 },
   // Goonshoe the Bogdweller: a stuffy-nosed giant who cannot breathe through his nose (so he cannot smell the bog)
   boss_goon: { name: 'Goonshoe the Bogdweller', title: 'Giant of the Stuffy Bog', model: 'barbarian', hp: 2200, maxHit: 20, weapon: 'axe_2handed', xp: 12000, boss: true, scale: 3.2, coins: [500, 750], drop: 'goon_hanky', slam: 6.5, inside: 'marsh', tint: '#ffffff', suit: '#f08a30', hide: ['Barbarian_Hat', 'Mug'],
     look: { sex: 'm', skin: 'peach', eyes: 'blue', eyeStyle: 'sleepy', mouth: 'calm', hair: 'bigafro', hairLen: 'short', hairCol: 'black', head: 'big', mark: 'rosy', beard: 'full', nose: 'big' } },
   boss_gobbler: { name: 'The Gobbler', title: 'Terror of Gobbler Marsh', model: 'slime', hp: 2600, maxHit: 21, xp: 15000, boss: true, scale: 3.4, coins: [600, 900], drop: 'gobbler_tooth', slam: 7, inside: 'marsh', noBones: true, tintAll: '#7ab05a', mass: 20 },
-  boss_frost: { name: 'Queen Frostwhisker', model: 'mage', hp: 1400, maxHit: 13, weapon: 'Skeleton_Staff', xp: 3000, boss: true, scale: 2.4, coins: [300, 450], drop: 'frost_crown', ranged: true, spread: true, slam: 5.5, inside: 'frost', tint: '#cfeaff',
+  boss_frost: { name: 'Queen Frostwhisker', model: 'mage', hp: 1400, maxHit: 13, weapon: 'Skeleton_Staff', xp: 3000, boss: true, scale: 2.6, coins: [300, 450], drop: 'frost_crown', ranged: true, spread: true, slam: 5.5, inside: 'frost', tint: '#cfeaff',
     look: { sex: 'f', skin: 'porcelain', eyes: 'sky', eyeStyle: 'sharp', mouth: 'cat', hair: 'hime', hairLen: 'long', hairCol: 'snow', mark: 'star', ears: 'elf' } },
 };
 // a few bosses move and swing a bit quicker (their warnings on the floor stay the same length)
@@ -886,6 +889,7 @@ async function main() {
   const before = new Set(scene.children);
   buildWorld(lib);
   buildLands();
+  buildWilds(); // v99 wild regions
   // the tavern door sits in front of the tavern, which moved out with the rest of the village
   buildInteriors(lib, { tavern: { outside: { x: -4.0 * VS, z: -17 * VS + 5.3 }, exitTo: { x: -4.0 * VS + 0.6, z: -17 * VS + 8.2 } } });
   groupRegions(scene.children.filter((o) => !before.has(o)));
@@ -896,6 +900,7 @@ async function main() {
   buildNodes();
   buildNpcs();
   buildEnemies();
+  loadWilds();
   buildCrew();
   { // v93: the valley's flowers and grass carpet went straight onto the scene, so the whole map's worth (about 600,000
     // triangles) was drawn every frame, even in the other lands. Put them in the valley group so they are cut into
@@ -5186,6 +5191,67 @@ Object.assign(ENEMY_TYPES, {
 });
 Object.assign(MON_LV, { boss_pyrrhax: 140, flame_minion: 110, flame_mage: 113, flame_warrior: 117, flame_knight: 122, magma_drake: 128, elder_dragon: 135 });
 MOB_SHAPE.dragon = [3, 1.35, 1.3];
+// v99 (Callum: "make some mobs better and cooler, maybe some more scary and taller too"): new monsters for the wild
+// regions on the edge of every map. Models: Quaternius' low-poly monsters (CC0), packed into models/m_*.txt. They
+// load in the background after the world is up, so the first load is no slower.
+const BRUTE_ALIAS = { Idle: 'Idle', Idle_Combat: 'Idle', Running_A: 'Run', Walking_A: 'Walk', Hit_A: 'HitReact', Death_A: 'Death', '1H_Melee_Attack_Chop': 'Punch', '2H_Melee_Attack_Chop': 'Weapon', '2H_Melee_Attack_Spin': 'Weapon', Spellcast_Shoot: 'Punch', Spellcasting: 'Wave', Cheer: 'Yes', Jump_Full_Long: 'Jump' };
+const GHOST_ALIAS = { Idle: 'Flying_Idle', Idle_Combat: 'Flying_Idle', Running_A: 'Fast_Flying', Walking_A: 'Flying_Idle', Hit_A: 'HitReact', Death_A: 'Death', '1H_Melee_Attack_Chop': 'Headbutt', '2H_Melee_Attack_Chop': 'Punch', Spellcast_Shoot: 'Punch', Spellcasting: 'Yes', Cheer: 'Yes' };
+const ZOMBIE_ALIAS = { Idle: 'Idle', Idle_Combat: 'Idle_Attack', Running_A: 'Run_Arms', Walking_A: 'Walk', Hit_A: 'HitReact', Death_A: 'Death', '1H_Melee_Attack_Chop': 'Punch', '2H_Melee_Attack_Chop': 'Run_Attack', Spellcast_Shoot: 'Punch', Spellcasting: 'Wave', Cheer: 'Yes' };
+const WOLF_ALIAS = { Idle: 'Idle', Idle_Combat: 'Idle_2_HeadLow', Running_A: 'Gallop', Walking_A: 'Walk', Hit_A: 'Idle_HitReact_Left', Death_A: 'Death', '1H_Melee_Attack_Chop': 'Attack', '2H_Melee_Attack_Chop': 'Attack', Spellcast_Shoot: 'Attack', Spellcasting: 'Idle_2', Cheer: 'Idle_2', Jump_Full_Long: 'Gallop_Jump' };
+const WILD_MODELS = ['zombie', 'ghost', 'ghost_skull', 'orc_brute', 'imp', 'wolf', 'mushroom_king', 'yeti', 'demon', 'alien_big'];
+const wildBase = (model, o) => ({ model: `m_${model}`, noBones: true, poof: true, wildMob: true,
+  alias: { zombie: ZOMBIE_ALIAS, ghost: GHOST_ALIAS, ghost_skull: GHOST_ALIAS, imp: GHOST_ALIAS, wolf: WOLF_ALIAS }[model] || BRUTE_ALIAS, hp: 1, maxHit: 1, xp: 1, ...o });
+const SHAPE_BRUTE = [1.6, 1.3], SHAPE_GHOST = [0.85, 1.15], SHAPE_WOLF = [0.8, 1.1], SHAPE_GHOUL = [1.2, 1.1];
+Object.assign(ENEMY_TYPES, {
+  // Jerry Valley: Barrow Downs, the Sunken Mine and the Whispering Fen
+  grave_ghoul: wildBase('zombie', { name: 'Grave Ghoul', scale: 3.8, tintMul: '#d0e8c0', move: 'grab', fast: 0.85, shape: SHAPE_GHOUL, coins: [8, 18], trophy: 'grave_charm', eyeGlow: '#9cff6a' }),
+  barrow_wight: wildBase('ghost_skull', { name: 'Barrow Wight', scale: 1.62, tintAll: '#c8d8e8', move: 'wail', ranged: true, fly: 0.4, shape: SHAPE_GHOST, coins: [9, 20], trophy: 'ghost_wisp' }),
+  mine_troll: wildBase('orc_brute', { name: 'Mine Troll', scale: 2.8, tintMul: '#e0e8d0', move: 'slam', fast: 0.85, reach: 3.8, shape: SHAPE_BRUTE, mass: 4, coins: [14, 30], trophy: 'troll_tusk' }),
+  mine_imp: wildBase('imp', { name: 'Mine Imp', scale: 1.0, tintMul: '#ff9a6a', move: 'fireball', ranged: true, fly: 1.2, shape: SHAPE_GHOST, coins: [8, 18], trophy: 'imp_horn', mass: 0.7 }),
+  fen_wolf: wildBase('wolf', { name: 'Fen Wolf', scale: 0.95, tintMul: '#d8d8d0', move: 'pounce', fast: 1.35, shape: SHAPE_WOLF, coins: [7, 16], trophy: 'wolf_pelt', eyeGlow: '#ffe04a' }),
+  fen_shroom: wildBase('mushroom_king', { name: 'Fen Shroomling', scale: 1.7, move: 'spores', shape: [1.1, 1], coins: [8, 18], trophy: 'glow_cap' }),
+  // Frostwhisker Peaks: Frozen Lake, Yeti Caves, Aurora Plateau
+  ice_wraith: wildBase('ghost', { name: 'Ice Wraith', scale: 1.5, tintAll: '#bfeaff', move: 'wail', ranged: true, fly: 0.5, inside: 'frost', shape: SHAPE_GHOST, coins: [22, 40], trophy: 'ghost_wisp', eyeGlow: '#7fe8ff' }),
+  frost_wolf: wildBase('wolf', { name: 'Frost Wolf', scale: 1.05, tintAll: '#e8f2fa', move: 'pounce', fast: 1.4, inside: 'frost', shape: SHAPE_WOLF, coins: [20, 38], trophy: 'wolf_pelt', eyeGlow: '#7fe8ff' }),
+  yeti: wildBase('yeti', { name: 'Yeti', scale: 3.2, move: 'slam', hurl: true, fast: 0.9, reach: 4.2, inside: 'frost', shape: SHAPE_BRUTE, mass: 6, coins: [36, 64], trophy: 'yeti_fur' }),
+  aurora_wight: wildBase('ghost_skull', { name: 'Aurora Wight', scale: 1.6, tintAll: '#b8a8ff', move: 'wail', ranged: true, spread: true, fly: 0.5, inside: 'frost', shape: SHAPE_GHOST, coins: [30, 54], trophy: 'ghost_wisp' }),
+  // Gobbler Marsh: Rotroot Grove, Drowned Village, Sunken Church
+  rot_shroom: wildBase('mushroom_king', { name: 'Rotcap King', scale: 2.15, tintMul: '#c8a8d8', move: 'spores', inside: 'marsh', shape: [1.2, 1.05], coins: [44, 74], trophy: 'glow_cap' }),
+  bog_troll: wildBase('orc_brute', { name: 'Bog Troll', scale: 3.0, tintMul: '#c8e8b0', move: 'slam', fast: 0.85, reach: 4, inside: 'marsh', shape: SHAPE_BRUTE, mass: 6, coins: [56, 92], trophy: 'troll_tusk' }),
+  drowned: wildBase('zombie', { name: 'The Drowned', scale: 3.9, tintMul: '#b8e0d8', move: 'grab', fast: 0.9, inside: 'marsh', shape: SHAPE_GHOUL, coins: [44, 74], trophy: 'grave_charm', eyeGlow: '#7fffe0' }),
+  choir_ghost: wildBase('ghost', { name: 'Choir Ghost', scale: 1.5, tintAll: '#d8f0d0', move: 'wail', ranged: true, fly: 0.6, inside: 'marsh', shape: SHAPE_GHOST, coins: [46, 78], trophy: 'ghost_wisp', eyeGlow: '#b8ff9a' }),
+  // Brassbolt Sands: Glass Canyon, Scarab Tombs, Mirage Oasis
+  sand_demon: wildBase('demon', { name: 'Sand Demon', scale: 2.95, tintMul: '#ffd0a0', move: 'quake', reach: 3.8, inside: 'sands', shape: SHAPE_BRUTE, mass: 5, coins: [80, 130], trophy: 'imp_horn', eyeGlow: '#ffb03a' }),
+  dune_stalker: wildBase('alien_big', { name: 'Dune Stalker', scale: 3.2, tintMul: '#f0d0a8', move: 'pounce', lunge: 11, fast: 1.15, reach: 4, inside: 'sands', shape: SHAPE_BRUTE, mass: 6, coins: [90, 140], trophy: 'stalker_eye', eyeGlow: '#ff4a3a' }),
+  tomb_mummy: wildBase('zombie', { name: 'Tomb Mummy', scale: 4.0, tintMul: '#e8dcc0', move: 'grab', fast: 0.9, inside: 'sands', shape: SHAPE_GHOUL, coins: [76, 120], trophy: 'grave_charm', eyeGlow: '#ffd23f' }),
+  tomb_wight: wildBase('ghost_skull', { name: 'Tomb Wight', scale: 1.6, tintAll: '#ffd88a', move: 'wail', ranged: true, spread: true, fly: 0.5, inside: 'sands', shape: SHAPE_GHOST, coins: [80, 126], trophy: 'ghost_wisp' }),
+  // Magma Caverns: the Obsidian Rift
+  magma_imp: wildBase('imp', { name: 'Magma Imp', scale: 1.2, tintMul: '#ff6a3a', move: 'fireball', ranged: true, fly: 1.3, inside: 'magma', shape: SHAPE_GHOST, coins: [160, 260], trophy: 'imp_horn', mass: 0.8 }),
+  cinder_fiend: wildBase('demon', { name: 'Cinder Fiend', scale: 3.2, tintMul: '#8a5a5a', move: 'quake', reach: 4, inside: 'magma', shape: SHAPE_BRUTE, mass: 7, coins: [220, 360], trophy: 'imp_horn', eyeGlow: '#ff7a2a' }),
+});
+Object.assign(MON_LV, {
+  fen_wolf: 8, grave_ghoul: 9, mine_imp: 10, fen_shroom: 10, barrow_wight: 11, mine_troll: 13,
+  frost_wolf: 30, ice_wraith: 32, aurora_wight: 36, yeti: 38,
+  drowned: 56, rot_shroom: 57, choir_ghost: 59, bog_troll: 62,
+  tomb_mummy: 86, tomb_wight: 88, sand_demon: 90, dune_stalker: 92,
+  magma_imp: 114, cinder_fiend: 120,
+});
+// which monsters live in which wild region: two or three packs each
+const WILD_PACKS = {
+  barrow: [['grave_ghoul', 'barrow_wight', 'grave_ghoul', 'barrow_wight'], ['grave_ghoul', 'grave_ghoul', 'barrow_wight']],
+  sunkenmine: [['mine_troll', 'mine_imp', 'mine_imp'], ['mine_imp', 'mine_troll', 'mine_imp']],
+  fen: [['fen_wolf', 'fen_wolf', 'fen_shroom'], ['fen_shroom', 'fen_wolf', 'fen_shroom', 'fen_wolf']],
+  lake: [['ice_wraith', 'frost_wolf', 'ice_wraith'], ['frost_wolf', 'frost_wolf', 'ice_wraith', 'frost_wolf']],
+  yeticaves: [['yeti', 'frost_wolf', 'frost_wolf'], ['yeti', 'frost_wolf']],
+  aurora: [['aurora_wight', 'yeti', 'aurora_wight'], ['aurora_wight', 'ice_wraith', 'aurora_wight']],
+  rotroot: [['rot_shroom', 'bog_troll', 'rot_shroom'], ['rot_shroom', 'rot_shroom', 'bog_troll']],
+  drowned: [['drowned', 'choir_ghost', 'drowned', 'drowned'], ['choir_ghost', 'drowned', 'choir_ghost']],
+  church: [['choir_ghost', 'choir_ghost', 'drowned'], ['bog_troll', 'drowned', 'choir_ghost']],
+  glass: [['sand_demon', 'dune_stalker'], ['dune_stalker', 'sand_demon', 'tomb_mummy']],
+  tombs: [['tomb_mummy', 'tomb_wight', 'tomb_mummy'], ['tomb_wight', 'tomb_mummy', 'tomb_mummy', 'tomb_wight']],
+  mirage: [['dune_stalker', 'sand_demon', 'tomb_mummy'], ['tomb_wight', 'dune_stalker']],
+  rift: [['magma_imp', 'cinder_fiend', 'magma_imp'], ['cinder_fiend', 'magma_imp', 'magma_imp'], ['magma_imp', 'magma_imp', 'cinder_fiend']],
+};
 for (const [k, T] of Object.entries(ENEMY_TYPES)) toughen(T, k);
 // v69: the big dragons use a proper four-legged, winged dragon (Mesh2Motion, CC0) with walk, roar and fire-breath animations
 const DRAKE_ALIAS = { Idle: 'Idle', Idle_Combat: 'Idle', Running_A: 'Walk', Walking_A: 'Walk', Hit_A: 'Hurt', Death_A: 'Death', '1H_Melee_Attack_Chop': 'Attack', '2H_Melee_Attack_Chop': 'Attack', '2H_Melee_Attack_Spin': 'Attack', Spellcast_Shoot: 'Fire_Breath', Spellcasting: 'Roar', Cheer: 'Roar' };
@@ -5238,6 +5304,8 @@ function spawnEnemy(k, x, z) {
   if (T.weapon) { const w = lib[T.weapon].clone(true); stylize(w); e.attach(w); }
   if (T.alias) e.alias = T.alias;
   if (T.drake) drakeLook(e, T.drake);
+  // v99: a softer tint that keeps the model's own colours (multiplies them), so a monster keeps its details
+  if (T.tintMul) { const tc = new THREE.Color(T.tintMul); e.root.traverse((o) => { if (!o.isMesh || !o.userData.mats || /Eye/i.test(o.userData.mats.std.name || '')) return; const m = { std: o.userData.mats.std.clone(), toon: o.userData.mats.toon.clone() }; m.toon.onBeforeCompile = o.userData.mats.toon.onBeforeCompile; m.std.color.multiply(tc); m.toon.color.multiply(tc); registerMesh(o, m); }); }
   if (T.tintAll) e.root.traverse((o) => { if (o.isMesh && !/Eye/i.test((o.userData.mats && o.userData.mats.std.name) || (o.material && o.material.name) || '')) tinted(o, T.tintAll); });
   if (T.dragon) e.alias = T.model === 'drake' ? DRAKE_ALIAS : { Idle: 'Flying_Idle', Idle_Combat: 'Flying_Idle', Running_A: 'Fast_Flying', Walking_A: 'Flying_Idle', Hit_A: 'HitReact', Death_A: 'Death', '1H_Melee_Attack_Chop': 'Headbutt', Spellcast_Shoot: 'Punch', Spellcasting: 'Yes', '2H_Melee_Attack_Chop': 'Punch' };
   e.inside = T.inside || 'out';
@@ -5286,6 +5354,10 @@ function spawnEnemy(k, x, z) {
     // a painted suit of armour (Pompington's stolen battle-suit): recolour the body and limbs like the hero's outfit
     if (T.suit && /_(Body|ArmLeft|ArmRight|LegLeft|LegRight)$/.test(o.name)) for (const x of [m.std, m.toon]) { colourise(x, 0.9); x.color.set(T.suit); x.needsUpdate = true; }
   });
+  // v99: some wild monsters have glowing eyes, so they look properly spooky in the dark
+  if (T.eyeGlow) e.root.traverse((o) => { if (!o.isMesh || !o.userData.mats || !/Eye_White|Eyelid/i.test(o.userData.mats.std.name || '')) return; for (const x of [o.userData.mats.std, o.userData.mats.toon]) { x.color.set(T.eyeGlow); if (x.emissive) { x.emissive.set(T.eyeGlow); x.emissiveIntensity = 1.4; } } });
+  // heavy, tall monsters are scary: a dark shadow pool under them, so you see their size from above
+  if (T.wildMob && T.move && /slam|quake/.test(T.move) || T.lunge) { const sh = new THREE.Mesh(new THREE.CircleGeometry(1, 24), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.22, depthWrite: false })); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.05; sh.scale.setScalar(0.7); e.root.add(sh); }
   // heavier enemies barely budge: minions fly, warriors stagger, bosses rock on their heels
   e.mass = T.mass || (T.dragon ? 16 : T.boss ? 7 : k === 'skel_minion' ? 0.8 : k === 'skel_warrior' ? 1.3 : 1);
   e.kb = new THREE.Vector2(); e.vy = 0; e.lift = 0; e.staggerUntil = 0; e.flashT = 0;
@@ -5424,6 +5496,32 @@ function buildEnemies() {
   pack('sands', 0, -86, ['sand_gloop', 'dust_bat', 'clock_soldier']);
   pack('magma', -72, -30, ['flame_warrior', 'flame_mage', 'flame_minion']);
   pack('magma', 72, -40, ['flame_knight', 'flame_minion', 'flame_mage']);
+}
+
+// v99: the wild regions' monsters. Their models download in the background once the world is built, then they
+// move in (a second or two after you arrive). Every player gets the same ones in the same places.
+let wildsUp = false;
+function loadWilds() {
+  Promise.all(WILD_MODELS.map((n) => loadModel(`m_${n}`).then((g) => { G[`m_${n}`] = g; })))
+    .then(() => { buildWildMobs(); wildsUp = true; })
+    .catch((err) => console.warn('wild monsters did not load', err));
+}
+function buildWildMobs() {
+  const zoneOf = (k) => { if (ZONES[k]) return ZONES[k]; for (const L of Object.values(LANDS)) if (L.zones[k]) return L.zones[k]; return null; };
+  for (const [k, packs] of Object.entries(WILD_PACKS)) {
+    const Z = zoneOf(k); if (!Z) continue;
+    packs.forEach((list, i) => {
+      const a = (i / packs.length) * Math.PI * 2 + 0.6, rr = Z.r * 0.48, cx = Z.x + Math.cos(a) * rr, cz = Z.z + Math.sin(a) * rr;
+      list.forEach((t, j) => { const b = (j / list.length) * Math.PI * 2; spawnEnemy(t, cx + Math.cos(b) * 4, cz + Math.sin(b) * 4); });
+    });
+  }
+  // a few roaming packs out in the open country of the new outer ring
+  for (const [land, dx, dz, list] of [[null, 215, 0, ['fen_wolf', 'fen_wolf', 'fen_wolf']], [null, 30, 222, ['grave_ghoul', 'barrow_wight', 'grave_ghoul']], [null, -222, -40, ['mine_troll', 'fen_wolf', 'fen_wolf']],
+    ['frost', -60, -165, ['frost_wolf', 'frost_wolf', 'frost_wolf']], ['frost', 100, -130, ['ice_wraith', 'yeti']], ['marsh', 95, -135, ['drowned', 'choir_ghost', 'drowned']], ['marsh', -100, -130, ['bog_troll', 'rot_shroom']],
+    ['sands', -60, -140, ['tomb_mummy', 'sand_demon']], ['sands', 70, -135, ['dune_stalker', 'tomb_wight']], ['magma', 80, -100, ['magma_imp', 'magma_imp', 'cinder_fiend']]]) {
+    const cx = (land ? LANDS[land].x : 0) + dx, cz = (land ? LANDS[land].z : 0) + dz;
+    list.forEach((t, j) => { const b = (j / list.length) * Math.PI * 2; spawnEnemy(t, cx + Math.cos(b) * 4.5, cz + Math.sin(b) * 4.5); });
+  }
 }
 
 // ---------- inventory, xp, quests ----------
@@ -5802,13 +5900,26 @@ function bossUi() {
   }
 }
 let zoneNow = null;
+const wildWarned = new Set();
+function wildWarn(Z) { if (wildWarned.has(Z.name)) return; wildWarned.add(Z.name); toast(`${Z.name} is a wild region: its monsters are bigger, scarier and much tougher. They drop trophies worth selling.`, ICONS.star, true); }
 function zoneBanner() {
-  if (!player || where !== 'out') return;
+  if (!player) return;
+  // v99: the faraway lands name their places too, and the wild regions warn you what you are walking into
+  const LB = LANDS[where];
+  if (LB) {
+    const P = player.pos, near = (q, pad = 3) => q && Math.hypot(P.x - q.x, P.z - q.z) < (q.r || 8) + pad;
+    const tw = TOWNS.find((T) => T.land === LB.id && near(T)), zn = Object.values(LB.zones).find((q) => near(q)), ar = Object.values(LB.arenas || {}).find((q) => near(q));
+    const name = tw ? `${tw.name} ${stars(tw.stars)}${townFree(tw.id) ? '' : ' · held by monsters'}` : zn ? zn.name : ar ? ar.name : near(LB.village, 12) ? LB.villageName : null;
+    if (name && name !== zoneNow) { const el = $('banner'); el.textContent = name; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); if (zn && zn.wild && !tw) wildWarn(zn); }
+    zoneNow = name; return;
+  }
+  if (where !== 'out') return;
   const z = Object.values(ZONES).find((Z) => Math.hypot(player.pos.x - Z.x, player.pos.z - Z.z) < Z.r + 4);
   const tw = TOWNS.find((T) => Math.hypot(player.pos.x - T.x, player.pos.z - T.z) < T.r + 4);
   const name = tw ? `${tw.name} ${stars(tw.stars)}${townFree(tw.id) ? '' : ' · held by monsters'}` : z ? z.name : Math.hypot(player.pos.x - MINE.x, player.pos.z - MINE.z) < MINE.r + 3 ? 'Old Quarry · copper, iron, silver, gold' : Math.hypot(player.pos.x, player.pos.z) < 52 ? 'Jerry Village' : Math.hypot(player.pos.x - 4, player.pos.z + 64) < 28 ? 'Castle grounds' : null;
   if (name && name !== zoneNow) {
     const el = $('banner'); el.textContent = name; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+    if (z && z.wild && !tw) wildWarn(z);
   }
   zoneNow = name;
 }
@@ -5927,6 +6038,8 @@ function rollLoot(e) {
     if (rng() < (e.type === 'skel_minion' ? 0.015 : 0.03)) give('silver_ring');
     if (rng() < (e.type === 'skel_minion' ? 0.003 : 0.0075)) { give('ruby'); toast('A ruby! That will sell for a lot.', ICONS.ruby, true); }
     cosDrop(e, at, false);
+    // v99: wild-region monsters carry trophies (more of them the further from home the land is)
+    if (e.T.trophy && rng() < (e.T.elite ? 1 : 0.2)) give(e.T.trophy, ({ out: 1, frost: 2, marsh: 3, sands: 4, magma: 6 })[e.inside] || 1);
     // Champions always drop something worth having
     if (e.T.elite && rng() < 0.25) give('treasure_map');
     else if (!e.temp && rng() < 0.004) give('treasure_map');
@@ -8091,7 +8204,7 @@ function hurtEnemy(e, dmg, src = null, power = 1) {
     const life = e.life = (e.life || 0) + 1; // each death gets its own id, so old timers can't touch a respawned monster
     e.play('Death_A', { once: true, clamp: true, fade: 0.1 });
     if (!e.T.noBones) later(0.75, () => { if (e.state === 'dead' && e.life === life) collapse(e); });
-    if (e.T.poof) later(0.8, () => { if (e.state === 'dead') { burst(e.pos.clone().setY(0.8), e.T.tintAll || '#9fe07a', 24, 4); e.root.visible = false; } });
+    if (e.T.poof) later(0.8, () => { if (e.state === 'dead') { burst(e.pos.clone().setY(0.8), e.T.tintAll || e.T.tintMul || '#9fe07a', 24, 4); e.root.visible = false; } });
     // a shared boss beaten by other heroes: only those who hit it get loot and quest credit
     const unpaid = ((e.T.boss && (bossRemote || wbRemote)) || mobRemote) && !e.myDmg;
     if (unpaid) {
@@ -8433,6 +8546,9 @@ function bossSpecial(e) {
     burst(ep.clone().setY(2.5), '#ff3b2f', 60, 9, 1.4); sfx('slam');
   }
   e.nextSpecial = now + ((e.enraged ? 3.6 : 6.5) + rng() * 1.5) / Math.sqrt(e.T.fast || 1);
+  // v99: every other special is one of the boss's own signature moves (Goonshoe and Harold keep theirs as they were)
+  const sig = BOSS_SIG[e.type];
+  if (sig && (e.sigN = (e.sigN || 0) + 1) % 2 === 1) { const mv = sig[Math.floor(e.sigN / 2) % sig.length]; e.face(aimTargetPos().x, aimTargetPos().z); sigMove(e, mv); return true; }
   const pick = (e.specN = (e.specN || 0) + 1 + Math.floor(rng() * 2)) % 4;
   const toward = Math.atan2(player.pos.x - ep.x, player.pos.z - ep.z), dir = toward + Math.PI;
   e.face(player.pos.x, player.pos.z);
@@ -8472,6 +8588,60 @@ function bossSpecial(e) {
   }
   return true;
 }
+
+// ---------- v99: boss signature moves ----------
+// (Callum: "bosses having attacks to dodge, special moves, to look scary and cool".) Each boss has its own set,
+// all built from telegraphed shapes on the floor: lanes, fans, rolling rings, marching blasts, spirals and sweeps.
+// The name of the move pops up over the boss so you learn its tells.
+const sigLane = (e, x, z, dir, len, half, dur, k, col) => hazard({ x, z, R: len, dir: dir + Math.PI, half, dur, dmg: bossDmg(e, k), col });
+const sigBlast = (e, x, z, R, dur, k, col, inner = 0) => hazard({ x, z, R, inner, dur, dmg: bossDmg(e, k), col });
+function sigMove(e, mv) {
+  const ep = e.pos, tp = aimTargetPos(), toward = Math.atan2(tp.x - ep.x, tp.z - ep.z), cx = ep.x, cz = ep.z, col = mv.col;
+  floatText(ep.clone().setY((e.T.scale || 2) * 2.4 + 1), `${mv.name}!`, 'crit');
+  e.state = 'slam'; e.play(mv.anim || 'Spellcasting', { once: true, fade: 0.1 });
+  const busy = mv.run(e, { ep, tp, toward, cx, cz, col }) || 1.6;
+  later(busy, () => { if (e.hp > 0 && e.state === 'slam') { e.state = 'chase'; e.play('Idle_Combat'); } });
+  if (mv.dizzy) later(busy, () => { if (e.hp > 0) dizzy(e, mv.dizzy); });
+}
+const SIG = {
+  // a fan of narrow lanes spreading toward you
+  fan: (n, spread, len, k = 1.3) => (e, c) => { for (let i = 0; i < n; i++) sigLane(e, c.cx, c.cz, c.toward + (i - (n - 1) / 2) * spread, len, 0.09, 1.1, k, c.col); return 1.5; },
+  // blasts that march in a line from the boss to you and past you
+  march: (n, gap, R, k = 1.3) => (e, c) => { for (let i = 1; i <= n; i++) later(i * 0.22, () => { if (e.hp > 0) sigBlast(e, c.cx + Math.sin(c.toward) * gap * i, c.cz + Math.cos(c.toward) * gap * i, R, 0.9, k, c.col); }); return 1.2 + n * 0.22; },
+  // rings rolling outward from the boss: stand in the gaps
+  ripple: (n, w, k = 1.2) => (e, c) => { for (let i = 0; i < n; i++) later(i * 0.6, () => { if (e.hp > 0) sigBlast(e, c.cx, c.cz, (i + 1) * w * 2, 1.0, k, c.col, i * w * 2 + w); }); return 1.3 + n * 0.6; },
+  // a spiral of blasts winding out from the boss
+  spiral: (n, k = 1.1) => (e, c) => { for (let i = 0; i < n; i++) later(i * 0.12, () => { if (e.hp > 0) { const a = i * 0.7, r = 3 + i * 0.9; sigBlast(e, c.cx + Math.cos(a) * r, c.cz + Math.sin(a) * r, 2.2, 1.0, k, c.col); } }); return 1.3 + n * 0.12; },
+  // a beam that sweeps round the boss in steps: keep moving ahead of it
+  sweep: (steps, len, k = 1.4) => (e, c) => { for (let i = 0; i < steps; i++) later(i * 0.28, () => { if (e.hp > 0) sigLane(e, c.cx, c.cz, c.toward - 1.2 + i * (2.4 / (steps - 1)), len, 0.13, 0.75, k, c.col); }); return 1.1 + steps * 0.28; },
+  // a ring of blasts closing round where you stand, with one gap to escape through
+  cage: (n, r, k = 1.4) => (e, c) => { const gap = Math.floor(rng() * n), tx = c.tp.x, tz = c.tp.z; for (let i = 0; i < n; i++) if (i !== gap) { const a = (i / n) * Math.PI * 2; sigBlast(e, tx + Math.cos(a) * r, tz + Math.sin(a) * r, 2.4, 1.3, k, c.col); } sigBlast(e, tx, tz, 2.2, 1.6, k, c.col); return 1.8; },
+  // one huge slam on where you stand, after a long wind-up: run!
+  crater: (R, k = 2.2) => (e, c) => { sigBlast(e, c.tp.x, c.tp.z, R, 1.7, k, c.col); later(1.7, () => burst(new THREE.Vector3(c.tp.x, 0.6, c.tp.z), c.col || '#ffb070', 40, 8, 1.4)); return 2.0; },
+  // the boss leaps onto you, landing in a big circle, then shakes off a ring
+  leap: (R, k = 1.8) => (e, c) => {
+    const [tx, tz] = e.home ? nearHome(e, c.tp.x, c.tp.z, bossLeash(e)) : [c.tp.x, c.tp.z];
+    sigBlast(e, tx, tz, R, 1.2, k, c.col);
+    later(0.5, () => { if (e.hp <= 0) return; e.play('Jump_Full_Long', { once: true, fade: 0.05 }) || e.play('Running_A'); const ep = e.pos, sx = ep.x, sz = ep.z; tween(0.7, (q) => { ep.x = sx + (tx - sx) * q; ep.z = sz + (tz - sz) * q; e.root.position.y = Math.sin(q * Math.PI) * 5; }, () => { e.root.position.y = 0; burst(ep.clone().setY(0.5), c.col || '#ffd08a', 36, 7, 1.3); }); });
+    later(1.3, () => { if (e.hp > 0) sigBlast(e, tx, tz, R + 5, 0.9, k * 0.7, c.col, R); });
+    return 2.4;
+  },
+};
+const BOSS_SIG = {
+  boss_crusher: [{ name: 'Bone Breaker', col: '#ffb070', run: SIG.leap(4.5), anim: 'Jump_Full_Long' }, { name: 'Crushing Line', col: '#ff8a5a', run: SIG.march(6, 2.8, 2.4), anim: '2H_Melee_Attack_Chop' }],
+  boss_rattle: [{ name: 'Cannon Volley', col: '#ffcf5a', run: SIG.march(7, 2.6, 2.3), anim: 'Spellcast_Shoot' }, { name: 'Cutlass Fan', col: '#ff9a6a', run: SIG.fan(5, 0.38, 13), anim: '1H_Melee_Attack_Chop' }],
+  boss_gagron: [{ name: 'Fire Spiral', col: '#ff6a2a', run: SIG.spiral(14), anim: 'Spellcasting' }, { name: 'Molten Crater', col: '#ff4a1a', run: SIG.crater(6.5), anim: 'Spellcast_Shoot' }],
+  boss_grumble: [{ name: 'Avalanche Leap', col: '#bfeaff', run: SIG.leap(5.5), anim: 'Jump_Full_Long' }, { name: 'Snowball Barrage', col: '#e8f6ff', run: SIG.march(7, 3, 2.6), anim: 'Spellcast_Shoot' }],
+  boss_twin_a: [{ name: 'Hail of Arrows', col: '#9fdcff', run: SIG.fan(7, 0.26, 16), anim: 'Spellcast_Shoot' }, { name: 'Frost Sweep', col: '#7fd8ff', run: SIG.sweep(7, 15), anim: 'Spellcast_Shoot' }],
+  boss_twin_b: [{ name: 'Sleet Ring', col: '#d8c8ff', run: SIG.ripple(3, 2.2), anim: 'Spellcasting' }, { name: 'Ice Cage', col: '#bfa8ff', run: SIG.cage(9, 4.6), anim: 'Spellcasting' }],
+  boss_frost: [{ name: 'Frozen Cage', col: '#9fe8ff', run: SIG.cage(10, 5), anim: 'Spellcasting' }, { name: 'Glacier Sweep', col: '#bfefff', run: SIG.sweep(9, 17), anim: 'Spellcast_Shoot' }, { name: 'Snowflake Spiral', col: '#e0f6ff', run: SIG.spiral(16), anim: 'Spellcasting' }],
+  boss_mire: [{ name: 'Bubbling Brew', col: '#9aff6a', run: SIG.spiral(16), anim: 'Spellcasting' }, { name: 'Witch Cage', col: '#c8ff8a', run: SIG.cage(9, 4.6), anim: 'Spellcasting' }],
+  boss_sogg: [{ name: 'Tidal Charge', col: '#5fc8e8', run: SIG.march(8, 2.8, 2.8, 1.5), anim: 'Running_A' }, { name: 'Anchor Drop', col: '#4aa8d8', run: SIG.crater(6), anim: '2H_Melee_Attack_Chop' }],
+  boss_gobbler: [{ name: 'Belly Flop', col: '#8ad85a', run: SIG.leap(6.5, 2), anim: '1H_Melee_Attack_Chop' }, { name: 'Slime Ripples', col: '#a8f07a', run: SIG.ripple(4, 2.2), anim: 'Spellcasting' }],
+  boss_pomp: [{ name: 'Golden Fan', col: '#ffd23f', run: SIG.fan(7, 0.3, 15), anim: '2H_Melee_Attack_Chop' }, { name: 'Glorious Leap', col: '#ffcf5a', run: SIG.leap(5), anim: 'Jump_Full_Long' }],
+  boss_colossus: [{ name: 'Laser Sweep', col: '#ff4a3a', run: SIG.sweep(11, 22, 1.5), anim: 'Spellcast_Shoot' }, { name: 'Seismic Rings', col: '#ffb03a', run: SIG.ripple(4, 2.6, 1.4), anim: '2H_Melee_Attack_Chop' }],
+  boss_pyrrhax: [{ name: 'Ashen Spiral', col: '#ff5a1a', run: SIG.spiral(20, 1.3), anim: 'Spellcasting' }, { name: 'Meteor Crater', col: '#ff3a0a', run: SIG.crater(8, 2.4), anim: 'Spellcast_Shoot' }, { name: 'Flame Fan', col: '#ff8a2a', run: SIG.fan(9, 0.24, 20, 1.5), anim: 'Spellcast_Shoot' }],
+};
 
 // Boss stages: a boss follows you round a big ring, but never so far that it walks into another
 // boss's stage, and a second boss won't join in while you're already fighting one.
@@ -9369,7 +9539,7 @@ let shake = 0;
 // v68.2: signature moves for ordinary monsters. Each one is telegraphed on the floor so you can step out,
 // jump or dash through it: warriors cleave, casters drop a burning circle under you, slimes belly-flop, bats dive.
 const MOB_FX_COL = { frost: '#7fd8ff', marsh: '#8aff6a' };
-function mobKind(e) { const m = e.T.model || e.type; return m === 'skel_warrior' || m === 'knight' || m === 'barbarian' ? 'cleave' : m === 'skel_mage' || m === 'mage' ? 'circle' : m === 'slime' ? 'flop' : m === 'bat' ? 'dive' : null; }
+function mobKind(e) { const m = e.T.model || e.type; return e.T.move ? e.T.move : m === 'skel_warrior' || m === 'knight' || m === 'barbarian' ? 'cleave' : m === 'skel_mage' || m === 'mage' ? 'circle' : m === 'slime' ? 'flop' : m === 'bat' ? 'dive' : null; }
 function mobSpecial(e) {
   const k = mobKind(e); if (!k) return false;
   const ep = e.pos, P = player.pos, toward = Math.atan2(P.x - ep.x, P.z - ep.z), col = MOB_FX_COL[e.inside] || null;
@@ -9397,6 +9567,54 @@ function mobSpecial(e) {
     hazard({ x: ep.x, z: ep.z, R: len + 0.6, dir: toward + Math.PI, half: 0.2, dur: 0.75, dmg: bossDmg(e, 1.4), fire: false, col: '#d0b8ff' });
     later(0.75, () => { if (e.hp > 0 && !colliders.some((c) => c.r > 1.5 && Math.hypot(c.x - tx, c.z - tz) < c.r)) { burst(ep.clone().setY(1.5), '#d0b8ff', 10, 3); ep.x = tx; ep.z = tz; } });
     hold(1.0, '1H_Melee_Attack_Chop');
+  } else if (k === 'slam') {
+    // v99: trolls and yetis rear up and pound the ground all round them (get out of the circle!)
+    const R = 3.4 * (e.T.scale || 2.8) / 2.8 + 0.8;
+    e.play('Spellcasting', { once: true, fade: 0.1 });
+    hazard({ x: ep.x, z: ep.z, R, dur: 1.1, dmg: bossDmg(e, 1.8), fire: false, col: col || '#c8a878' });
+    later(0.7, () => { if (e.hp > 0) e.play('2H_Melee_Attack_Chop', { once: true, fade: 0.06, onFinish: () => e.play('Idle_Combat') }); });
+    later(1.1, () => { if (e.hp > 0) burst(ep.clone().setY(0.4), '#d8c8a8', 26, 6, 1.4); });
+    // a yeti also hurls chunks of ice where you are heading
+    if (e.T.hurl) for (let i = 0; i < 2; i++) { const a = rng() * 6.28, rr = 2 + rng() * 3; hazard({ x: P.x + Math.cos(a) * rr, z: P.z + Math.sin(a) * rr, R: 2.2, dur: 1.5, dmg: bossDmg(e, 1.2), fire: false, col: '#bfeaff' }); }
+    hold(1.4);
+  } else if (k === 'pounce') {
+    // v99: wolves and stalkers crouch, then leap a long way along a line at you (step aside)
+    const len = e.T.lunge || 8, tx = ep.x + Math.sin(toward) * len, tz = ep.z + Math.cos(toward) * len;
+    hazard({ x: ep.x, z: ep.z, R: len + 0.8, dir: toward + Math.PI, half: 0.17, dur: 0.8, dmg: bossDmg(e, 1.6), fire: false, col: '#ffe0a0' });
+    e.play('Idle_Combat');
+    later(0.75, () => { if (e.hp > 0 && !colliders.some((c) => c.r > 1.5 && Math.hypot(c.x - tx, c.z - tz) < c.r)) { e.vy = 6; e.play('Jump_Full_Long', { once: true, fade: 0.05 }); const sx = ep.x, sz = ep.z; let t = 0; const step = () => { t += 0.05; const k2 = Math.min(1, t / 0.3); ep.x = sx + (tx - sx) * k2; ep.z = sz + (tz - sz) * k2; if (k2 < 1 && e.hp > 0) later(0.05, step); else burst(ep.clone().setY(0.5), '#e8dcc0', 14, 4); }; step(); } });
+    hold(1.25, '1H_Melee_Attack_Chop');
+  } else if (k === 'wail') {
+    // v99: ghosts and wights let out a freezing wail in a long cone in front of them
+    const R = 7.5;
+    e.play('Spellcasting', { once: true, fade: 0.1, onFinish: () => e.play('Idle_Combat') });
+    hazard({ x: ep.x, z: ep.z, R, dir: toward + Math.PI, half: 0.42, dur: 1.0, dmg: bossDmg(e, 1.5), fire: false, col: e.T.tintAll || e.T.tintMul || '#c8f0ff', magic: true });
+    later(1.0, () => { if (e.hp > 0) for (let i = 1; i < 5; i++) burst(new THREE.Vector3(ep.x + Math.sin(toward) * i * 1.6, 1.4, ep.z + Math.cos(toward) * i * 1.6), e.T.tintAll || e.T.tintMul || '#c8f0ff', 6, 2); });
+    hold(1.1);
+  } else if (k === 'spores') {
+    // v99: mushroom kings puff out clouds of spores round you: three little circles to dodge
+    e.play('Spellcasting', { once: true, fade: 0.1, onFinish: () => e.play('Idle_Combat') });
+    for (let i = 0; i < 3; i++) { const a = (i / 3) * 6.28 + rng(), rr = i ? 2.6 : 0.4; hazard({ x: P.x + Math.cos(a) * rr, z: P.z + Math.sin(a) * rr, R: 2.1, dur: 1.15 + i * 0.25, dmg: bossDmg(e, 1.1), fire: false, col: e.T.tintMul || '#c0ff6a' }); }
+    hold(1.1);
+  } else if (k === 'grab') {
+    // v99: ghouls, the drowned and mummies lurch forward, arms out, in a short rush
+    const len = 4.8, tx = ep.x + Math.sin(toward) * len, tz = ep.z + Math.cos(toward) * len;
+    hazard({ x: ep.x, z: ep.z, R: len + 1, dir: toward + Math.PI, half: 0.32, dur: 0.85, dmg: bossDmg(e, 1.5), fire: false, col: e.T.eyeGlow || '#9cff6a' });
+    e.play('Spellcasting', { once: true, fade: 0.1 });
+    later(0.85, () => { if (e.hp > 0 && !colliders.some((c) => c.r > 1.5 && Math.hypot(c.x - tx, c.z - tz) < c.r)) { ep.x = (ep.x + tx * 2) / 3; ep.z = (ep.z + tz * 2) / 3; } });
+    hold(1.1, '2H_Melee_Attack_Chop');
+  } else if (k === 'fireball') {
+    // v99: imps throw a ball of fire that lands where you stand
+    e.play('Spellcast_Shoot', { once: true, fade: 0.1, onFinish: () => e.play('Idle_Combat') });
+    hazard({ x: P.x, z: P.z, R: 2.6, dur: 1.0, dmg: bossDmg(e, 1.4), col: '#ff7a2a' });
+    hold(0.9);
+  } else if (k === 'quake') {
+    // v99: demons stamp and the ground cracks in a ring round them: stand close in, or get well away
+    const R = 7.5, inner = 2.6;
+    e.play('Spellcasting', { once: true, fade: 0.1 });
+    hazard({ x: ep.x, z: ep.z, R, inner, dur: 1.25, dmg: bossDmg(e, 1.8), col: col || '#ff9a4a' });
+    later(0.9, () => { if (e.hp > 0) e.play('2H_Melee_Attack_Chop', { once: true, fade: 0.06, onFinish: () => e.play('Idle_Combat') }); });
+    hold(1.5);
   }
   return true;
 }
@@ -9441,7 +9659,7 @@ function enemyTick(e, dt) {
   const heroOk = tgtPeer ? !tgtPeer.dead : !player.dead && !uiLock() && where === e.inside;
   const aim = (fn) => aimAt(tgtPeer, e, fn);
   const fromHome = Math.hypot(ep.x - e.home.x, ep.z - e.home.y);
-  const big = e.T.boss, reach = e.T.ranged ? (big ? 10 : 8) : big ? 3.6 : 2.4;
+  const big = e.T.boss, reach = e.T.ranged ? (big ? 10 : 8) : big ? 3.6 : e.T.reach || 2.4;
   if (player.dead && (e.state === 'chase') && !foe && !tgtPeer) e.state = 'return';
   if (where !== e.inside && e.state === 'chase' && !foe && !tgtPeer) e.state = 'return';
   if ((e.state === 'idle' || e.state === 'walk') && foe) e.state = 'chase';
@@ -9809,7 +10027,7 @@ function dayTick(dt, force) {
 // The valley, the frost land and the rooms are far apart, so only the one the hero is in
 // gets drawn or updated at all. The others are skipped wholesale each frame.
 const regions = {};
-const regionOfX = (x) => (x > 3500 ? 'magma' : x > 2500 ? 'sands' : x > 1600 ? 'marsh' : x > 700 ? 'frost' : x > 230 ? 'rooms' : 'valley');
+const regionOfX = (x) => (x > 3500 ? 'magma' : x > 2500 ? 'sands' : x > 1600 ? 'marsh' : x > 700 ? 'frost' : x > 272 ? 'rooms' : 'valley'); // v99: the valley reaches x 250 now
 function groupRegions(objs) {
   const box = new THREE.Box3(), c = new THREE.Vector3();
   for (const k of ['valley', 'rooms', 'frost', 'marsh', 'sands', 'magma']) { regions[k] = new THREE.Group(); regions[k].name = 'region_' + k; scene.add(regions[k]); }
@@ -12920,7 +13138,7 @@ function makeGagronFriend() {
   npcs.push(gagronFriend);
 }
 
-window.__jq = { portrait, faceReset() { FACE = null; hairCache.clear(); }, FACE_POS, FACE_K, ogChars, get ogLook() { return ogLook; }, toggleFriends, friendAdd, toggleEmotes, doEmote, EMOTES, darkBladeModel, sbSet, sbSpec, get sbG() { return sbG; }, openPerkPick, openAlloc, perksDue, defBlock, magBlock, magDiv, perkOn, statEffect, gapIn, gapOut, dogMe, dogSet, get dogOn() { return dogOn; }, journalTier, petLv, bossFirstWin, SPELL_FX, adminHuman, humanSet, get humanOn() { return humanOn; }, helpedUp, dailyGift, masteryLv, reviveTick, affixFx, partySet, get streak() { return streak; }, get together() { return together; }, dragonAttack, dodgedFx, popLoot, toast, wolfSet, get wolfOn() { return wolfOn; }, set wolfOn(v) { wolfOn = v; }, mobNet, netHeroesTick, esNet, enemyAttackNet, hzNet, bfxNet, pickTarget, heroesNear, get hazards() { return hazards; }, get netDrive() { return netDrive; }, shrinkMe, showStoryIntro, hurtPlayer, koSitOut, wakeUp, showLook, removeThing, giveThing, COS, ITEMS, GEAR, parseGive, chargedAttack, parseAmount, hitPeers, shotHitsPeer, showKeysNote, castSpell, learnSpell, spellCd, SPELLS, goonSneeze, goonDrips, goonFlop, setSlotBox, showSlots, get slotBox() { return slotBox; }, get guide() { return guide; }, bossNet, safeSpot, get PVP_LVL() { return PVP_LVL; }, goldNode, wbInfo, wbTick, get wb() { return wb; }, WB_SPOTS, tradeOpen, tradeNet, offerKey, get trade() { return trade; }, adv(s) { for (let t = 0; t < s; t += 0.05) { for (let i = timers.length - 1; i >= 0; i--) { timers[i].t -= 0.05; if (timers[i].t <= 0) { const f = timers[i].f; timers.splice(i, 1); f(); } } bossFxTick(0.05); } }, get party() { return party; }, BOSS_AI, PHASE_SETUP, get gulped() { return gulped; }, wriggle, toggleBigMap, spawnEnemy, openPathChoice, choosePath, startLanternNight, get lanterns() { return lanterns; }, duelOffer, duelPrize, onNet, chatCommand, canFight, openUpgrade, openBoard, boardToday, queueLetter, makeGagronFriend, net, peerActors, runeTick, bossFx, renderer, scene, openMayor, darkOmen, netWorth, liberateTown, setGolden, goldenCaught, pompArrive, get goldenE() { return goldenE; }, spinWheel, dayTick, get bossIntro() { return bossIntro; }, bossSkip, startBossScene, sailTo, regions, closeSheet, renderHotbar, crew, setCrewMode, TOWNS, liberateTown, chests, openChest, stopRoulette, enemies, startBossIntro, closeDialog, advanceDialog, dash, attackPress, craft, CRAFTS, openCreator, closeCreator, creator, rebuildHero, setZoom: (z) => { zoom = zoomGoal = z; }, hurtEnemy, goThrough, get where() { return where; }, INTERIORS, equipGear, spendPoint, giveHeroXp, heroLvl, stat, maxHp, defDiv, openWeaponShop, openKing, jump, eat, eatBest, openShop, swing, swingTarget, hitNode, projectiles, timers, get S() { return S; }, get player() { return player; }, enemies, nodes, npcs, startTask, doAction, giveXp, save, openSheet, openDialog };
+window.__jq = { mobSpecial, sigMove, BOSS_SIG, wildsUp: () => wildsUp, portrait, faceReset() { FACE = null; hairCache.clear(); }, FACE_POS, FACE_K, ogChars, get ogLook() { return ogLook; }, toggleFriends, friendAdd, toggleEmotes, doEmote, EMOTES, darkBladeModel, sbSet, sbSpec, get sbG() { return sbG; }, openPerkPick, openAlloc, perksDue, defBlock, magBlock, magDiv, perkOn, statEffect, gapIn, gapOut, dogMe, dogSet, get dogOn() { return dogOn; }, journalTier, petLv, bossFirstWin, SPELL_FX, adminHuman, humanSet, get humanOn() { return humanOn; }, helpedUp, dailyGift, masteryLv, reviveTick, affixFx, partySet, get streak() { return streak; }, get together() { return together; }, dragonAttack, dodgedFx, popLoot, toast, wolfSet, get wolfOn() { return wolfOn; }, set wolfOn(v) { wolfOn = v; }, mobNet, netHeroesTick, esNet, enemyAttackNet, hzNet, bfxNet, pickTarget, heroesNear, get hazards() { return hazards; }, get netDrive() { return netDrive; }, shrinkMe, showStoryIntro, hurtPlayer, koSitOut, wakeUp, showLook, removeThing, giveThing, COS, ITEMS, GEAR, parseGive, chargedAttack, parseAmount, hitPeers, shotHitsPeer, showKeysNote, castSpell, learnSpell, spellCd, SPELLS, goonSneeze, goonDrips, goonFlop, setSlotBox, showSlots, get slotBox() { return slotBox; }, get guide() { return guide; }, bossNet, safeSpot, get PVP_LVL() { return PVP_LVL; }, goldNode, wbInfo, wbTick, get wb() { return wb; }, WB_SPOTS, tradeOpen, tradeNet, offerKey, get trade() { return trade; }, adv(s) { for (let t = 0; t < s; t += 0.05) { for (let i = timers.length - 1; i >= 0; i--) { timers[i].t -= 0.05; if (timers[i].t <= 0) { const f = timers[i].f; timers.splice(i, 1); f(); } } bossFxTick(0.05); } }, get party() { return party; }, BOSS_AI, PHASE_SETUP, get gulped() { return gulped; }, wriggle, toggleBigMap, spawnEnemy, openPathChoice, choosePath, startLanternNight, get lanterns() { return lanterns; }, duelOffer, duelPrize, onNet, chatCommand, canFight, openUpgrade, openBoard, boardToday, queueLetter, makeGagronFriend, net, peerActors, runeTick, bossFx, renderer, scene, openMayor, darkOmen, netWorth, liberateTown, setGolden, goldenCaught, pompArrive, get goldenE() { return goldenE; }, spinWheel, dayTick, get bossIntro() { return bossIntro; }, bossSkip, startBossScene, sailTo, regions, closeSheet, renderHotbar, crew, setCrewMode, TOWNS, liberateTown, chests, openChest, stopRoulette, enemies, startBossIntro, closeDialog, advanceDialog, dash, attackPress, craft, CRAFTS, openCreator, closeCreator, creator, rebuildHero, setZoom: (z) => { zoom = zoomGoal = z; }, hurtEnemy, goThrough, get where() { return where; }, INTERIORS, equipGear, spendPoint, giveHeroXp, heroLvl, stat, maxHp, defDiv, openWeaponShop, openKing, jump, eat, eatBest, openShop, swing, swingTarget, hitNode, projectiles, timers, get S() { return S; }, get player() { return player; }, enemies, nodes, npcs, startTask, doAction, giveXp, save, openSheet, openDialog };
 window.addEventListener('error', (e) => { const m = $('loadmsg'); if (m) m.textContent = `Something went wrong: ${e.message}`; });
 main().catch((err) => {
   console.error(err);
